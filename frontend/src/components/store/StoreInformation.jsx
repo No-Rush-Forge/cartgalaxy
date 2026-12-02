@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useRef, useState, useEffect } from "react";
+import toast from "react-hot-toast";
 import { Upload, Copy, QrCode, Download, Store as StoreIcon } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -33,13 +34,88 @@ function Field({ label, required, className = "", children }) {
   );
 }
 
-export function StoreInformation({ store, onSave, onCancel }) {
+const StoreInformation = ({
+  store,
+  storeId,
+  backendUrl,
+  token,
+  onSave,
+  onCancel,
+}) => {
   const [form, setForm] = useState({ ...EMPTY_STORE, ...(store || {}) });
   const [copied, setCopied] = useState(false);
 
+const logoInputRef = useRef(null);
+const [logoPreview, setLogoPreview] = useState("");
+const [logoUploading, setLogoUploading] = useState(false);
+
+useEffect(() => {
+  setLogoPreview(store?.logoUrl || "");
+}, [store?.logoUrl]);
+
+const handleLogoUpload = async (event) => {
+  const file = event.target.files?.[0];
+
+  if (!file) return;
+
+  if (!storeId) {
+    toast.error("Please save your store information first.");
+    event.target.value = "";
+    return;
+  }
+
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+  if (!allowedTypes.includes(file.type)) {
+    toast.error("Only JPG, PNG and WEBP images are allowed.");
+    event.target.value = "";
+    return;
+  }
+
+  if (file.size > 2 * 1024 * 1024) {
+    toast.error("Image size must not exceed 2 MB.");
+    event.target.value = "";
+    return;
+  }
+
+  try {
+    setLogoUploading(true);
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const response = await fetch(
+      `${backendUrl}/api/upload/stores/${storeId}/logo`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: formData,
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "Logo upload failed.");
+    }
+
+    setLogoPreview(result.data.url);
+
+    toast.success("Store logo uploaded successfully.");
+  } catch (error) {
+    console.error("Store logo upload error:", error);
+    toast.error(error.message || "Unable to upload store logo.");
+  } finally {
+    setLogoUploading(false);
+    event.target.value = "";
+  }
+};
+
   useEffect(() => {
-  setForm({ ...EMPTY_STORE, ...(store || {}) });
-}, [store]);
+    setForm({ ...EMPTY_STORE, ...(store || {}) });
+  }, [store]);
 
   const update = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
 
@@ -60,18 +136,47 @@ export function StoreInformation({ store, onSave, onCancel }) {
           <CardDescription>The essentials customers see first.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-teal-50 text-teal-500 dark:bg-teal-500/10 dark:text-teal-100">
-              {form.logoInitials ? (
-                <span className="font-display text-lg font-semibold">{form.logoInitials}</span>
-              ) : (
-                <StoreIcon className="h-6 w-6" strokeWidth={1.75} />
-              )}
-            </div>
-            <Button type="button" variant="outline" size="sm">
-              <Upload className="h-3.5 w-3.5" /> Upload Logo
-            </Button>
-          </div>
+          
+<div className="flex items-center gap-4">
+  {/* Hidden logo file input */}
+  <input
+    ref={logoInputRef}
+    type="file"
+    accept="image/jpeg,image/png,image/webp"
+    hidden
+    onChange={handleLogoUpload}
+  />
+
+  {/* Logo preview */}
+  <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-teal-50 text-teal-500 dark:bg-teal-500/10 dark:text-teal-100">
+    {logoPreview ? (
+      <img
+        src={logoPreview}
+        alt="Store Logo"
+        className="h-full w-full object-cover"
+      />
+    ) : form.logoInitials ? (
+      <span className="font-display text-lg font-semibold">
+        {form.logoInitials}
+      </span>
+    ) : (
+      <StoreIcon className="h-6 w-6" strokeWidth={1.75} />
+    )}
+  </div>
+
+  {/* Upload button */}
+  <Button
+    type="button"
+    variant="outline"
+    size="sm"
+    onClick={() => logoInputRef.current?.click()}
+    disabled={logoUploading}
+  >
+    <Upload className="h-3.5 w-3.5" />
+    {logoUploading ? "Uploading..." : "Upload Logo"}
+  </Button>
+</div>
+
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Business Name" required>
@@ -217,3 +322,4 @@ export function StoreInformation({ store, onSave, onCancel }) {
     </div>
   );
 }
+export default StoreInformation;

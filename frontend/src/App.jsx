@@ -26,7 +26,7 @@ import AdminRoute from "./routes/AdminRoute";
 function App() {
   return (
     <>
-      <Toaster />
+      <Toaster position="top-right" />
       <GlobalStyle />
 
       <Routes>
@@ -76,14 +76,7 @@ function App() {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/store/*"
-          element={
-            <ProtectedRoute>
-              <StoreFront />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="/store/:businessName" element={<StoreFront />} />
         <Route
           path="/profile"
           element={
@@ -115,63 +108,63 @@ function App() {
                   a role/permission model. Add that check here once the backend exposes it —
                   do not treat ProtectedRoute alone as real admin authorization.
                 */}
-{/* =========================
+        {/* =========================
     ADMIN ROUTES
 ========================= */}
 
-<Route
-  path="/admin"
-  element={
-    <AdminRoute>
-      <AdminOverview />
-    </AdminRoute>
-  }
-/>
+        <Route
+          path="/admin"
+          element={
+            <AdminRoute>
+              <AdminOverview />
+            </AdminRoute>
+          }
+        />
 
-<Route
-  path="/admin/users"
-  element={
-    <AdminRoute>
-      <AdminUsers />
-    </AdminRoute>
-  }
-/>
+        <Route
+          path="/admin/users"
+          element={
+            <AdminRoute>
+              <AdminUsers />
+            </AdminRoute>
+          }
+        />
 
-<Route
-  path="/admin/stores"
-  element={
-    <AdminRoute>
-      <AdminStores />
-    </AdminRoute>
-  }
-/>
+        <Route
+          path="/admin/stores"
+          element={
+            <AdminRoute>
+              <AdminStores />
+            </AdminRoute>
+          }
+        />
 
-<Route
-  path="/admin/subscriptions"
-  element={
-    <AdminRoute>
-      <AdminSubscriptions />
-    </AdminRoute>
-  }
-/>
+        <Route
+          path="/admin/subscriptions"
+          element={
+            <AdminRoute>
+              <AdminSubscriptions />
+            </AdminRoute>
+          }
+        />
 
-<Route
-  path="/admin/activity"
-  element={
-    <AdminRoute>
-      <AdminActivity />
-    </AdminRoute>
-  }
-/>
+        <Route
+          path="/admin/activity"
+          element={
+            <AdminRoute>
+              <AdminActivity />
+            </AdminRoute>
+          }
+        />
 
-<Route
-  path="/admin/settings"
-  element={
-    <AdminRoute>
-      <AdminSettings />
-    </AdminRoute>
-  }
-/>
+        <Route
+          path="/admin/settings"
+          element={
+            <AdminRoute>
+              <AdminSettings />
+            </AdminRoute>
+          }
+        />
 
         {/* ERROR 404 */}
         <Route path="*" element={<Navigate to="/login" replace />} />

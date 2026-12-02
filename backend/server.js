@@ -1,4 +1,3 @@
-
 import "dotenv/config";
 
 import express from "express";
@@ -10,6 +9,8 @@ import authRoutes from "./routes/authRouter.js";
 import adminRoutes from "./routes/adminRouter.js";
 import userRoutes from "./routes/userRouter.js";
 import storeRoutes from "./routes/storeRouter.js";
+import productRoutes from "./routes/productRouter.js";
+import uploadRouter from "./routes/uploadRouter.js";
 
 const app = express();
 
@@ -44,6 +45,11 @@ app.use("/api/users", userRoutes);
 
 // Store routes
 app.use("/api/store", storeRoutes);
+
+app.use("/api/upload", uploadRouter);
+
+// Product routes
+app.use("/api/products", productRoutes);
 
 // Global error handler
 app.use((err, req, res, next) => {
