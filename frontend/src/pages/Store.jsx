@@ -6,7 +6,7 @@ import { Menu } from "lucide-react";
 
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { StoreTabs } from "@/components/store/StoreTabs";
-import { StoreInformation } from "@/components/store/StoreInformation";
+import StoreInformation from "@/components/store/StoreInformation";
 import { ProductsManager } from "@/components/store/ProductsManager";
 import { OrdersManager } from "@/components/store/OrdersManager";
 import { StoreSettings } from "@/components/store/StoreSettings";
@@ -38,6 +38,7 @@ const StoreManagementPage = () => {
         .slice(0, 2)
         .toUpperCase()
       : "",
+    logoUrl: data.logo_url || "",
     businessName: data.business_name || "",
     businessCategory: data.business_category || "",
     businessPhone: data.phone || "",
@@ -328,32 +329,54 @@ const StoreManagementPage = () => {
               ) : (
                 <StoreInformation
                   store={store}
+                  storeId={storeId}
+                  backendUrl={backendUrl}
+                  token={token}
                   onSave={handleSaveStore}
-                  onCancel={() => fetchMyStore()}
+                  onCancel={fetchMyStore}
                 />
               )
             )}
 
-            {activeTab === "products" && <ProductsManager />}
+            {activeTab === "products" && (
+              loading ? (
+                <div className="py-10 text-center text-sm text-ink-light dark:text-paper/60">
+                  Loading store information...
+                </div>
+              ) : !storeId ? (
+                <div className="py-10 text-center text-sm text-ink-light dark:text-paper/60">
+                  Please save your store information first to manage products.
+                </div>
+              ) : (
+                <ProductsManager
+                  storeId={storeId}
+                  backendUrl={backendUrl}
+                  token={token}
+                />
+              )
+            )}
 
             {activeTab === "orders" && <OrdersManager />}
 
             {activeTab === "settings" && (
-  loading || settingsLoading ? (
-    <div className="py-10 text-center text-sm text-ink-light dark:text-paper/60">
-      Loading store settings...
-    </div>
-  ) : !storeId ? (
-    <div className="py-10 text-center text-sm text-ink-light dark:text-paper/60">
-      Please save your store information first to configure store settings.
-    </div>
-  ) : (
-    <StoreSettings
-      initialSettings={storeSettings}
-      onSave={handleSaveStoreSettings}
-    />
-  )
-)}
+              loading || settingsLoading ? (
+                <div className="py-10 text-center text-sm text-ink-light dark:text-paper/60">
+                  Loading store settings...
+                </div>
+              ) : !storeId ? (
+                <div className="py-10 text-center text-sm text-ink-light dark:text-paper/60">
+                  Please save your store information first to configure store settings.
+                </div>
+              ) : (
+                <StoreSettings
+  storeId={storeId}
+  backendUrl={backendUrl}
+  token={token}
+  initialSettings={storeSettings}
+  onSave={handleSaveStoreSettings}
+/>
+              )
+            )}
 
           </div>
         </main>

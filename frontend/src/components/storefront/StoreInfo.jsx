@@ -3,10 +3,10 @@ import { Card } from "@/components/ui/card";
 
 export function StoreInfo({ location, phone, email }) {
   const items = [
-    { icon: MapPin, label: "Location", value: location },
-    { icon: Phone, label: "Phone", value: phone },
-    { icon: Mail, label: "Email", value: email },
-  ];
+  { icon: MapPin, label: "Location", value: location || "Not provided" },
+  { icon: Phone, label: "Phone", value: phone || "Not provided" },
+  { icon: Mail, label: "Email", value: email || "Not provided" },
+];
 
   return (
     <section className="py-14 md:py-16">
@@ -33,7 +33,25 @@ export function StoreInfo({ location, phone, email }) {
                     <p className="text-xs font-semibold uppercase tracking-wider text-ink/45 dark:text-paper/45">
                       {item.label}
                     </p>
-                    <p className="font-medium text-ink dark:text-paper">{item.value}</p>
+                    {item.label === "Phone" && phone ? (
+  <a
+    href={`tel:${phone.replace(/[^\d+]/g, "")}`}
+    className="font-medium text-ink hover:text-teal-600 dark:text-paper dark:hover:text-teal-100 cursor-pointer"
+  >
+    {phone}
+  </a>
+) : item.label === "Email" && email ? (
+  <a
+    href={`mailto:${email.trim()}`}
+    className="font-medium text-ink hover:text-teal-600 dark:text-paper dark:hover:text-teal-100 cursor-pointer"
+  >
+    {email}
+  </a>
+) : (
+  <p className="font-medium text-ink dark:text-paper">
+    {item.value}
+  </p>
+)}
                   </div>
                 </div>
               );

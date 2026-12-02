@@ -1,82 +1,115 @@
 import express from "express";
-import { body } from "express-validator";
 
 import * as productController from "../controllers/productController.js";
-import { requireAuth } from "../middleware/auth.js";
-import validate from "../middleware/validate.js";
-import upload from "../middleware/upload.js";
+
+import authMiddleware from "../middleware/authMiddleware.js";
+
+import productImageUpload from "../middleware/productImageUploadMiddleware.js";
 
 const router = express.Router();
 
-// Categories
+// ==========================================
+// 1. GET ALL PRODUCTS FOR A STORE
+// ==========================================
+router.get("/:storeId", authMiddleware, productController.getProducts);
+
+// GET STORE CATEGORIES
 router.get(
-  "/categories",
-  requireAuth,
-  productController.listCategories
+  "/:storeId/categories",
+  authMiddleware,
+  productController.getCategories,
 );
 
-// Products
+// CATEGORY MANAGEMENT
 router.get(
-  "/",
-  requireAuth,
-  productController.listProducts
+  "/:storeId/categories/manage",
+  authMiddleware,
+  productController.getManageCategories,
 );
 
-// Create Product
 router.post(
-  "/",
-  requireAuth,
-  upload.fields([
-    { name: "image", maxCount: 1 },
-    { name: "gallery", maxCount: 6 },
-  ]),
-  [
-    body("name")
-      .trim()
-      .notEmpty()
-      .withMessage("Product name is required"),
-
-    body("price")
-      .isFloat({ min: 0 })
-      .withMessage("Price must be a positive number"),
-
-    body("stock")
-      .isInt({ min: 0 })
-      .withMessage("Stock must be zero or more"),
-  ],
-  validate,
-  productController.createProduct
+  "/:storeId/categories",
+  authMiddleware,
+  productController.createCategory,
 );
 
-// Get Single Product
-router.get(
-  "/:id",
-  productController.getProduct
-);
-
-// Update Product
 router.put(
-  "/:id",
-  requireAuth,
-  upload.fields([
-    { name: "image", maxCount: 1 },
-    { name: "gallery", maxCount: 6 },
-  ]),
-  productController.updateProduct
+  "/:storeId/categories/:categoryId",
+  authMiddleware,
+  productController.updateCategory,
 );
 
-// Delete Product
-router.delete(
-  "/:id",
-  requireAuth,
-  productController.deleteProduct
-);
-
-// Duplicate Product
+// ==========================================
+// 2. CREATE PRODUCT WITH MAXIMUM 3 IMAGES
+// ==========================================
 router.post(
-  "/:id/duplicate",
-  requireAuth,
-  productController.duplicateProduct
+  "/:storeId",
+  authMiddleware,
+  productImageUpload.array("images", 3),
+  productController.createProduct,
 );
 
+// ==========================================
+// 3. GET SINGLE PRODUCT
+// ==========================================
+router.get(
+  "/:storeId/:productId",
+  authMiddleware,
+  productController.getProduct,
+);
+
+// ==========================================
+// 4. UPDATE PRODUCT
+// ==========================================
+router.put(
+  "/:storeId/:productId",
+  authMiddleware,
+  productController.updateProduct,
+);
+
+// ==========================================
+// 5. DELETE PRODUCT
+// ==========================================
+router.delete(
+  "/:storeId/:productId",
+  authMiddleware,
+  productController.deleteProduct,
+);
+
+// ==========================================
+// 6. ADD IMAGES TO EXISTING PRODUCT
+// ==========================================
+router.post(
+  "/:storeId/:productId/images",
+  authMiddleware,
+  productImageUpload.array("images", 3),
+  productController.addProductImages,
+);
+
+// ==========================================
+// 7. DELETE PRODUCT IMAGE
+// ==========================================
+router.delete(
+  "/:storeId/:productId/images/:imageId",
+  authMiddleware,
+  productController.deleteProductImage,
+);
+
+// ==========================================
+// 8. SET PRIMARY PRODUCT IMAGE
+// ==========================================
+router.patch(
+  "/:storeId/:productId/images/:imageId/primary",
+  authMiddleware,
+  productController.setPrimaryProductImage,
+);
+
+// ==========================================
+// 9. REORDER PRODUCT IMAGES
+// ==========================================
+router.patch(
+  "/:storeId/:productId/images/reorder",
+  authMiddleware,
+  productController.reorderProductImages,
+);
 export default router;

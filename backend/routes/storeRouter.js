@@ -12,56 +12,41 @@ const router = express.Router();
 // STORE MANAGEMENT - AUTHENTICATED OWNER
 // ==========================================
 
-router.get(
-  "/my-stores",
-  authMiddleware,
-  storeController.getMyStores
-);
+router.get("/my-stores", authMiddleware, storeController.getMyStores);
 
 router.get(
   "/:storeId/settings",
   authMiddleware,
-  storeController.getStoreSettings
+  storeController.getStoreSettings,
 );
 
 router.put(
   "/:storeId/settings",
   authMiddleware,
-  storeController.updateStoreSettings
+  storeController.updateStoreSettings,
 );
 
-router.post(
-  "/",
-  authMiddleware,
-  storeController.createStore
-);
+router.post("/", authMiddleware, storeController.createStore);
 
-router.put(
-  "/:storeId",
-  authMiddleware,
-  storeController.updateStore
-);
+router.put("/:storeId", authMiddleware, storeController.updateStore);
 
 // Store
-router.get(
-  "/:businessName",
-  storeController.getStore
-);
+router.get("/:businessName", storeController.getStore);
+
+// Public store products
+router.get("/:businessName/products", storeController.getStoreProducts);
 
 // Product
 router.get(
   "/:businessName/products/:productId",
-  storeController.getStoreProduct
+  storeController.getStoreProduct,
 );
 
 // Place Order
 router.post(
   "/:businessName/orders",
   [
-    body("customerName")
-      .trim()
-      .notEmpty()
-      .withMessage("Your name is required"),
+    body("customerName").trim().notEmpty().withMessage("Your name is required"),
 
     body("customerPhone")
       .trim()
@@ -73,7 +58,7 @@ router.post(
       .withMessage("Add at least one product to your order"),
   ],
   validate,
-  orderController.placeOrder
+  orderController.placeOrder,
 );
 
 export default router;

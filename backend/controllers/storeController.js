@@ -1,5 +1,5 @@
 import pool from "../config/db.js";
-
+import supabase from "../config/supabase.js";
 // ==========================================
 // GET PUBLIC STORE
 // GET /api/store/:businessName
@@ -57,9 +57,35 @@ export const getStore = async (req, res) => {
       });
     }
 
+    const store = result.rows[0];
+
+    let bannerImageUrl = "";
+
+    if (store.banner_image_path) {
+      const { data } = supabase.storage
+        .from("profile-pictures")
+        .getPublicUrl(store.banner_image_path);
+
+      bannerImageUrl = data.publicUrl;
+    }
+
+    let logoImageUrl = "";
+
+if (store.logo_path) {
+  const { data } = supabase.storage
+    .from("profile-pictures")
+    .getPublicUrl(store.logo_path);
+
+  logoImageUrl = data.publicUrl;
+}
+
     return res.status(200).json({
       success: true,
-      store: result.rows[0],
+      store: {
+        ...store,
+        banner_image_url: bannerImageUrl,
+        logo_url: logoImageUrl,
+      },
     });
   } catch (error) {
     console.error("Get Store Error:", error);
@@ -67,6 +93,141 @@ export const getStore = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Unable to retrieve store.",
+    });
+  }
+};
+
+// ==========================================
+// GET PUBLIC STORE PRODUCTS
+// GET /api/store/:businessName/products
+// ==========================================
+export const getStoreProducts = async (req, res) => {
+  try {
+    const { businessName } = req.params;
+
+    // 1. Verify that the store exists and is published.
+    const storeResult = await pool.query(
+      `
+      SELECT store_id
+      FROM public.stores
+      WHERE store_slug = $1
+        AND status = 'Published'
+      LIMIT 1
+      `,
+      [businessName],
+    );
+
+    if (storeResult.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Store not found or not published.",
+      });
+    }
+
+    const storeId = storeResult.rows[0].store_id;
+
+    // 2. Retrieve only published products belonging to this store.
+    // Unavailable products remain visible with is_available = false.
+    const productResult = await pool.query(
+      `
+      SELECT
+        p.product_id,
+        p.store_id,
+        p.category_id,
+        p.name,
+        p.slug,
+        p.description,
+        p.price,
+        p.is_available,
+        p.status,
+        p.created_at,
+        c.name AS category_name
+      FROM public.products p
+      LEFT JOIN public.categories c
+        ON c.category_id = p.category_id
+       AND c.store_id = p.store_id
+       AND c.is_active = TRUE
+      WHERE p.store_id = $1
+        AND p.status = 'Published'
+      ORDER BY p.created_at DESC
+      `,
+      [storeId],
+    );
+
+    const products = productResult.rows;
+
+    // 3. Retrieve images belonging only to these products and this store.
+    let images = [];
+
+    if (products.length > 0) {
+      const productIds = products.map((product) => product.product_id);
+
+      const imageResult = await pool.query(
+        `
+        SELECT
+          image_id,
+          product_id,
+          store_id,
+          bucket_name,
+          storage_path,
+          original_filename,
+          mime_type,
+          display_order,
+          is_primary
+        FROM public.product_images
+        WHERE store_id = $1
+          AND product_id = ANY($2::uuid[])
+        ORDER BY display_order ASC, created_at ASC
+        `,
+        [storeId, productIds],
+      );
+
+      images = imageResult.rows.map((image) => {
+        const { data } = supabase.storage
+          .from(image.bucket_name || "product-images")
+          .getPublicUrl(image.storage_path);
+
+        return {
+          ...image,
+          image_url: data.publicUrl,
+        };
+      });
+    }
+
+    // 4. Attach each product's images.
+    const formattedProducts = products.map((product) => ({
+      ...product,
+      images: images.filter((image) => image.product_id === product.product_id),
+    }));
+
+    // 5. Retrieve active categories belonging to this store.
+    const categoryResult = await pool.query(
+      `
+      SELECT
+        category_id,
+        store_id,
+        name,
+        slug,
+        description
+      FROM public.categories
+      WHERE store_id = $1
+        AND is_active = TRUE
+      ORDER BY name ASC
+      `,
+      [storeId],
+    );
+
+    return res.status(200).json({
+      success: true,
+      products: formattedProducts,
+      categories: categoryResult.rows,
+    });
+  } catch (error) {
+    console.error("Get Public Store Products Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to retrieve store products.",
     });
   }
 };
@@ -96,9 +257,26 @@ export const getMyStores = async (req, res) => {
       [ownerUserId],
     );
 
+    const stores = result.rows.map((store) => {
+      let logoUrl = "";
+
+      if (store.logo_path) {
+        const { data } = supabase.storage
+          .from("profile-pictures")
+          .getPublicUrl(store.logo_path);
+
+        logoUrl = data.publicUrl;
+      }
+
+      return {
+        ...store,
+        logo_url: logoUrl,
+      };
+    });
+
     return res.status(200).json({
       success: true,
-      stores: result.rows,
+      stores,
     });
   } catch (error) {
     console.error("Get My Stores Error:", error);
@@ -334,7 +512,6 @@ export const getStoreProduct = async (req, res) => {
   });
 };
 
-
 // GET STORE SETTINGS
 // GET /api/store/:storeId/settings
 
@@ -355,7 +532,7 @@ export const getStoreSettings = async (req, res) => {
       WHERE s.store_id = $1
         AND s.owner_user_id = $2
       `,
-      [storeId, ownerUserId]
+      [storeId, ownerUserId],
     );
 
     if (result.rows.length === 0) {
@@ -365,9 +542,24 @@ export const getStoreSettings = async (req, res) => {
       });
     }
 
+    const settings = result.rows[0];
+
+    let bannerImageUrl = "";
+
+    if (settings.banner_image_path) {
+      const { data } = supabase.storage
+        .from("profile-pictures")
+        .getPublicUrl(settings.banner_image_path);
+
+      bannerImageUrl = data.publicUrl;
+    }
+
     return res.status(200).json({
       success: true,
-      settings: result.rows[0],
+      settings: {
+        ...settings,
+        banner_image_url: bannerImageUrl,
+      },
     });
   } catch (error) {
     console.error("Get Store Settings Error:", error);
@@ -378,7 +570,6 @@ export const getStoreSettings = async (req, res) => {
     });
   }
 };
-
 
 // UPDATE STORE SETTINGS
 // PUT /api/store/:storeId/settings
@@ -436,9 +627,7 @@ export const updateStoreSettings = async (req, res) => {
 
     if (
       !Array.isArray(paymentMethods) ||
-      paymentMethods.some(
-        (method) => !allowedPaymentMethods.includes(method)
-      )
+      paymentMethods.some((method) => !allowedPaymentMethods.includes(method))
     ) {
       return res.status(400).json({
         success: false,
@@ -459,7 +648,7 @@ export const updateStoreSettings = async (req, res) => {
         AND owner_user_id = $4
       RETURNING store_id
       `,
-      [status, about || null, storeId, ownerUserId]
+      [status, about || null, storeId, ownerUserId],
     );
 
     if (storeResult.rows.length === 0) {
@@ -506,7 +695,7 @@ export const updateStoreSettings = async (req, res) => {
         seoTitle || null,
         seoDescription || null,
         storeId,
-      ]
+      ],
     );
 
     await client.query("COMMIT");
@@ -515,7 +704,6 @@ export const updateStoreSettings = async (req, res) => {
       success: true,
       message: "Store settings updated successfully.",
     });
-
   } catch (error) {
     await client.query("ROLLBACK");
 
@@ -525,9 +713,7 @@ export const updateStoreSettings = async (req, res) => {
       success: false,
       message: "Unable to update store settings.",
     });
-
   } finally {
     client.release();
   }
 };
-

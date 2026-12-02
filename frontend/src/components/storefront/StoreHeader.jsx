@@ -12,6 +12,7 @@ const NAV_LINKS = [
 
 export function StoreHeader({
   storeName,
+  logoUrl,
   searchValue,
   onSearchChange,
   cartCount,
@@ -29,20 +30,27 @@ export function StoreHeader({
 
   return (
     <header
-      className={`sticky top-0 z-40 w-full transition-all duration-300 ${
-        scrolled
+      className={`sticky top-0 z-40 w-full transition-all duration-300 ${scrolled
           ? "border-b border-ink/8 bg-paper/80 backdrop-blur-md dark:border-paper/10 dark:bg-night/80"
           : "border-b border-transparent bg-paper dark:bg-night"
-      }`}
+        }`}
     >
       <div className="container flex h-16 items-center justify-between gap-4">
         <a
           href="#"
           className="flex min-w-0 items-center gap-2 font-display text-lg font-semibold tracking-tight text-ink dark:text-paper"
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-500 text-white">
-            <Store className="h-4.5 w-4.5" strokeWidth={2.25} />
-          </span>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-teal-500 text-white">
+  {logoUrl ? (
+    <img
+      src={logoUrl}
+      alt={`${storeName} logo`}
+      className="h-full w-full object-contain"
+    />
+  ) : (
+    <Store className="h-4.5 w-4.5" strokeWidth={2.25} />
+  )}
+</span>
           <span className="truncate">{storeName}</span>
         </a>
 
