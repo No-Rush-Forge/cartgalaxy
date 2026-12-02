@@ -717,3 +717,4 @@ export const updateStoreSettings = async (req, res) => {
     client.release();
   }
 };
+
