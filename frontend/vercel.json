@@ -1,11 +1,6 @@
 
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "functions": {
-  "api/store-preview.js": {
-    "includeFiles": "frontend/dist/**"
-  }
-},
   "rewrites": [
     {
       "source": "/store/:businessName",

@@ -1,7 +1,4 @@
 
-import fs from "node:fs/promises";
-import path from "node:path";
-
 const escapeHtml = (value = "") =>
   String(value).replace(/[&<>"']/g, (character) => {
     const entities = {
@@ -27,7 +24,7 @@ export default async function handler(req, res) {
       return res.status(400).send("Missing store name");
     }
 
-    // Supports both server-side and existing Vite environment variables.
+    // Backend URL from Vercel environment variables.
     const backendUrl = (
       process.env.BACKEND_URL ||
       process.env.VITE_BACKEND_URL ||
@@ -39,12 +36,13 @@ export default async function handler(req, res) {
       return res.status(500).send("Backend configuration missing");
     }
 
-    // Fetch the published store details from your existing API.
+    // Fetch published store details.
     const storeResponse = await fetch(
       `${backendUrl}/api/store/${encodeURIComponent(businessName)}`
     );
 
     if (!storeResponse.ok) {
+      console.error("Store API returned:", storeResponse.status);
       return res.status(storeResponse.status).send("Store not found");
     }
 
@@ -55,7 +53,7 @@ export default async function handler(req, res) {
       return res.status(404).send("Store not found");
     }
 
-    // Prepare store-specific metadata.
+    // Store-specific metadata.
     const title =
       store.seo_title ||
       store.business_name ||
@@ -72,28 +70,50 @@ export default async function handler(req, res) {
       store.logo_url ||
       "";
 
-    // Build the actual public store URL.
-    const host = req.headers.host;
-    const protocol = req.headers["x-forwarded-proto"] || "https";
-    const storeUrl = `${protocol}://${host}${req.url.split("?")[0]}`;
+    // Get the current Vercel deployment URL.
+    const host =
+      req.headers["x-forwarded-host"] ||
+      req.headers.host;
 
-    // Read the built React application HTML.
-    const indexPath = path.join(
-  process.cwd(),
-  "frontend",
-  "dist",
-  "index.html"
-);
+    const protocol =
+      req.headers["x-forwarded-proto"] ||
+      "https";
 
-    let html = await fs.readFile(indexPath, "utf8");
+    const origin = `${protocol}://${host}`;
 
-    // Update the default page title.
+    // Correct public storefront URL, not the API URL.
+    const storeUrl = new URL(
+      `/store/${encodeURIComponent(businessName)}`,
+      origin
+    ).toString();
+
+    // Fetch the deployed React HTML from this same deployment.
+    // This avoids depending on dist/index.html being bundled
+    // inside the serverless function.
+    const htmlResponse = await fetch(
+      new URL("/index.html", origin)
+    );
+
+    if (!htmlResponse.ok) {
+      console.error(
+        "Unable to retrieve deployed index.html:",
+        htmlResponse.status
+      );
+
+      return res.status(500).send(
+        "Unable to retrieve frontend HTML."
+      );
+    }
+
+    let html = await htmlResponse.text();
+
+    // Update the page title.
     html = html.replace(
       /<title>[\s\S]*?<\/title>/i,
       `<title>${escapeHtml(title)}</title>`
     );
 
-    // Add store-specific social sharing metadata.
+    // Generate Open Graph and Twitter metadata.
     const metadata = `
       <meta name="description" content="${escapeHtml(description)}" />
 
@@ -118,15 +138,23 @@ export default async function handler(req, res) {
       }
     `;
 
-    html = html.replace("</head>", `${metadata}\n</head>`);
+    html = html.replace(
+      /<\/head>/i,
+      `${metadata}\n</head>`
+    );
 
-    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader(
+      "Content-Type",
+      "text/html; charset=utf-8"
+    );
+
     res.setHeader(
       "Cache-Control",
       "public, s-maxage=300, stale-while-revalidate=600"
     );
 
     return res.status(200).send(html);
+
   } catch (error) {
     console.error("Store Preview Error:", error);
 
