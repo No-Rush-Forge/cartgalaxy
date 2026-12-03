@@ -79,10 +79,11 @@ export default async function handler(req, res) {
 
     // Read the built React application HTML.
     const indexPath = path.join(
-      process.cwd(),
-      "dist",
-      "index.html"
-    );
+  process.cwd(),
+  "frontend",
+  "dist",
+  "index.html"
+);
 
     let html = await fs.readFile(indexPath, "utf8");
 
