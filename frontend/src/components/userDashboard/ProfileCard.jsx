@@ -4,18 +4,17 @@ import { Button } from "@/components/ui/button";
 
 const FIELDS = [
   { key: "fullName", label: "Full Name" },
-  { key: "email", label: "Email" },
+  { key: "email", label: "Email Address" },
   { key: "phone", label: "Phone Number" },
-  { key: "country", label: "Country" },
-  { key: "state", label: "State" },
-  { key: "city", label: "City" },
-  { key: "businessCategory", label: "Business Category" },
+  { key: "dateOfBirth", label: "Date of Birth" },
+  { key: "gender", label: "Gender" },
 ];
 
 export function ProfileCard({ profile, onCompleteProfile }) {
 
-  console.log(profile);
-  const completedCount = FIELDS.filter((field) => Boolean(profile[field.key])).length;
+  const completedCount = FIELDS.filter((field) =>
+    Boolean(profile?.[field.key]?.toString().trim())
+  ).length;
   const percent = Math.round((completedCount / FIELDS.length) * 100);
   const isComplete = completedCount === FIELDS.length;
 

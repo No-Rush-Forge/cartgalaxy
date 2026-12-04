@@ -10,6 +10,7 @@ import { ProductGrid } from "@/components/storefront/ProductGrid";
 import { ProductDetails } from "@/components/storefront/ProductDetails";
 import { CartDrawer } from "@/components/storefront/CartDrawer";
 import { StoreInfo } from "@/components/storefront/StoreInfo";
+import { SocialLinks } from "@/components/storefront/SocialLinks";
 import { StoreFooter } from "@/components/storefront/StoreFooter";
 import { StoreHours } from "@/components/storefront/StoreHours";
 import { DeliveryPickup } from "@/components/storefront/DeliveryPickup";
@@ -346,12 +347,16 @@ function StoreFront() {
       </section>
 
       <div id="contact">
-        <StoreInfo
-          location={location}
-          phone={store.phone}
-          email={store.email}
-        />
-      </div>
+  <StoreInfo
+    location={location}
+    phone={store.phone}
+    email={store.email}
+  />
+
+  <SocialLinks
+    contactLinks={store.contact_links}
+  />
+</div>
 
       <StoreHours
         isOpen={store.is_open}
