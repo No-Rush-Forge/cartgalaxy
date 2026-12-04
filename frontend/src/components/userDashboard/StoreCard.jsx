@@ -8,12 +8,9 @@ import {
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { useContext } from "react";
-import { AuthContext } from "../../context/AuthContext";
 import { NavLink } from "react-router-dom";
 
 export function StoreCard({ store }) {
-  const { frontendUrl } = useContext(AuthContext);
 
   if (!store) {
     return (
@@ -92,11 +89,20 @@ export function StoreCard({ store }) {
       </div>
 
       <div className="mt-6 flex flex-wrap gap-3">
-        <NavLink className="flex-1" to={`${frontendUrl}/store/${store.url}`}>
-          <Button className="w-full">
-            <ExternalLink className="h-4 w-4" /> Open Store
-          </Button>
-        </NavLink>
+        {store.isPublished ? (
+  <NavLink
+    className="flex-1"
+    to={`/store/${encodeURIComponent(store.url)}`}
+  >
+    <Button className="w-full">
+      <ExternalLink className="h-4 w-4" /> Open Store
+    </Button>
+  </NavLink>
+) : (
+  <Button className="flex-1" disabled>
+    Store Not Published
+  </Button>
+)}
 
         <Button
           variant="outline"

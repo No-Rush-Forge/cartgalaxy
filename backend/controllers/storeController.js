@@ -43,7 +43,7 @@ export const getStore = async (req, res) => {
       FROM public.stores s
       LEFT JOIN public.store_settings ss
         ON ss.store_id = s.store_id
-      WHERE s.store_slug = $1
+      WHERE LOWER(TRIM(s.store_slug)) = LOWER(TRIM($1))
         AND s.status = 'Published'
       LIMIT 1
       `,
@@ -71,13 +71,13 @@ export const getStore = async (req, res) => {
 
     let logoImageUrl = "";
 
-if (store.logo_path) {
-  const { data } = supabase.storage
-    .from("profile-pictures")
-    .getPublicUrl(store.logo_path);
+    if (store.logo_path) {
+      const { data } = supabase.storage
+        .from("profile-pictures")
+        .getPublicUrl(store.logo_path);
 
-  logoImageUrl = data.publicUrl;
-}
+      logoImageUrl = data.publicUrl;
+    }
 
     return res.status(200).json({
       success: true,
@@ -110,7 +110,7 @@ export const getStoreProducts = async (req, res) => {
       `
       SELECT store_id
       FROM public.stores
-      WHERE store_slug = $1
+      WHERE LOWER(TRIM(store_slug)) = LOWER(TRIM($1))
         AND status = 'Published'
       LIMIT 1
       `,
@@ -718,3 +718,65 @@ export const updateStoreSettings = async (req, res) => {
   }
 };
 
+export const checkStoreSlugAvailability = async (req, res) => {
+  try {
+    const { slug, storeId } = req.query;
+    const ownerUserId = req.user.user_id;
+
+    const normalizedSlug = String(slug || "")
+      .trim()
+      .toLowerCase();
+
+    if (!normalizedSlug) {
+      return res.status(400).json({
+        success: false,
+        message: "Store URL is required.",
+      });
+    }
+
+    // Verify ownership when editing an existing store.
+    if (storeId) {
+      const ownedStore = await pool.query(
+        `SELECT store_id
+         FROM public.stores
+         WHERE store_id = $1
+           AND owner_user_id = $2`,
+        [storeId, ownerUserId],
+      );
+
+      if (ownedStore.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Store not found or access denied.",
+        });
+      }
+    }
+
+    const result = await pool.query(
+      `SELECT EXISTS (
+         SELECT 1
+         FROM public.stores
+         WHERE LOWER(TRIM(store_slug)) = $1
+           AND ($2::uuid IS NULL OR store_id <> $2::uuid)
+       ) AS is_taken`,
+      [normalizedSlug, storeId || null],
+    );
+
+    const available = !result.rows[0].is_taken;
+
+    return res.status(200).json({
+      success: true,
+      available,
+      message: available
+        ? "Store URL is available."
+        : "This store URL is already taken.",
+    });
+  } catch (error) {
+    console.error("Check Store Slug Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to check Store URL availability.",
+    });
+  }
+};
