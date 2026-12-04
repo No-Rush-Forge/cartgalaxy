@@ -7,7 +7,7 @@ const QUICK_LINKS = [
   { label: "Contact", href: "#contact" },
 ];
 
-export function StoreFooter({ storeName }) {
+export function StoreFooter({ storeName, logoUrl }) {
   return (
     <footer className="bg-textured border-t border-ink/8 dark:border-paper/10">
       <div className="container py-12">
@@ -16,9 +16,17 @@ export function StoreFooter({ storeName }) {
             href="#"
             className="flex items-center gap-2 font-display text-lg font-semibold text-ink dark:text-paper"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-500 text-white">
-              <Store className="h-4.5 w-4.5" strokeWidth={2.25} />
-            </span>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-teal-500 text-white">
+  {logoUrl ? (
+    <img
+      src={logoUrl}
+      alt={`${storeName} logo`}
+      className="h-full w-full object-contain"
+    />
+  ) : (
+    <Store className="h-4.5 w-4.5" strokeWidth={2.25} />
+  )}
+</span>
             {storeName}
           </a>
 

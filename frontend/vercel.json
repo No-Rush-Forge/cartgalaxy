@@ -1,5 +1,11 @@
+
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
+    {
+      "source": "/store/:businessName",
+      "destination": "/api/store-preview?businessName=:businessName"
+    },
     {
       "source": "/(.*)",
       "destination": "/index.html"

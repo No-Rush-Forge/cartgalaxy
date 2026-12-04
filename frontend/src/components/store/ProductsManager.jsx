@@ -1,50 +1,352 @@
-import { useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Search, Plus, Pencil, Trash2, Package, X } from "lucide-react";
+import {
+  Search,
+  Plus,
+  Pencil,
+  Trash2,
+  Package,
+  X,
+  UploadCloud,
+  Tags,
+} from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import Toggle from "@/components/ui/Toggle";
-
-const MOCK_PRODUCTS = [
-  { id: 1, name: "Handloom Cotton Saree", price: 1899, category: "Apparel", available: true },
-  { id: 2, name: "Brass Table Lamp", price: 1240, category: "Home Decor", available: true },
-  { id: 3, name: "Clay Diffuser Set", price: 560, category: "Home Decor", available: false },
-  { id: 4, name: "Embroidered Cushion Cover", price: 420, category: "Home Decor", available: true },
-  { id: 5, name: "Block Print Kurta", price: 990, category: "Apparel", available: true },
-  { id: 6, name: "Jute Wall Hanging", price: 350, category: "Decor", available: false },
-];
-
-const CATEGORIES = ["All", "Apparel", "Home Decor", "Decor"];
+import axios from "axios";
+import toast from "react-hot-toast";
 
 const inputClass =
   "w-full rounded-xl border border-ink/10 bg-transparent px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/35 transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-paper/15 dark:text-paper dark:placeholder:text-paper/30";
 
-
-function ProductModal({ open, onOpenChange, onSave }) {
+function ProductModal({
+  open,
+  onOpenChange,
+  onSave,
+  categories,
+  editProduct,
+  backendUrl,
+  storeId,
+  token,
+  onImagesChanged,
+}) {
   const [draft, setDraft] = useState({
     name: "",
     price: "",
-    category: CATEGORIES[1],
+    category_id: "",
     description: "",
     available: true,
+    images: [],
   });
+  const [imagePreviews, setImagePreviews] = useState([]);
+  const isEditing = Boolean(editProduct);
+  const [imageItems, setImageItems] = useState([]);
+  const [deletingImageId, setDeletingImageId] = useState(null);
+  const deletingImageRef = useRef(false);
 
-  const update = (key) => (e) => setDraft((prev) => ({ ...prev, [key]: e.target.value }));
+  useEffect(() => {
+    if (open && categories.length > 0) {
+      setDraft((prev) => ({
+        ...prev,
+        category_id: prev.category_id || categories[0].category_id,
+      }));
+    }
+  }, [open, categories]);
 
-  const handleSave = () => {
-    onSave?.(draft);
-    onOpenChange(false);
-    setDraft({ name: "", price: "", category: CATEGORIES[1], description: "", available: true });
+  useEffect(() => {
+    if (!open) return;
+
+    if (editProduct) {
+      // Edit mode
+      setDraft({
+        name: editProduct.name || "",
+        price: editProduct.price ?? "",
+        category_id: editProduct.category_id || "",
+        description: editProduct.description || "",
+        available: editProduct.available ?? true,
+        images: [],
+      });
+
+      // Load existing images into the combined image list
+      setImageItems(
+        (editProduct.images || []).map((image) => ({
+          type: "existing",
+          image,
+        })),
+      );
+    } else {
+      // Add mode
+      setDraft({
+        name: "",
+        price: "",
+        category_id: categories[0]?.category_id || "",
+        description: "",
+        available: true,
+        images: [],
+      });
+
+      setImageItems([]);
+    }
+  }, [open, editProduct]);
+
+  useEffect(() => {
+    const previews = draft.images.map((file) => ({
+      file,
+      url: URL.createObjectURL(file),
+    }));
+
+    setImagePreviews(previews);
+
+    return () => {
+      previews.forEach((preview) => {
+        URL.revokeObjectURL(preview.url);
+      });
+    };
+  }, [draft.images]);
+
+  const update = (key) => (e) =>
+    setDraft((prev) => ({ ...prev, [key]: e.target.value }));
+
+  const handleImageChange = (e) => {
+    if (deletingImageRef.current) return;
+
+    const files = Array.from(e.target.files || []);
+
+    if (imageItems.length + files.length > 3) {
+      alert(
+        `You can upload only 3 images. You have already selected ${imageItems.length}.`,
+      );
+      e.target.value = "";
+      return;
+    }
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    for (const file of files) {
+      if (!allowedTypes.includes(file.type)) {
+        alert("Only JPEG, PNG and WebP images are allowed.");
+        e.target.value = "";
+        return;
+      }
+
+      if (file.size > 2 * 1024 * 1024) {
+        alert(`${file.name} exceeds the 2 MB size limit.`);
+        e.target.value = "";
+        return;
+      }
+    }
+
+    const newItems = files.map((file) => ({
+      type: "new",
+      file,
+    }));
+
+    setImageItems((prev) => [...prev, ...newItems]);
+
+    setDraft((prev) => ({
+      ...prev,
+      images: [...prev.images, ...files],
+    }));
+
+    e.target.value = "";
+  };
+
+  const removeImage = async (index) => {
+    const item = imageItems[index];
+
+    if (!item || deletingImageId) return;
+
+    // CASE 1: Delete an existing uploaded image
+    if (item.type === "existing") {
+      const confirmed = window.confirm(
+        "Are you sure you want to permanently delete this image?",
+      );
+
+      if (!confirmed) return;
+
+      const imageId = item.image.image_id;
+
+      try {
+        deletingImageRef.current = true;
+        setDeletingImageId(imageId);
+
+        const response = await axios.delete(
+          `${backendUrl}/api/products/${storeId}/${editProduct.id}/images/${imageId}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          },
+        );
+
+        if (!response.data.success) {
+          throw new Error(response.data.message || "Failed to delete image.");
+        }
+
+        const updatedExistingImages = response.data.images || [];
+
+        const updatedImageMap = new Map(
+          updatedExistingImages.map((image) => [image.image_id, image]),
+        );
+
+        // Update the combined image list
+        setImageItems((prev) =>
+          prev
+            .filter(
+              (currentItem) =>
+                currentItem.type !== "existing" ||
+                currentItem.image.image_id !== imageId,
+            )
+            .map((currentItem) => {
+              if (currentItem.type === "existing") {
+                return {
+                  ...currentItem,
+                  image:
+                    updatedImageMap.get(currentItem.image.image_id) ||
+                    currentItem.image,
+                };
+              }
+
+              return currentItem;
+            }),
+        );
+
+        toast.success("Image deleted successfully");
+
+        await onImagesChanged?.();
+      } catch (error) {
+        console.error("Delete product image error:", error);
+
+        toast.error(
+          error.response?.data?.message ||
+          error.message ||
+          "Failed to delete image.",
+        );
+      } finally {
+        deletingImageRef.current = false;
+        setDeletingImageId(null);
+      }
+
+      return;
+    }
+
+    // CASE 2: Remove a newly selected image locally
+    const updatedItems = imageItems.filter((_, i) => i !== index);
+
+    setImageItems(updatedItems);
+
+    setDraft((prev) => ({
+      ...prev,
+      images: updatedItems
+        .filter((currentItem) => currentItem.type === "new")
+        .map((currentItem) => currentItem.file),
+    }));
+  };
+
+  const handleImageDragStart = (e, index) => {
+    if (deletingImageRef.current || deletingImageId) {
+      e.preventDefault();
+      return;
+    }
+
+    e.dataTransfer.setData("text/plain", index.toString());
+    e.dataTransfer.effectAllowed = "move";
+  };
+
+  const handleImageDrop = (e, targetIndex) => {
+    e.preventDefault();
+
+    // Prevent reordering while an image is being deleted
+    if (deletingImageRef.current || deletingImageId) return;
+
+    const sourceIndex = Number(e.dataTransfer.getData("text/plain"));
+
+    if (
+      Number.isNaN(sourceIndex) ||
+      sourceIndex === targetIndex ||
+      sourceIndex < 0 ||
+      sourceIndex >= imageItems.length
+    ) {
+      return;
+    }
+
+    const updatedItems = [...imageItems];
+
+    const [movedItem] = updatedItems.splice(sourceIndex, 1);
+
+    updatedItems.splice(targetIndex, 0, movedItem);
+
+    setImageItems(updatedItems);
+
+    setDraft((prev) => ({
+      ...prev,
+      images: updatedItems
+        .filter((item) => item.type === "new")
+        .map((item) => item.file),
+    }));
+  };
+
+  const handleImageDragOver = (e) => {
+    e.preventDefault();
+
+    if (deletingImageRef.current || deletingImageId) {
+      e.dataTransfer.dropEffect = "none";
+      return;
+    }
+
+    e.dataTransfer.dropEffect = "move";
+  };
+
+  const handleSave = async () => {
+    if (deletingImageRef.current) {
+      toast.error("Please wait until image deletion finishes.");
+      return;
+    }
+
+    const orderedNewFiles = imageItems
+      .filter((item) => item.type === "new")
+      .map((item) => item.file);
+
+    const success = await onSave?.(
+      {
+        ...draft,
+        images: orderedNewFiles,
+      },
+      imageItems,
+    );
+
+    if (success) {
+      onOpenChange(false);
+
+      setDraft({
+        name: "",
+        price: "",
+        category_id: categories[0]?.category_id || "",
+        description: "",
+        available: true,
+        images: [],
+      });
+    }
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && deletingImageRef.current) {
+          toast.error("Please wait until image deletion finishes.");
+          return;
+        }
+
+        onOpenChange(nextOpen);
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[92vw] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-ink/8 bg-paper p-6 shadow-2xl data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 dark:border-paper/10 dark:bg-night-card">
           <div className="flex items-center justify-between">
             <Dialog.Title className="font-display text-lg font-semibold text-ink dark:text-paper">
-              Add Product
+              {isEditing ? "Edit Product" : "Add Product"}
             </Dialog.Title>
             <Dialog.Close className="rounded-full p-1.5 text-ink/60 hover:bg-ink/5 dark:text-paper/60 dark:hover:bg-paper/10">
               <X className="h-4 w-4" />
@@ -52,15 +354,129 @@ function ProductModal({ open, onOpenChange, onSave }) {
           </div>
 
           <div className="mt-5 space-y-4">
-            <div className="flex h-24 items-center justify-center rounded-2xl border border-dashed border-ink/15 bg-ink/[0.03] text-ink/30 dark:border-paper/15 dark:bg-paper/5 dark:text-paper/25">
-              <Package className="h-8 w-8" strokeWidth={1.5} />
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <label className="text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50">
+                  Product Images
+                </label>
+
+                <span className="text-xs font-medium text-ink/45 dark:text-paper/45">
+                  {imageItems.length}/3 selected
+                </span>
+              </div>
+
+              {/* Combined Product Images */}
+              {imageItems.length > 0 && (
+                <div className="mt-4">
+                  <p className="mb-2 text-xs text-ink/50 dark:text-paper/50">
+                    Drag images to change their order. The first image will be
+                    the primary image.
+                  </p>
+
+                  <div className="grid grid-cols-3 gap-3">
+                    {imageItems.map((item, index) => {
+                      const imageUrl =
+                        item.type === "existing"
+                          ? item.image.image_url
+                          : imagePreviews.find(
+                            (preview) => preview.file === item.file,
+                          )?.url;
+
+                      const imageName =
+                        item.type === "existing"
+                          ? item.image.original_filename || "Existing image"
+                          : item.file.name;
+
+                      return (
+                        <div
+                          key={
+                            item.type === "existing"
+                              ? item.image.image_id
+                              : `${item.file.name}-${item.file.lastModified}-${index}`
+                          } draggable={!deletingImageId} onDragStart={(e) => handleImageDragStart(e, index)} onDragOver={handleImageDragOver} onDrop={(e) => handleImageDrop(e, index)}
+                          className="group relative cursor-grab overflow-hidden rounded-xl border border-ink/10 transition hover:border-teal-500 active:cursor-grabbing dark:border-paper/10"
+                        >
+                          {imageUrl && (
+                            <img
+                              src={imageUrl}
+                              alt={`Product image ${index + 1}`}
+                              className="h-24 w-full object-cover"
+                            />
+                          )}
+
+                          {index === 0 ? (
+                            <span className="absolute bottom-1 left-1 rounded-md bg-teal-600 px-2 py-1 text-[10px] font-semibold text-white">
+                              Primary
+                            </span>
+                          ) : (
+                            <span className="absolute bottom-1 left-1 rounded-md bg-black/70 px-2 py-1 text-[10px] font-semibold text-white">
+                              Image {index + 1}
+                            </span>
+                          )}
+
+                          <button
+                            type="button"
+                            disabled={Boolean(deletingImageId)}
+                            onClick={() => removeImage(index)}
+                            className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white transition hover:bg-red-500"
+                            aria-label={`Remove image ${index + 1}`}
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+
+                          <div className="bg-paper px-2 py-1.5 dark:bg-night-card">
+                            <p className="truncate text-[10px] text-ink/60 dark:text-paper/60">
+                              {imageName}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Upload Area */}
+              {imageItems.length < 3 && !deletingImageId && (
+                <label className="group relative flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-ink/15 bg-ink/[0.02] px-4 py-7 text-center transition hover:border-teal-500/60 hover:bg-teal-500/[0.04] dark:border-paper/15 dark:bg-paper/[0.03] dark:hover:border-teal-400/60">
+                  <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={handleImageChange} className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  />
+
+                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-500/10 text-teal-600 transition group-hover:scale-110 dark:text-teal-400">
+                    <UploadCloud className="h-6 w-6" />
+                  </div>
+
+                  <p className="text-sm font-semibold text-ink dark:text-paper">
+                    Click to upload images
+                  </p>
+
+                  <p className="mt-1 text-xs text-ink/45 dark:text-paper/45">
+                    JPEG, PNG or WebP
+                  </p>
+
+                  <p className="mt-2 text-[11px] text-ink/40 dark:text-paper/40">
+                    Maximum 3 images · 2 MB per image
+                  </p>
+                </label>
+              )}
+
+              {imageItems.length === 3 && (
+                <p className="mt-2 text-xs font-medium text-teal-600 dark:text-teal-400">
+                  Maximum image limit reached.
+                </p>
+              )}
             </div>
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50">
                 Product Name
               </label>
-              <input className={inputClass} value={draft.name} onChange={update("name")} placeholder="Product name" />
+              <input
+                className={inputClass}
+                value={draft.name}
+                onChange={update("name")}
+                placeholder="Product name"
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
@@ -68,16 +484,29 @@ function ProductModal({ open, onOpenChange, onSave }) {
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50">
                   Price
                 </label>
-                <input className={inputClass} type="number" value={draft.price} onChange={update("price")} placeholder="0" />
+                <input
+                  className={inputClass}
+                  type="number"
+                  value={draft.price}
+                  onChange={update("price")}
+                  placeholder="0"
+                />
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50">
                   Category
                 </label>
-                <select className={inputClass} value={draft.category} onChange={update("category")}>
-                  {CATEGORIES.filter((c) => c !== "All").map((c) => (
-                    <option key={c} value={c}>
-                      {c}
+                <select
+                  className={inputClass}
+                  value={draft.category_id}
+                  onChange={update("category_id")}
+                  disabled={categories.length === 0}
+                >
+                  <option value="">Select Category</option>
+
+                  {categories.map((c) => (
+                    <option key={c.category_id} value={c.category_id}>
+                      {c.name}
                     </option>
                   ))}
                 </select>
@@ -98,16 +527,27 @@ function ProductModal({ open, onOpenChange, onSave }) {
 
             <Toggle
               checked={draft.available}
-              onChange={(val) => setDraft((prev) => ({ ...prev, available: val }))}
+              onChange={(val) =>
+                setDraft((prev) => ({ ...prev, available: val }))
+              }
               label="Available for purchase"
             />
           </div>
 
           <div className="mt-6 flex gap-3">
-            <Button className="flex-1" onClick={handleSave}>
-              Save Product
+            <Button
+              className="flex-1"
+              onClick={handleSave}
+              disabled={Boolean(deletingImageId)}
+            >
+              {isEditing ? "Update Product" : "Save Product"}
             </Button>
-            <Button variant="outline" className="flex-1" onClick={() => onOpenChange(false)}>
+            <Button
+              variant="outline"
+              className="flex-1"
+              disabled={Boolean(deletingImageId)}
+              onClick={() => onOpenChange(false)}
+            >
               Cancel
             </Button>
           </div>
@@ -117,16 +557,517 @@ function ProductModal({ open, onOpenChange, onSave }) {
   );
 }
 
-export function ProductsManager() {
-  const [products, setProducts] = useState(MOCK_PRODUCTS);
+function CategoryManagementModal({
+  open,
+  onOpenChange,
+  categories,
+  onDelete,
+  onSave,
+  saving,
+}) {
+  const [showForm, setShowForm] = useState(false);
+  const [editingCategory, setEditingCategory] = useState(null);
+  const [categoryName, setCategoryName] = useState("");
+  const [categoryDescription, setCategoryDescription] = useState("");
+  const [categoryIsActive, setCategoryIsActive] = useState(true);
+
+  const resetForm = () => {
+    setShowForm(false);
+    setEditingCategory(null);
+    setCategoryName("");
+    setCategoryDescription("");
+    setCategoryIsActive(true);
+  };
+
+  const handleClose = () => {
+    resetForm();
+    onOpenChange(false);
+  };
+
+  const handleAddClick = () => {
+    resetForm();
+    setShowForm(true);
+  };
+
+  const handleEditClick = (category) => {
+    setEditingCategory(category);
+    setCategoryName(category.name || "");
+    setCategoryDescription(category.description || "");
+    setCategoryIsActive(category.is_active ?? true);
+    setShowForm(true);
+  };
+
+  const handleSubmitCategory = async () => {
+    if (saving) return;
+    if (!categoryName.trim()) {
+      toast.error("Category name is required.");
+      return;
+    }
+
+    const success = await onSave?.({
+      name: categoryName.trim(),
+      description: categoryDescription.trim(),
+      is_active: categoryIsActive,
+      category_id: editingCategory?.category_id,
+    });
+
+    if (success) {
+      resetForm();
+    }
+  };
+
+  return (
+    <Dialog.Root
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && saving) return;
+
+        if (!nextOpen) {
+          resetForm();
+        }
+
+        onOpenChange(nextOpen);
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[85vh] w-[92vw] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl border border-ink/8 bg-paper p-6 shadow-2xl dark:border-paper/10 dark:bg-night-card">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <Dialog.Title className="font-display text-lg font-semibold text-ink dark:text-paper">
+                Manage Categories
+              </Dialog.Title>
+
+              <p className="mt-1 text-xs text-ink/50 dark:text-paper/50">
+                Add and manage your store product categories.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => {
+                if (showForm) {
+                  resetForm();
+                } else {
+                  handleClose();
+                }
+              }}
+              className="rounded-full p-1.5 text-ink/60 hover:bg-ink/5 dark:text-paper/60 dark:hover:bg-paper/10"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {!showForm ? (
+            <>
+              <div className="mt-6 flex items-center justify-between gap-3">
+                <p className="text-sm font-semibold text-ink dark:text-paper">
+                  Categories ({categories.length})
+                </p>
+
+                <Button onClick={handleAddClick}>
+                  <Plus className="h-4 w-4" />
+                  Add Category
+                </Button>
+              </div>
+
+              <div className="mt-4 space-y-3">
+                {categories.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-ink/15 px-4 py-10 text-center dark:border-paper/15">
+                    <Tags className="mx-auto h-8 w-8 text-ink/30 dark:text-paper/30" />
+
+                    <p className="mt-3 text-sm font-medium text-ink dark:text-paper">
+                      No categories found
+                    </p>
+
+                    <p className="mt-1 text-xs text-ink/50 dark:text-paper/50">
+                      Add your first category to organize your products.
+                    </p>
+                  </div>
+                ) : (
+                  categories.map((category) => (
+                    <div
+                      key={category.category_id}
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-ink/10 p-4 dark:border-paper/10"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-ink dark:text-paper">
+                          {category.name}
+                        </p>
+
+                        <p className="mt-1 text-xs text-ink/50 dark:text-paper/50">
+                          {category.description || "No description"}
+                        </p>
+
+                        <span
+                          className={`mt-2 inline-block rounded-full px-2.5 py-1 text-[10px] font-semibold ${category.is_active
+                            ? "bg-teal-50 text-teal-700 dark:bg-teal-500/10 dark:text-teal-300"
+                            : "bg-ink/5 text-ink/50 dark:bg-paper/10 dark:text-paper/50"
+                            }`}
+                        >
+                          {category.is_active ? "Active" : "Inactive"}
+                        </span>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        {category.is_active && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="hover:border-red-400/40 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
+                            onClick={() => onDelete(category)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete
+                          </Button>
+                        )}
+
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleEditClick(category)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="mt-6">
+                <p className="text-sm font-semibold text-ink dark:text-paper">
+                  {editingCategory ? "Edit Category" : "Add New Category"}
+                </p>
+
+                <div className="mt-4 space-y-4">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50">
+                      Category Name
+                    </label>
+
+                    <input
+                      className={inputClass}
+                      value={categoryName}
+                      onChange={(e) => setCategoryName(e.target.value)}
+                      placeholder="Enter category name"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50">
+                      Description
+                    </label>
+
+                    <textarea
+                      className={`${inputClass} min-h-[90px] resize-y`}
+                      value={categoryDescription}
+                      onChange={(e) => setCategoryDescription(e.target.value)}
+                      placeholder="Enter category description"
+                    />
+                  </div>
+
+                  <div className="rounded-xl border border-ink/10 p-4 dark:border-paper/10">
+                    <Toggle
+                      checked={categoryIsActive}
+                      onChange={setCategoryIsActive}
+                      label="Category Active"
+                    />
+
+                    <p className="mt-2 text-xs text-ink/45 dark:text-paper/45">
+                      Inactive categories cannot be assigned to new products.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 flex gap-3">
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  disabled={saving}
+                  onClick={resetForm}
+                >
+                  Back
+                </Button>
+
+                <Button
+                  className="flex-1"
+                  disabled={!categoryName.trim() || saving}
+                  onClick={handleSubmitCategory}
+                >
+                  {saving
+                    ? "Saving..."
+                    : editingCategory
+                      ? "Update Category"
+                      : "Save Category"}
+                </Button>
+              </div>
+            </>
+          )}
+
+          <div className="mt-6 flex justify-end">
+            <Button
+              variant="outline"
+              disabled={saving}
+              onClick={handleClose}
+            >
+              Close
+            </Button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+export function ProductsManager({ storeId, backendUrl, token }) {
+  const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(false);
+  const [managedCategories, setManagedCategories] = useState([]);
+  const [categorySaving, setCategorySaving] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [availability, setAvailability] = useState("All");
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [deletingProductId, setDeletingProductId] = useState(null);
+
+  const fetchProducts = async () => {
+    if (!storeId || !backendUrl || !token) return;
+
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await fetch(`${backendUrl}/api/products/${storeId}`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to fetch products");
+      }
+
+      const formattedProducts = (data.products || []).map((product) => ({
+        id: product.product_id,
+        name: product.name,
+        price: Number(product.price) || 0,
+        category: product.category_name || "Uncategorized",
+        category_id: product.category_id,
+        available: product.is_available,
+        status: product.status || "Draft",
+        description: product.description || "",
+        images: product.images || [],
+      }));
+
+      setProducts(formattedProducts);
+    } catch (err) {
+      console.error("Fetch products error:", err);
+      setError(err.message || "Unable to load products");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchCategories = async () => {
+    if (!storeId || !backendUrl || !token) return;
+
+    try {
+      setCategoriesLoading(true);
+
+      const response = await fetch(
+        `${backendUrl}/api/products/${storeId}/categories`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to fetch categories");
+      }
+
+      setCategories(data.categories || []);
+
+      console.log("Categories loaded:", data.categories);
+    } catch (err) {
+      console.error("Fetch categories error:", err);
+    } finally {
+      setCategoriesLoading(false);
+    }
+  };
+
+
+  const fetchManagedCategories = async () => {
+    if (!storeId || !backendUrl || !token) return;
+
+    try {
+      const response = await fetch(
+        `${backendUrl}/api/products/${storeId}/categories/manage`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.message || "Failed to fetch categories."
+        );
+      }
+
+      setManagedCategories(data.categories || []);
+    } catch (error) {
+      console.error("Fetch managed categories error:", error);
+      toast.error(error.message || "Failed to fetch categories.");
+    }
+  };
+
+
+
+  const handleSoftDeleteCategory = async (categoryToDeactivate) => {
+    if (!storeId || !backendUrl || !token) {
+      toast.error("Store information is missing.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to deactivate "${categoryToDeactivate.name}"?`,
+    );
+
+    if (!confirmed) return;
+
+    try {
+      const response = await fetch(
+        `${backendUrl}/api/products/${storeId}/categories/${categoryToDeactivate.category_id}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            name: categoryToDeactivate.name,
+            description: categoryToDeactivate.description || "",
+            is_active: false,
+          }),
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.message || "Failed to deactivate category.",
+        );
+      }
+
+      if (category === categoryToDeactivate.category_id) {
+        setCategory("All");
+      }
+
+      toast.success("Category deactivated successfully.");
+
+      await Promise.all([
+        fetchManagedCategories(),
+        fetchCategories(),
+      ]);
+    } catch (error) {
+      console.error("Category deactivation error:", error);
+      toast.error(
+        error.message || "Failed to deactivate category.",
+      );
+    }
+  };
+
+
+  const handleSaveCategory = async (categoryData) => {
+    if (!storeId || !backendUrl || !token) {
+      toast.error("Store information is missing.");
+      return false;
+    }
+
+    const isEditing = Boolean(categoryData.category_id);
+
+    try {
+      setCategorySaving(true);
+
+      const url = isEditing
+        ? `${backendUrl}/api/products/${storeId}/categories/${categoryData.category_id}`
+        : `${backendUrl}/api/products/${storeId}/categories`;
+
+      const response = await fetch(url, {
+        method: isEditing ? "PUT" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: categoryData.name,
+          description: categoryData.description,
+          is_active: categoryData.is_active,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.message ||
+          `Failed to ${isEditing ? "update" : "create"} category.`,
+        );
+      }
+
+      toast.success(
+        data.message ||
+        `Category ${isEditing ? "updated" : "created"} successfully.`,
+      );
+
+      // Refresh both category lists
+      await Promise.all([fetchManagedCategories(), fetchCategories()]);
+
+      return true;
+    } catch (error) {
+      console.error("Save category error:", error);
+
+      toast.error(error.message || "Failed to save category.");
+
+      return false;
+    } finally {
+      setCategorySaving(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchProducts();
+    fetchCategories();
+  }, [storeId, backendUrl, token]);
 
   const filtered = products.filter((p) => {
     const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase());
-    const matchesCategory = category === "All" || p.category === category;
+    const matchesCategory = category === "All" || p.category_id === category;
     const matchesAvailability =
       availability === "All" ||
       (availability === "Available" && p.available) ||
@@ -134,14 +1075,290 @@ export function ProductsManager() {
     return matchesSearch && matchesCategory && matchesAvailability;
   });
 
-  const handleAdd = (draft) => {
-    setProducts((prev) => [
-      { id: Date.now(), name: draft.name, price: Number(draft.price) || 0, category: draft.category, available: draft.available },
-      ...prev,
-    ]);
+  const handleAdd = async (draft) => {
+    if (!draft.name.trim()) {
+      alert("Please enter product name.");
+      return false;
+    }
+
+    if (!draft.price || Number(draft.price) < 0) {
+      alert("Please enter a valid product price.");
+      return false;
+    }
+
+    if (!draft.category_id) {
+      alert("Please select a category.");
+      return false;
+    }
+
+    try {
+      const formData = new FormData();
+
+      formData.append("name", draft.name.trim());
+      formData.append("price", draft.price);
+      formData.append("category_id", draft.category_id);
+      formData.append("description", draft.description || "");
+      formData.append("is_available", String(draft.available));
+      formData.append("status", "Draft");
+
+      // Attach selected product images
+      draft.images.forEach((image) => {
+        formData.append("images", image);
+      });
+
+      const response = await fetch(`${backendUrl}/api/products/${storeId}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to create product.");
+      }
+
+      await fetchProducts();
+
+      alert("Product created successfully!");
+
+      return true;
+    } catch (err) {
+      console.error("Create product error:", err);
+      alert(err.message || "Unable to create product.");
+      return false;
+    }
   };
 
-  const handleDelete = (id) => setProducts((prev) => prev.filter((p) => p.id !== id));
+  const handleUpdate = async (draft, imageItems = []) => {
+    if (!editingProduct?.id) {
+      toast.error("Product not found");
+      return false;
+    }
+
+    if (!draft.name.trim() || !draft.price || !draft.category_id) {
+      toast.error("Please fill all required fields");
+      return false;
+    }
+
+    try {
+      // STEP 1: Update product details
+      const response = await axios.put(
+        `${backendUrl}/api/products/${storeId}/${editingProduct.id}`,
+        {
+          name: draft.name.trim(),
+          price: Number(draft.price),
+          category_id: draft.category_id,
+          description: draft.description || "",
+          is_available: draft.available,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      if (!response.data.success) {
+        throw new Error(response.data.message || "Failed to update product");
+      }
+
+      // STEP 2: Separate existing images and newly selected files
+      const existingImageIds = new Set(
+        imageItems
+          .filter((item) => item.type === "existing")
+          .map((item) => item.image.image_id),
+      );
+
+      const newFiles = imageItems
+        .filter((item) => item.type === "new")
+        .map((item) => item.file);
+
+      let newlyUploadedImages = [];
+
+      // STEP 3: Upload newly selected images
+      if (newFiles.length > 0) {
+        const formData = new FormData();
+
+        newFiles.forEach((file) => {
+          formData.append("images", file);
+        });
+
+        const uploadResponse = await axios.post(
+          `${backendUrl}/api/products/${storeId}/${editingProduct.id}/images`,
+          formData,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          },
+        );
+
+        if (!uploadResponse.data.success) {
+          throw new Error(uploadResponse.data.message || "Image upload failed");
+        }
+
+        // Get only the newly uploaded images
+        newlyUploadedImages = (uploadResponse.data.images || [])
+          .filter((image) => !existingImageIds.has(image.image_id))
+          .sort((a, b) => a.display_order - b.display_order);
+
+        if (newlyUploadedImages.length !== newFiles.length) {
+          throw new Error("Could not identify all newly uploaded images.");
+        }
+      }
+
+      // STEP 4: Build the final image order
+      let newImageIndex = 0;
+
+      const orderedImageIds = imageItems.map((item) => {
+        if (item.type === "existing") {
+          return item.image.image_id;
+        }
+
+        const uploadedImage = newlyUploadedImages[newImageIndex];
+
+        newImageIndex++;
+
+        return uploadedImage.image_id;
+      });
+
+      // STEP 5: Save the image order and primary image
+      if (orderedImageIds.length > 0) {
+        const reorderResponse = await axios.patch(
+          `${backendUrl}/api/products/${storeId}/${editingProduct.id}/images/reorder`,
+          {
+            imageIds: orderedImageIds,
+          },
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          },
+        );
+
+        if (!reorderResponse.data.success) {
+          throw new Error(
+            reorderResponse.data.message || "Failed to save image order",
+          );
+        }
+      }
+
+      // STEP 6: Refresh products
+      await fetchProducts();
+
+      toast.success("Product updated successfully");
+
+      return true;
+    } catch (error) {
+      console.error("Update product error:", error);
+
+      toast.error(
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to update product",
+      );
+
+      return false;
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (deletingProductId) return;
+
+    const product = products.find((p) => p.id === id);
+
+    if (!product) {
+      toast.error("Product not found.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to permanently delete "${product.name}"?`,
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setDeletingProductId(id);
+
+      const response = await axios.delete(
+        `${backendUrl}/api/products/${storeId}/${id}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      if (response.data.success === false) {
+        throw new Error(response.data.message || "Failed to delete product.");
+      }
+
+      await fetchProducts();
+
+      toast.success("Product deleted successfully.");
+    } catch (error) {
+      console.error("Delete product error:", error);
+
+      toast.error(
+        error.response?.data?.message ||
+        error.message ||
+        "Unable to delete product.",
+      );
+    } finally {
+      setDeletingProductId(null);
+    }
+  };
+
+  const handleTogglePublish = async (product) => {
+    if (!product?.id) {
+      toast.error("Product not found.");
+      return;
+    }
+
+    const newStatus =
+      product.status === "Published" ? "Draft" : "Published";
+
+    try {
+      const response = await axios.put(
+        `${backendUrl}/api/products/${storeId}/${product.id}`,
+        {
+          status: newStatus,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (!response.data.success) {
+        throw new Error(
+          response.data.message || "Unable to update product status."
+        );
+      }
+
+      toast.success(
+        newStatus === "Published"
+          ? "Product published successfully!"
+          : "Product unpublished successfully!"
+      );
+
+      await fetchProducts();
+    } catch (error) {
+      console.error("Product publishing error:", error);
+
+      toast.error(
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to update product status."
+      );
+    }
+  };
+
 
   return (
     <div className="space-y-6">
@@ -149,24 +1366,26 @@ export function ProductsManager() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[200px] flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/35 dark:text-paper/35" />
-            <input
-              className={`${inputClass} pl-10`}
-              placeholder="Search products…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+            <input className={`${inputClass} pl-10`} placeholder="Search products…" value={search} onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <select className={`${inputClass} w-auto`} value={category} onChange={(e) => setCategory(e.target.value)}>
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
+          <select
+            className={`${inputClass} w-auto`}
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            disabled={categoriesLoading}
+          >
+            <option value="All">
+              {categoriesLoading ? "Loading categories..." : "All Categories"}
+            </option>
+
+            {categories.map((c) => (
+              <option key={c.category_id} value={c.category_id}>
+                {c.name}
               </option>
             ))}
           </select>
-          <select
-            className={`${inputClass} w-auto`}
-            value={availability}
-            onChange={(e) => setAvailability(e.target.value)}
+          <select className={`${inputClass} w-auto`} value={availability} onChange={(e) => setAvailability(e.target.value)}
           >
             {["All", "Available", "Unavailable"].map((a) => (
               <option key={a} value={a}>
@@ -174,16 +1393,46 @@ export function ProductsManager() {
               </option>
             ))}
           </select>
-          <Button onClick={() => setModalOpen(true)}>
-            <Plus className="h-4 w-4" /> Add Product
+          <Button
+            variant="outline"
+            onClick={() => { setCategoryModalOpen(true); fetchManagedCategories(); }}
+          >
+            <Tags className="h-4 w-4" />
+            Manage Categories
+          </Button>
+
+          <Button
+            onClick={() => {
+              setEditingProduct(null); setModalOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" />
+            Add Product
           </Button>
         </div>
       </Card>
-
-      {filtered.length === 0 ? (
+      {loading ? (
+        <Card className="px-6 py-16 text-center">
+          <p className="text-sm text-ink-light dark:text-paper/60">
+            Loading products...
+          </p>
+        </Card>
+      ) : error ? (
         <Card className="flex flex-col items-center gap-3 px-6 py-16 text-center">
-          <Package className="h-8 w-8 text-ink/25 dark:text-paper/25" strokeWidth={1.5} />
-          <p className="text-sm text-ink-light dark:text-paper/60">No products match your filters.</p>
+          <p className="text-sm text-red-500">{error}</p>
+          <Button variant="outline" onClick={fetchProducts}>
+            Try Again
+          </Button>
+        </Card>
+      ) : filtered.length === 0 ? (
+        <Card className="flex flex-col items-center gap-3 px-6 py-16 text-center">
+          <Package
+            className="h-8 w-8 text-ink/25 dark:text-paper/25"
+            strokeWidth={1.5}
+          />
+          <p className="text-sm text-ink-light dark:text-paper/60">
+            No products match your filters.
+          </p>
         </Card>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -192,8 +1441,22 @@ export function ProductsManager() {
               key={product.id}
               className="group overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:border-teal-500/30 hover:shadow-xl hover:shadow-teal-900/10"
             >
-              <div className="flex h-36 items-center justify-center bg-teal-50 text-teal-400 dark:bg-teal-500/10 dark:text-teal-100/50">
-                <Package className="h-9 w-9" strokeWidth={1.5} />
+              <div className="flex h-36 items-center justify-center overflow-hidden bg-teal-50 dark:bg-teal-500/10">
+                {product.images?.length > 0 ? (
+                  <img
+                    src={
+                      product.images.find((image) => image.is_primary)
+                        ?.image_url || product.images[0].image_url
+                    }
+                    alt={product.name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <Package
+                    className="h-9 w-9 text-teal-400 dark:text-teal-100/50"
+                    strokeWidth={1.5}
+                  />
+                )}
               </div>
               <div className="p-5">
                 <div className="flex items-start justify-between gap-2">
@@ -215,27 +1478,65 @@ export function ProductsManager() {
                 <span className="mt-2 inline-block rounded-full bg-gold-100 px-2.5 py-0.5 text-[11px] font-semibold text-gold-600 dark:bg-gold-500/10 dark:text-gold-400">
                   {product.category}
                 </span>
+                <div className="mt-4 flex flex-wrap gap-2">
+  {/* Publish / Unpublish */}
+  <Button
+    variant="outline"
+    size="sm"
+    className={`flex-1 ${
+      product.status === "Published"
+        ? "border-amber-400/40 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-500/10"
+        : "border-teal-400/40 text-teal-600 hover:bg-teal-50 dark:hover:bg-teal-500/10"
+    }`}
+    onClick={() => handleTogglePublish(product)}
+  >
+    {product.status === "Published" ? "Unpublish" : "Publish"}
+  </Button>
 
-                <div className="mt-4 flex gap-2">
-                  <Button variant="outline" size="sm" className="flex-1">
-                    <Pencil className="h-3.5 w-3.5" /> Edit
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="flex-1 hover:border-red-400/40 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
-                    onClick={() => handleDelete(product.id)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" /> Delete
-                  </Button>
-                </div>
+  {/* Edit */}
+  <Button
+    variant="outline"
+    size="sm"
+    className="flex-1"
+    onClick={() => {
+      setEditingProduct(product);
+      setModalOpen(true);
+    }}
+  >
+    <Pencil className="h-3.5 w-3.5" /> Edit
+  </Button>
+
+  {/* Delete */}
+  <Button
+    variant="outline"
+    size="sm"
+    className="flex-1 hover:border-red-400/40 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
+    disabled={deletingProductId === product.id}
+    onClick={() => handleDelete(product.id)}
+  >
+    <Trash2 className="h-3.5 w-3.5" />
+    {deletingProductId === product.id
+      ? "Deleting..."
+      : "Delete"}
+  </Button>
+</div>
               </div>
             </Card>
           ))}
         </div>
       )}
+      <ProductModal
+        open={modalOpen}
+        onOpenChange={(open) => {
+          setModalOpen(open);
 
-      <ProductModal open={modalOpen} onOpenChange={setModalOpen} onSave={handleAdd} />
+          if (!open) {
+            setEditingProduct(null);
+          }
+        }} onSave={editingProduct ? handleUpdate : handleAdd} categories={categories} editProduct={editingProduct} backendUrl={backendUrl} storeId={storeId} token={token} onImagesChanged={fetchProducts}
+      />
+      <CategoryManagementModal open={categoryModalOpen} onOpenChange={setCategoryModalOpen} categories={managedCategories} onDelete={handleSoftDeleteCategory} onSave={handleSaveCategory} saving={categorySaving}
+      />
     </div>
   );
 }

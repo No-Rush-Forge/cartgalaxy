@@ -1,4 +1,5 @@
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import axios from "axios";
 import {
   LayoutDashboard,
   Store,
@@ -10,24 +11,14 @@ import {
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { DashboardHeader } from "@/components/userDashboard/DashboardHeader";
 import { ProfileCard } from "@/components/userDashboard/ProfileCard";
+import { BusinessInformationCard } from "@/components/userDashboard/BusinessInformationCard";
 import { SubscriptionCard } from "@/components/userDashboard/SubscriptionCard";
 import { StoreCard } from "@/components/userDashboard/StoreCard";
 import { QuickActions } from "@/components/userDashboard/QuickActions";
 import { ActivityCard } from "@/components/userDashboard/ActivityCard";
 import { AuthContext } from "../context/AuthContext";
 import Sidebar from "../components/SideBar";
-
-// ---- Mock data (no backend / no API in this version) ----
-
-const MOCK_USER = {
-  fullName: "Ayesha Khan",
-  email: "ayesha@ownsite.app",
-  phone: "",
-  country: "India",
-  state: "Delhi",
-  city: "",
-  businessCategory: "",
-};
+import { useNavigate } from "react-router-dom";
 
 const MOCK_SUBSCRIPTION = {
   plan: "FREE",
@@ -72,11 +63,11 @@ function SidebarContent({ onNavigate }) {
       </a>
 
       <nav className="mt-8 flex flex-1 flex-col gap-1">
-        {NAV_ITEMS.map((item) => {
+        {NAV_ITEMS.map((item, i) => {
           const Icon = item.icon;
           return (
             <a
-              key={item.label}
+              key={i}
               href={item.href}
               onClick={onNavigate}
               className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${item.active
@@ -107,9 +98,162 @@ function SidebarContent({ onNavigate }) {
 }
 
 const Dashboard = () => {
-  const { user } = useContext(AuthContext)
+  const navigate = useNavigate();
+  const { user, backendUrl, token } = useContext(AuthContext);
+
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const hasStore = Boolean(MOCK_STORE);
+  const [store, setStore] = useState(null);
+  const [storeLoading, setStoreLoading] = useState(true);
+  const [profile, setProfile] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(true);
+
+  const hasStore = Boolean(store);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchMyStore = async () => {
+      try {
+        setStoreLoading(true);
+
+        const response = await axios.get(
+          `${backendUrl.replace(/\/$/, "")}/api/store/my-stores`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        if (!response.data.success) {
+          throw new Error("Unable to retrieve your store.");
+        }
+
+        const stores = response.data.stores || [];
+
+        if (isMounted) {
+          if (stores.length > 0) {
+            const actualStore = stores[0];
+
+            const initials = actualStore.business_name
+              ? actualStore.business_name
+                .split(" ")
+                .map((word) => word[0])
+                .join("")
+                .slice(0, 2)
+                .toUpperCase()
+              : "";
+
+            setStore({
+  storeId: actualStore.store_id,
+  name: actualStore.business_name || "",
+  url: actualStore.store_slug || "",
+  status:
+    actualStore.status === "Published"
+      ? "Live"
+      : actualStore.status,
+  isPublished: actualStore.status === "Published",
+  logoInitials: initials,
+  logoUrl: actualStore.logo_url || "",
+
+  // Business information
+  businessCategory: actualStore.business_category || "",
+  phone: actualStore.phone || "",
+  email: actualStore.email || "",
+  shortDescription: actualStore.short_description || "",
+  about: actualStore.about || "",
+  address: actualStore.address || "",
+  country: actualStore.country || "",
+  state: actualStore.state || "",
+  city: actualStore.city || "",
+  postalCode: actualStore.postal_code || "",
+
+  productsCount: "—",
+  ordersCount: "—",
+  visitorsCount: "—",
+});
+          } else {
+            setStore(null);
+          }
+        }
+      } catch (error) {
+        console.error("Dashboard Store Fetch Error:", error);
+
+        if (isMounted) {
+          setStore(null);
+        }
+      } finally {
+        if (isMounted) {
+          setStoreLoading(false);
+        }
+      }
+    };
+
+    if (backendUrl && token) {
+      fetchMyStore();
+    } else {
+      setStoreLoading(false);
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [backendUrl, token]);
+
+useEffect(() => {
+  let isMounted = true;
+
+  const fetchProfile = async () => {
+    try {
+      setProfileLoading(true);
+
+      const response = await axios.get(
+        `${backendUrl.replace(/\/$/, "")}/api/users/profile`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (!response.data.success) {
+        throw new Error("Unable to retrieve your profile.");
+      }
+
+      const userProfile = response.data.user;
+
+      if (isMounted) {
+        setProfile({
+  fullName: userProfile.full_name || "",
+  email: userProfile.email || "",
+  phone: userProfile.phone || "",
+  dateOfBirth: userProfile.date_of_birth || "",
+  gender: userProfile.gender || "",
+});
+      }
+    } catch (error) {
+      console.error("Dashboard Profile Fetch Error:", error);
+
+      if (isMounted) {
+        setProfile(null);
+      }
+    } finally {
+      if (isMounted) {
+        setProfileLoading(false);
+      }
+    }
+  };
+
+  if (backendUrl && token) {
+    fetchProfile();
+  } else {
+    setProfileLoading(false);
+  }
+
+  return () => {
+    isMounted = false;
+  };
+}, [backendUrl, token]);
 
   return (
     <div className="min-h-screen bg-paper text-ink dark:bg-night dark:text-paper">
@@ -137,16 +281,35 @@ const Dashboard = () => {
 
             <div className="grid gap-6 lg:grid-cols-3">
               <div className="space-y-6 lg:col-span-2">
-                <StoreCard store={MOCK_STORE} />
+                {storeLoading ? (
+                  <div className="rounded-2xl border border-ink/10 p-8 text-center dark:border-paper/10">
+                    <p className="text-sm text-ink-light dark:text-paper/60">
+                      Loading your store...
+                    </p>
+                  </div>
+                ) : (
+                  <StoreCard store={store} />
+                )}
                 <QuickActions hasStore={hasStore} />
-                <ActivityCard />
+
+<BusinessInformationCard store={store} />
+
+<ActivityCard />
               </div>
 
               <div className="space-y-6">
-                <ProfileCard
-                  profile={user}
-                  onCompleteProfile={() => (window.location.href = "/profile")}
-                />
+                {profileLoading ? (
+  <div className="rounded-2xl border border-ink/10 p-6 dark:border-paper/10">
+    <p className="text-sm text-ink-light dark:text-paper/60">
+      Loading profile...
+    </p>
+  </div>
+) : (
+  <ProfileCard
+    profile={profile || {}}
+    onCompleteProfile={() => navigate("/profile")}
+  />
+)}
                 <SubscriptionCard
                   subscription={MOCK_SUBSCRIPTION}
                   onViewPlans={() => console.log("View plans")}

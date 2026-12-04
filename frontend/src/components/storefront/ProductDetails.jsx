@@ -23,12 +23,24 @@ export function ProductDetails({ product, open, onOpenChange, onAddToCart }) {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[92vw] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-ink/8 bg-paper p-6 shadow-2xl data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 dark:border-paper/10 dark:bg-night-card">
-          <Dialog.Close className="absolute right-5 top-5 rounded-full p-1.5 text-ink/60 hover:bg-ink/5 dark:text-paper/60 dark:hover:bg-paper/10">
+          <Dialog.Close
+            className="absolute right-5 top-5 z-20 rounded-full bg-paper p-2 text-ink/60 shadow-md transition-colors hover:bg-ink/10 dark:bg-night-card dark:text-paper/60 dark:hover:bg-paper/10"
+            aria-label="Close product details"
+          >
             <X className="h-4 w-4" />
           </Dialog.Close>
 
-          <div className="relative flex h-44 items-center justify-center rounded-2xl bg-teal-50 text-teal-400 dark:bg-teal-500/10 dark:text-teal-100/50">
-            <Icon className="h-14 w-14" strokeWidth={1.5} />
+          <div className="relative z-0 flex h-44 items-center justify-center overflow-hidden rounded-2xl bg-teal-50 text-teal-400 dark:bg-teal-500/10 dark:text-teal-100/50">
+            {product.images?.[0] ? (
+              <img
+                src={product.images[0]}
+                alt={product.name}
+                className="h-full w-full rounded-2xl object-cover"
+              />
+            ) : (
+              <Icon className="h-14 w-14" strokeWidth={1.5} />
+            )}
+
             {discount && (
               <span className="absolute left-4 top-4 rounded-full bg-gold-500 px-2.5 py-0.5 text-[11px] font-semibold text-ink">
                 {discount}% OFF
