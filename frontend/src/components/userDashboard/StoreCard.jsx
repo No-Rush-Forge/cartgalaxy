@@ -8,9 +8,10 @@ import {
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate  } from "react-router-dom";
 
 export function StoreCard({ store }) {
+  const navigate = useNavigate();
 
   if (!store) {
     return (
@@ -28,11 +29,11 @@ export function StoreCard({ store }) {
           </p>
         </div>
         <Button
-          size="lg"
-          onClick={() => (window.location.href = "/create-store")}
-        >
-          Create Store
-        </Button>
+  size="lg"
+  onClick={() => navigate("/store")}
+>
+  Create Store
+</Button>
       </Card>
     );
   }
@@ -105,12 +106,12 @@ export function StoreCard({ store }) {
 )}
 
         <Button
-          variant="outline"
-          className="flex-1"
-          onClick={() => (window.location.href = "/edit-store")}
-        >
-          <Pencil className="h-4 w-4" /> Edit Store
-        </Button>
+  variant="outline"
+  className="flex-1"
+  onClick={() => navigate("/store")}
+>
+  <Pencil className="h-4 w-4" /> Edit Store
+</Button>
       </div>
     </Card>
   );

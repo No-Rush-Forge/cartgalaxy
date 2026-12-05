@@ -11,6 +11,7 @@ import userRoutes from "./routes/userRouter.js";
 import storeRoutes from "./routes/storeRouter.js";
 import productRoutes from "./routes/productRouter.js";
 import uploadRouter from "./routes/uploadRouter.js";
+import customerAuthRoutes from "./routes/customerAuthRouter.js";
 
 const app = express();
 
@@ -36,6 +37,9 @@ app.get("/api/health", (req, res) => {
 
 // Auth routes
 app.use("/api/auth", authRoutes);
+
+// Customer authentication routes
+app.use("/api/customer-auth", customerAuthRoutes);
 
 // Admin routes
 app.use("/api/admin", adminRoutes);

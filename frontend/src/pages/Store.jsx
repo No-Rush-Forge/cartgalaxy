@@ -12,12 +12,24 @@ import { OrdersManager } from "@/components/store/OrdersManager";
 import { StoreSettings } from "@/components/store/StoreSettings";
 import Sidebar from "../components/SideBar";
 import { AuthContext } from "@/context/AuthContext";
+import { useSearchParams } from "react-router-dom";
 
 const StoreManagementPage = () => {
   const { backendUrl, token } = useContext(AuthContext);
 
+  const [searchParams] = useSearchParams();
+
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState("information");
+
+  const [activeTab, setActiveTab] = useState(() => {
+    const requestedTab = searchParams.get("tab");
+
+    return ["information", "products", "orders", "settings"].includes(
+      requestedTab
+    )
+      ? requestedTab
+      : "information";
+  });
 
   const [store, setStore] = useState(null);
   const [storeId, setStoreId] = useState(null);
