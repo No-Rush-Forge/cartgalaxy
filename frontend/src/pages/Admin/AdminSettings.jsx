@@ -137,7 +137,7 @@ export function AdminSettings() {
           ].map((row) => (
             <div
               key={row.label}
-              className="flex items-center justify-between rounded-xl border border-dashed border-ink/10 px-4 py-2.5 text-sm dark:border-paper/15"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-ink/10 px-4 py-2.5 text-sm dark:border-paper/15"
             >
               <dt className="text-ink-light dark:text-paper/60">{row.label}</dt>
               <dd className="font-mono text-xs text-ink dark:text-paper">

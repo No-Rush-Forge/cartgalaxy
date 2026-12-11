@@ -1,5 +1,5 @@
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useState } from "react";
 
 const STORAGE_KEY = "ownsite-theme";
 const ACCENT_STORAGE_KEY = "ownsite-accent";
@@ -105,11 +105,21 @@ export function ThemeProvider({ children }) {
 
   const theme = themeMode === "system" ? systemTheme : themeMode;
 
-  // Apply the selected Light/Dark theme.
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
+  // Apply the selected Light/Dark theme synchronously before paint.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.classList.add("no-theme-transitions");
+    root.classList.toggle("dark", theme === "dark");
+    // Flush styles so the theme change paints immediately without 300ms transition lag.
+    void root.offsetHeight;
+
+    const rafId = requestAnimationFrame(() => {
+      root.classList.remove("no-theme-transitions");
+    });
 
     localStorage.setItem(STORAGE_KEY, themeMode);
+
+    return () => cancelAnimationFrame(rafId);
   }, [theme, themeMode]);
 
   // Apply the selected accent color throughout the application.

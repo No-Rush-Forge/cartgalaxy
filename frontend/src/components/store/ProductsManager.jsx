@@ -479,7 +479,7 @@ function ProductModal({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50">
                   Price
@@ -690,7 +690,7 @@ function CategoryManagementModal({
                   categories.map((category) => (
                     <div
                       key={category.category_id}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-ink/10 p-4 dark:border-paper/10"
+                      className="flex flex-col justify-between gap-3 rounded-2xl border border-ink/10 p-4 dark:border-paper/10 sm:flex-row sm:items-center"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-ink dark:text-paper">
@@ -1370,7 +1370,7 @@ export function ProductsManager({ storeId, backendUrl, token }) {
             />
           </div>
           <select
-            className={`${inputClass} w-auto`}
+            className={`${inputClass} w-full sm:w-auto`}
             value={category}
             onChange={(e) => setCategory(e.target.value)}
             disabled={categoriesLoading}
@@ -1385,7 +1385,7 @@ export function ProductsManager({ storeId, backendUrl, token }) {
               </option>
             ))}
           </select>
-          <select className={`${inputClass} w-auto`} value={availability} onChange={(e) => setAvailability(e.target.value)}
+          <select className={`${inputClass} w-full sm:w-auto`} value={availability} onChange={(e) => setAvailability(e.target.value)}
           >
             {["All", "Available", "Unavailable"].map((a) => (
               <option key={a} value={a}>
@@ -1395,6 +1395,7 @@ export function ProductsManager({ storeId, backendUrl, token }) {
           </select>
           <Button
             variant="outline"
+            className="w-full sm:w-auto"
             onClick={() => { setCategoryModalOpen(true); fetchManagedCategories(); }}
           >
             <Tags className="h-4 w-4" />
@@ -1402,6 +1403,7 @@ export function ProductsManager({ storeId, backendUrl, token }) {
           </Button>
 
           <Button
+            className="w-full sm:w-auto"
             onClick={() => {
               setEditingProduct(null); setModalOpen(true);
             }}

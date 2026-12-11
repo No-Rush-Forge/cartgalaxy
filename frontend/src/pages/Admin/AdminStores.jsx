@@ -40,7 +40,7 @@ export function AdminStores() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <select className={`${inputClass} w-auto`} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <select className={`${inputClass} w-full sm:w-auto`} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             {["All Status", "Active", "Suspended"].map((status) => (
               <option key={status} value={status}>
                 {status}

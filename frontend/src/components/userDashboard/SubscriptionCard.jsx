@@ -11,7 +11,7 @@ export function SubscriptionCard({ subscription, onViewPlans }) {
   ];
 
   return (
-    <Card className="p-6">
+    <Card className="p-4 sm:p-6">
       <div className="flex items-center gap-2.5">
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-500/10 dark:text-teal-100">
           <CreditCard className="h-4.5 w-4.5" strokeWidth={2.1} />

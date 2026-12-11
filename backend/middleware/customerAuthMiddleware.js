@@ -1,3 +1,4 @@
+
 import jwt from "jsonwebtoken";
 import pool from "../config/db.js";
 
@@ -8,36 +9,46 @@ const customerAuthMiddleware = async (req, res, next) => {
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
       return res.status(401).json({
         success: false,
-        message: "Customer authentication required.",
+        message: "Customer authentication token is required.",
       });
     }
 
     const token = authHeader.split(" ")[1];
 
+    if (!process.env.JWT_SECRET) {
+      throw new Error("JWT_SECRET is not configured.");
+    }
+
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
     // Prevent store-owner tokens from accessing customer routes
-    if (decoded.token_type !== "customer" || !decoded.customer_id) {
+    if (
+      decoded.token_type !== "customer" ||
+      !decoded.customer_id
+    ) {
       return res.status(403).json({
         success: false,
-        message: "Invalid customer access token.",
+        message: "Customer access only.",
       });
     }
 
-    // Verify customer still exists and is active
     const result = await pool.query(
-      `
-      SELECT
-        customer_id,
-        full_name,
-        email,
-        phone,
-        is_active
-      FROM customers
-      WHERE customer_id = $1
-      `,
-      [decoded.customer_id],
-    );
+  `SELECT
+     customer_id,
+     full_name,
+     email,
+     phone,
+     delivery_address,
+     delivery_city,
+     delivery_state,
+     delivery_postal_code,
+     delivery_country,
+     is_active
+   FROM customers
+   WHERE customer_id = $1
+   LIMIT 1`,
+  [decoded.customer_id]
+);
 
     if (result.rows.length === 0) {
       return res.status(401).json({
@@ -59,11 +70,21 @@ const customerAuthMiddleware = async (req, res, next) => {
 
     next();
   } catch (error) {
-    console.error("Customer Auth Middleware Error:", error);
+    console.error("Customer Authentication Error:", error);
 
-    return res.status(401).json({
+    if (
+      error.name === "JsonWebTokenError" ||
+      error.name === "TokenExpiredError"
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or expired customer token.",
+      });
+    }
+
+    return res.status(500).json({
       success: false,
-      message: "Invalid or expired customer token.",
+      message: "Customer authentication failed.",
     });
   }
 };

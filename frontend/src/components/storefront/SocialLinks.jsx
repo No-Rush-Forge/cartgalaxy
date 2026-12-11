@@ -68,7 +68,7 @@ const SOCIAL_PLATFORMS = [
   { key: "youtube", label: "YouTube" },
 ];
 
-export function SocialLinks({ contactLinks }) {
+export function SocialLinks({ contactLinks, embedded = false }) {
   const links = SOCIAL_PLATFORMS.map((platform) => ({
     ...platform,
     url: getSocialUrl(platform.key, contactLinks?.[platform.key]),
@@ -76,37 +76,39 @@ export function SocialLinks({ contactLinks }) {
 
   if (links.length === 0) return null;
 
+  const content = (
+    <div className="text-center">
+      <h2 className="font-display text-lg font-semibold text-ink dark:text-paper">
+        Connect With Us
+      </h2>
+
+      <p className="mt-1.5 text-sm text-ink-light dark:text-paper/60">
+        Follow us and stay connected.
+      </p>
+
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+        {links.map(({ key, label, url }) => (
+          <a
+            key={key}
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={label}
+            title={label}
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-ink/10 bg-white text-ink transition hover:border-teal-500 hover:bg-teal-50 hover:text-teal-600 dark:border-paper/15 dark:bg-paper/5 dark:text-paper dark:hover:border-teal-400 dark:hover:bg-teal-500/10"
+          >
+            <span className="h-5 w-5">{SocialIcons[key]}</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+
+  if (embedded) return content;
+
   return (
     <section className="py-8">
-      <div className="container">
-        <div className="text-center">
-          <h2 className="font-display text-lg font-semibold text-ink dark:text-paper">
-            Connect With Us
-          </h2>
-
-          <p className="mt-2 text-sm text-ink-light dark:text-paper/60">
-            Follow us and stay connected.
-          </p>
-
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-            {links.map(({ key, label, url }) => (
-              <a
-                key={key}
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={label}
-                title={label}
-                className="flex h-11 w-11 items-center justify-center rounded-full border border-ink/10 bg-white text-ink transition hover:border-teal-500 hover:bg-teal-50 hover:text-teal-600 dark:border-paper/15 dark:bg-paper/5 dark:text-paper dark:hover:border-teal-400 dark:hover:bg-teal-500/10"
-              >
-                <span className="h-5 w-5">
-                  {SocialIcons[key]}
-                </span>
-              </a>
-            ))}
-          </div>
-        </div>
-      </div>
+      <div className="container">{content}</div>
     </section>
   );
 }

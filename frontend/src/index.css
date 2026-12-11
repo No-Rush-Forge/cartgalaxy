@@ -2,12 +2,29 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  .dark {
+    color-scheme: dark;
+  }
+
+  select option,
+  select optgroup {
+    @apply bg-paper text-ink dark:bg-night-card dark:text-paper;
+  }
+}
+
 html {
   scroll-behavior: smooth;
 }
 
 body {
-  @apply bg-paper text-ink dark:bg-night dark:text-paper font-body antialiased transition-colors duration-300;
+  @apply bg-paper text-ink dark:bg-night dark:text-paper font-body antialiased;
+}
+
+.no-theme-transitions *,
+.no-theme-transitions *::before,
+.no-theme-transitions *::after {
+  transition: none !important;
 }
 
 ::selection {

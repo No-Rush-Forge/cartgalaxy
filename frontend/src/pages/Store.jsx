@@ -2,7 +2,6 @@
 import { useState, useEffect, useContext } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
-import { Menu } from "lucide-react";
 
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { StoreTabs } from "@/components/store/StoreTabs";
@@ -11,6 +10,7 @@ import { ProductsManager } from "@/components/store/ProductsManager";
 import { OrdersManager } from "@/components/store/OrdersManager";
 import { StoreSettings } from "@/components/store/StoreSettings";
 import Sidebar from "../components/SideBar";
+import { MobileNavbar } from "../components/MobileNavbar";
 import { AuthContext } from "@/context/AuthContext";
 import { useSearchParams } from "react-router-dom";
 
@@ -161,6 +161,11 @@ const StoreManagementPage = () => {
         deliveryAvailable: settings.deliveryAvailable,
         pickupAvailable: settings.pickupAvailable,
         deliveryCharge: settings.deliveryCharge,
+        freeDeliveryThreshold:
+          settings.freeDeliveryThreshold === "" ||
+            settings.freeDeliveryThreshold == null
+            ? null
+            : Number(settings.freeDeliveryThreshold),
         deliveryNotes: settings.deliveryNotes,
         currency: settings.currency,
         paymentMethods,
@@ -274,6 +279,7 @@ const StoreManagementPage = () => {
 
   return (
     <div className="min-h-screen bg-paper text-ink dark:bg-night dark:text-paper">
+      <MobileNavbar onMenuClick={() => setMobileNavOpen(true)} />
       <div className="mx-auto flex max-w-[1400px]">
 
         {/* Desktop sidebar */}
@@ -289,49 +295,40 @@ const StoreManagementPage = () => {
         </Sheet>
 
         {/* Content */}
-        <main className="flex-1 px-5 py-8 sm:px-8 lg:px-10">
-          <div className="mx-auto max-w-6xl space-y-8">
-
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => setMobileNavOpen(true)}
-                  aria-label="Open menu"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ink/10 text-ink/70 transition hover:bg-ink/5 dark:border-paper/10 dark:text-paper/70 dark:hover:bg-paper/10 lg:hidden"
-                >
-                  <Menu className="h-5 w-5" />
-                </button>
-
-                <div>
-                  <h1 className="font-display text-2xl font-semibold tracking-tight text-ink dark:text-paper sm:text-3xl">
+        <main className="min-w-0 flex-1 px-4 pb-8 pt-0 sm:px-8 lg:px-10">
+          <div className="mx-auto max-w-6xl space-y-6">
+            <div className="sticky top-16 z-20 -mx-4 space-y-4 border-b border-ink/8 bg-paper px-4 pb-4 pt-4 dark:border-paper/10 dark:bg-night sm:-mx-8 sm:space-y-5 sm:px-8 sm:pt-6 lg:top-0 lg:-mx-10 lg:px-10">
+              <div className="flex items-start justify-between gap-3 sm:items-center">
+                <div className="min-w-0">
+                  <h1 className="font-display text-xl font-semibold tracking-tight text-ink dark:text-paper sm:text-3xl">
                     Store Management
                   </h1>
-                  <p className="mt-1 text-sm text-ink-light dark:text-paper/65">
+                  <p className="mt-1 text-xs text-ink-light dark:text-paper/65 sm:text-sm">
                     Manage your online store, products and customer orders.
                   </p>
                 </div>
+
+                <span
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-wider sm:px-4 sm:py-1.5 sm:text-xs ${storeStatus === "Published"
+                    ? "border-teal-500/20 bg-teal-50 text-teal-600 dark:border-teal-500/20 dark:bg-teal-500/10 dark:text-teal-100"
+                    : "border-gold-500/20 bg-gold-100 text-gold-600 dark:border-gold-500/20 dark:bg-gold-500/10 dark:text-gold-400"
+                    }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${storeStatus === "Published"
+                      ? "bg-teal-500"
+                      : "bg-gold-500"
+                      }`}
+                  />
+                  {storeStatus}
+                </span>
               </div>
 
-              <span
-                className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold uppercase tracking-wider ${storeStatus === "Published"
-                  ? "border-teal-500/20 bg-teal-50 text-teal-600 dark:border-teal-500/20 dark:bg-teal-500/10 dark:text-teal-100"
-                  : "border-gold-500/20 bg-gold-100 text-gold-600 dark:border-gold-500/20 dark:bg-gold-500/10 dark:text-gold-400"
-                  }`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${storeStatus === "Published"
-                    ? "bg-teal-500"
-                    : "bg-gold-500"
-                    }`}
-                />
-                {storeStatus}
-              </span>
+              <StoreTabs
+                activeTab={activeTab}
+                onTabChange={setActiveTab}
+              />
             </div>
-
-            <StoreTabs
-              activeTab={activeTab}
-              onTabChange={setActiveTab}
-            />
 
             {activeTab === "information" && (
               loading ? (
@@ -342,6 +339,7 @@ const StoreManagementPage = () => {
                 <StoreInformation
                   store={store}
                   storeId={storeId}
+                  storeStatus={storeStatus}
                   backendUrl={backendUrl}
                   token={token}
                   onSave={handleSaveStore}
@@ -368,7 +366,12 @@ const StoreManagementPage = () => {
               )
             )}
 
-            {activeTab === "orders" && <OrdersManager />}
+            {activeTab === "orders" && (
+              <OrdersManager
+                backendUrl={backendUrl}
+                token={token}
+              />
+            )}
 
             {activeTab === "settings" && (
               loading || settingsLoading ? (
@@ -381,12 +384,12 @@ const StoreManagementPage = () => {
                 </div>
               ) : (
                 <StoreSettings
-  storeId={storeId}
-  backendUrl={backendUrl}
-  token={token}
-  initialSettings={storeSettings}
-  onSave={handleSaveStoreSettings}
-/>
+                  storeId={storeId}
+                  backendUrl={backendUrl}
+                  token={token}
+                  initialSettings={storeSettings}
+                  onSave={handleSaveStoreSettings}
+                />
               )
             )}
 

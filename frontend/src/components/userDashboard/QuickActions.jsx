@@ -34,7 +34,7 @@ export function QuickActions({ hasStore }) {
 ];
 
   return (
-    <Card className="p-6">
+    <Card className="p-4 sm:p-6">
       <h3 className="font-display text-lg font-semibold text-ink dark:text-paper">
         Quick Actions
       </h3>
