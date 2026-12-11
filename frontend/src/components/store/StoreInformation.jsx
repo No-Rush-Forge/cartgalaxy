@@ -1,7 +1,14 @@
 import { useRef, useState, useEffect } from "react";
 import QRCode from "qrcode";
 import toast from "react-hot-toast";
-import { Upload, Copy, QrCode, Download, Store as StoreIcon } from "lucide-react";
+import {
+  Upload,
+  Copy,
+  QrCode,
+  Download,
+  Store as StoreIcon,
+  Share2,
+} from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
@@ -38,6 +45,7 @@ function Field({ label, required, className = "", children }) {
 const StoreInformation = ({
   store,
   storeId,
+  storeStatus,
   backendUrl,
   token,
   onSave,
@@ -124,11 +132,11 @@ const StoreInformation = ({
   }, [store]);
 
   // Update form fields.
-const update = (key) => (e) =>
-  setForm((prev) => ({
-    ...prev,
-    [key]: e.target.value,
-  }));
+  const update = (key) => (e) =>
+    setForm((prev) => ({
+      ...prev,
+      [key]: e.target.value,
+    }));
 
   // Check Store URL availability while the user types.
   useEffect(() => {
@@ -208,14 +216,45 @@ const update = (key) => (e) =>
   // Generate the actual public storefront URL.
   const storeSlug = String(form.customUrl || "").trim();
 
-  const storeUrl = storeSlug
-    ? `${window.location.origin}/store/${encodeURIComponent(storeSlug)}`
+  // URL based on the saved store information.
+  const savedSlug = String(store?.customUrl || "")
+    .trim()
+    .toLowerCase();
+
+  // URL currently entered in the form.
+  const currentFormSlug = String(form.customUrl || "")
+    .trim()
+    .toLowerCase();
+
+  // Check whether the current URL has been saved.
+  const isSlugUnchanged = currentFormSlug === savedSlug;
+
+  // Sharing is allowed only for a saved, Published store.
+  const canShareStore = Boolean(
+    storeId &&
+    savedSlug &&
+    storeStatus === "Published" &&
+    isSlugUnchanged
+  );
+
+  // Actual public URL used for sharing.
+  const storeUrl = savedSlug
+    ? `${window.location.origin}/store/${encodeURIComponent(savedSlug)}`
+    : "";
+
+  // Preview URL shown while editing the form.
+  const previewStoreUrl = currentFormSlug
+    ? `${window.location.origin}/store/${encodeURIComponent(currentFormSlug)}`
     : "";
 
   // Copy the actual storefront URL.
   const handleCopy = async () => {
-    if (!storeUrl) {
-      toast.error("Please enter and save your Store URL first.");
+    if (!canShareStore) {
+      toast.error(
+        storeStatus !== "Published"
+          ? "Please publish your store before sharing."
+          : "Please save your updated Store URL first."
+      );
       return;
     }
 
@@ -232,11 +271,42 @@ const update = (key) => (e) =>
     }
   };
 
-  // Generate QR code whenever the Store URL changes.
+  const handleShare = async () => {
+    if (!canShareStore) {
+      toast.error(
+        storeStatus !== "Published"
+          ? "Please publish your store before sharing."
+          : "Please save your updated Store URL first."
+      );
+      return;
+    }
+
+    const shareData = {
+      title: store?.businessName || "Our Store",
+      text: `Visit ${store?.businessName || "our store"} online.`,
+      url: storeUrl,
+    };
+
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+      } else {
+        await navigator.clipboard.writeText(storeUrl);
+        toast.success("Store URL copied. You can share it anywhere.");
+      }
+    } catch (error) {
+      if (error.name === "AbortError") return;
+
+      console.error("Share Store error:", error);
+      toast.error("Unable to share Store URL.");
+    }
+  };
+
+  // Generate QR code only for a saved, Published store.
   useEffect(() => {
     let isActive = true;
 
-    if (!storeUrl) {
+    if (!canShareStore) {
       setQrCode("");
       return;
     }
@@ -262,10 +332,19 @@ const update = (key) => (e) =>
     return () => {
       isActive = false;
     };
-  }, [storeUrl]);
+  }, [storeUrl, canShareStore]);
 
   // Download generated QR code.
   const handleDownloadQr = () => {
+    if (!canShareStore) {
+      toast.error(
+        storeStatus !== "Published"
+          ? "Please publish your store before downloading its QR code."
+          : "Please save your updated Store URL first."
+      );
+      return;
+    }
+
     if (!qrCode) {
       toast.error("QR code is not available yet.");
       return;
@@ -351,13 +430,23 @@ const update = (key) => (e) =>
                 placeholder="e.g. Home Decor"
               />
             </Field>
-            <Field label="Business Phone" required>
+            <Field label="Business Phone / WhatsApp Number" required>
               <input
                 className={inputClass}
                 value={form.businessPhone}
                 onChange={update("businessPhone")}
                 placeholder="+91 00000 00000"
               />
+
+              <p className="mt-2 text-xs text-gray-500">
+                <span className="font-semibold text-green-600">
+                  Important:
+                </span>{" "}
+                Please provide a WhatsApp-enabled number, including your
+                country code. Customers can use this number to send their
+                order details directly to you through WhatsApp, helping you
+                receive order notifications and respond to customers faster.
+              </p>
             </Field>
             <Field label="Business Email">
               <input
@@ -428,34 +517,33 @@ const update = (key) => (e) =>
         </CardHeader>
         <CardContent className="space-y-3">
           <Field label="Custom Store URL">
-  <input
-    className={inputClass}
-    value={form.customUrl}
-    onChange={update("customUrl")}
-    placeholder="abc-fashion"
-  />
+            <input
+              className={inputClass}
+              value={form.customUrl}
+              onChange={update("customUrl")}
+              placeholder="abc-fashion"
+            />
 
-  {slugAvailability.message && (
-    <p
-      className={`mt-2 text-xs font-medium ${
-        slugAvailability.status === "available"
-          ? "text-green-600 dark:text-green-400"
-          : slugAvailability.status === "taken"
-          ? "text-red-600 dark:text-red-400"
-          : slugAvailability.status === "checking"
-          ? "text-amber-600 dark:text-amber-400"
-          : "text-red-600 dark:text-red-400"
-      }`}
-    >
-      {slugAvailability.status === "checking" && "⏳ "}
-      {slugAvailability.status === "available" && "✓ "}
-      {slugAvailability.status === "taken" && "✕ "}
-      {slugAvailability.message}
-    </p>
-  )}
-</Field>
+            {slugAvailability.message && (
+              <p
+                className={`mt-2 text-xs font-medium ${slugAvailability.status === "available"
+                  ? "text-green-600 dark:text-green-400"
+                  : slugAvailability.status === "taken"
+                    ? "text-red-600 dark:text-red-400"
+                    : slugAvailability.status === "checking"
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-red-600 dark:text-red-400"
+                  }`}
+              >
+                {slugAvailability.status === "checking" && "⏳ "}
+                {slugAvailability.status === "available" && "✓ "}
+                {slugAvailability.status === "taken" && "✕ "}
+                {slugAvailability.message}
+              </p>
+            )}
+          </Field>
           <p className="break-all rounded-xl border border-dashed border-ink/12 bg-ink/[0.03] px-3.5 py-2.5 font-mono text-xs text-ink-light dark:border-paper/15 dark:bg-paper/5 dark:text-paper/60">
-            {storeUrl || "Enter a custom store URL to preview your link."}
+            {previewStoreUrl || "Enter a custom store URL to preview your link."}
           </p>
         </CardContent>
       </Card>
@@ -465,24 +553,50 @@ const update = (key) => (e) =>
         <CardHeader>
           <CardTitle>Share Store</CardTitle>
           <CardDescription>Send this link anywhere, or let customers scan the QR code.</CardDescription>
+          <p className="text-xs text-ink-light dark:text-paper/50">
+            {!storeId
+              ? "Save your store information first to enable sharing."
+              : storeStatus !== "Published"
+                ? "Publish your store to enable copying, sharing and QR downloads."
+                : !isSlugUnchanged
+                  ? "Save your updated Store URL before sharing."
+                  : "Your published store link and QR code are ready to share."}
+          </p>
         </CardHeader>
         <CardContent>
           <div className="grid gap-6 sm:grid-cols-[1fr_auto]">
-            <div className="space-y-3">
-              <div className="flex items-center gap-2 rounded-xl border border-ink/10 px-3.5 py-2.5 dark:border-paper/15">
-                <span className="flex-1 truncate font-mono text-xs text-ink-light dark:text-paper/60">
+            <div className="min-w-0 space-y-3">
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-ink/10 px-3.5 py-2.5 dark:border-paper/15 sm:flex-nowrap">
+                <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-light dark:text-paper/60">
                   {storeUrl || "Your store URL will appear here."}
                 </span>
-                <Button type="button" size="sm" variant="ghost" onClick={handleCopy}>
-                  <Copy className="h-3.5 w-3.5" /> {copied ? "Copied" : "Copy"}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={handleCopy}
+                  disabled={!canShareStore}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  {copied ? "Copied" : "Copy"}
                 </Button>
+                <Button
+  type="button"
+  size="sm"
+  variant="outline"
+  onClick={handleShare}
+  disabled={!canShareStore}
+>
+  <Share2 className="h-3.5 w-3.5" />
+  Share
+</Button>
               </div>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={handleDownloadQr}
-                disabled={!qrCode}
+                disabled={!canShareStore || !qrCode}
               >
                 <Download className="h-3.5 w-3.5" />
                 Download QR
@@ -508,22 +622,22 @@ const update = (key) => (e) =>
 
       <div className="flex flex-wrap gap-3">
         <Button
-  onClick={() => {
-    if (slugAvailability.status !== "available") {
-      toast.error(
-        slugAvailability.status === "taken"
-          ? "This Store URL is already taken. Please choose another."
-          : "Please wait until your Store URL availability is confirmed."
-      );
-      return;
-    }
+          onClick={() => {
+            if (slugAvailability.status !== "available") {
+              toast.error(
+                slugAvailability.status === "taken"
+                  ? "This Store URL is already taken. Please choose another."
+                  : "Please wait until your Store URL availability is confirmed."
+              );
+              return;
+            }
 
-    onSave?.(form);
-  }}
-  disabled={slugAvailability.status !== "available"}
->
-  Save Store
-</Button>
+            onSave?.(form);
+          }}
+          disabled={slugAvailability.status !== "available"}
+        >
+          Save Store
+        </Button>
         <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
