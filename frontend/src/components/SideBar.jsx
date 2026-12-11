@@ -7,6 +7,7 @@ import {
   CreditCard,
   User,
   UserStar,
+  Users,
   LogOut,
 } from "lucide-react";
 import { AuthContext } from "../context/AuthContext";
@@ -27,6 +28,11 @@ const NAV_ITEMS = [
     icon: ShoppingBag,
     path: "/orders",
   },
+  {
+  title: "Customers",
+  icon: Users,
+  path: "/customers",
+},
   {
     title: "Subscription",
     icon: CreditCard,
@@ -81,47 +87,45 @@ const Sidebar = ({ onNavigate }) => {
 
       <nav className="mt-8 flex-1 space-y-2">
 
-  {/* Normal Navigation */}
-  {NAV_ITEMS.map((item, i) => (
-    <Fragment key={i}>
-      <NavLink
-        to={item.path}
-        onClick={onNavigate}
-        className={({ isActive }) =>
-          `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ease-out duration-300 
-          ${
-            isActive
-              ? "bg-teal-500 text-white"
-              : "text-gray-600 hover:bg-teal-400 hover:text-white"
-          }`
-        }
-      >
-        <item.icon size={18} />
-        {item.title}
-      </NavLink>
-    </Fragment>
-  ))}
+        {/* Normal Navigation */}
+        {NAV_ITEMS.map((item, i) => (
+          <Fragment key={i}>
+            <NavLink
+              to={item.path}
+              onClick={onNavigate}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ease-out duration-300 
+          ${isActive
+                  ? "bg-teal-500 text-white"
+                  : "text-gray-600 hover:bg-teal-400 hover:text-white"
+                }`
+              }
+            >
+              <item.icon size={18} />
+              {item.title}
+            </NavLink>
+          </Fragment>
+        ))}
 
-  {/* Admin Navigation - Only visible to admins */}
-  {user?.role === "admin" && (
-    <NavLink
-      to="/admin"
-      onClick={onNavigate}
-      className={({ isActive }) =>
-        `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ease-out duration-300
-        ${
-          isActive
-            ? "bg-teal-500 text-white"
-            : "text-gray-600 hover:bg-teal-400 hover:text-white"
-        }`
-      }
-    >
-      <UserStar size={18} />
-      Admin Panel
-    </NavLink>
-  )}
+        {/* Admin Navigation - Only visible to admins */}
+        {user?.role === "admin" && (
+          <NavLink
+            to="/admin"
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ease-out duration-300
+        ${isActive
+                ? "bg-teal-500 text-white"
+                : "text-gray-600 hover:bg-teal-400 hover:text-white"
+              }`
+            }
+          >
+            <UserStar size={18} />
+            Admin Panel
+          </NavLink>
+        )}
 
-</nav>
+      </nav>
 
       <button
         onClick={logout}
