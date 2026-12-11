@@ -34,6 +34,7 @@ export const getStore = async (req, res) => {
         ss.delivery_enabled,
         ss.pickup_enabled,
         ss.delivery_charge,
+        ss.free_delivery_threshold,
         ss.delivery_notes,
         ss.currency,
         ss.payment_methods,
@@ -591,6 +592,7 @@ export const updateStoreSettings = async (req, res) => {
       deliveryAvailable,
       pickupAvailable,
       deliveryCharge,
+      freeDeliveryThreshold,
       deliveryNotes,
       currency,
       paymentMethods,
@@ -622,6 +624,24 @@ export const updateStoreSettings = async (req, res) => {
         message: "Invalid delivery charge.",
       });
     }
+
+    const freeDeliveryThresholdValue =
+  freeDeliveryThreshold === "" || freeDeliveryThreshold == null
+    ? null
+    : Number(freeDeliveryThreshold);
+
+if (
+  freeDeliveryThresholdValue !== null &&
+  (
+    !Number.isFinite(freeDeliveryThresholdValue) ||
+    freeDeliveryThresholdValue < 0
+  )
+) {
+  return res.status(400).json({
+    success: false,
+    message: "Invalid free delivery threshold.",
+  });
+}
 
     const allowedPaymentMethods = ["cash", "upi", "bankTransfer"];
 
@@ -661,42 +681,44 @@ export const updateStoreSettings = async (req, res) => {
     }
 
     await client.query(
-      `
-      UPDATE public.store_settings
-      SET
-        is_open = $1,
-        banner_title = $2,
-        banner_subtitle = $3,
-        opening_hours = $4::jsonb,
-        delivery_enabled = $5,
-        pickup_enabled = $6,
-        delivery_charge = $7,
-        delivery_notes = $8,
-        currency = $9,
-        payment_methods = $10,
-        contact_links = $11::jsonb,
-        seo_title = $12,
-        seo_description = $13,
-        updated_at = CURRENT_TIMESTAMP
-      WHERE store_id = $14
-      `,
-      [
-        isOpen,
-        bannerTitle || null,
-        bannerSubtitle || null,
-        JSON.stringify(hours || {}),
-        deliveryAvailable,
-        pickupAvailable,
-        Number(deliveryCharge),
-        deliveryNotes || null,
-        currency,
-        paymentMethods,
-        JSON.stringify(contact || {}),
-        seoTitle || null,
-        seoDescription || null,
-        storeId,
-      ],
-    );
+  `
+    UPDATE public.store_settings
+    SET
+      is_open = $1,
+      banner_title = $2,
+      banner_subtitle = $3,
+      opening_hours = $4::jsonb,
+      delivery_enabled = $5,
+      pickup_enabled = $6,
+      delivery_charge = $7,
+      free_delivery_threshold = $8,
+      delivery_notes = $9,
+      currency = $10,
+      payment_methods = $11,
+      contact_links = $12::jsonb,
+      seo_title = $13,
+      seo_description = $14,
+      updated_at = CURRENT_TIMESTAMP
+    WHERE store_id = $15
+  `,
+  [
+    isOpen,
+    bannerTitle || null,
+    bannerSubtitle || null,
+    JSON.stringify(hours || {}),
+    deliveryAvailable,
+    pickupAvailable,
+    Number(deliveryCharge),
+    freeDeliveryThresholdValue,
+    deliveryNotes || null,
+    currency,
+    paymentMethods,
+    JSON.stringify(contact || {}),
+    seoTitle || null,
+    seoDescription || null,
+    storeId,
+  ],
+);
 
     await client.query("COMMIT");
 
