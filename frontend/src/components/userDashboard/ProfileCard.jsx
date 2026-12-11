@@ -19,7 +19,7 @@ export function ProfileCard({ profile, onCompleteProfile }) {
   const isComplete = completedCount === FIELDS.length;
 
   return (
-    <Card className="p-6">
+    <Card className="p-4 sm:p-6">
       <div className="flex items-center justify-between">
         <h3 className="font-display text-lg font-semibold text-ink dark:text-paper">
           Profile Completion

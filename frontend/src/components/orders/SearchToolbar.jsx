@@ -24,7 +24,7 @@ export function SearchToolbar({ searchValue, onSearchChange, searchPlaceholder =
               key={filter.label}
               type="date"
               aria-label={filter.label}
-              className={`${inputClass} w-auto`}
+              className={`${inputClass} w-full sm:w-auto`}
               value={filter.value}
               onChange={(e) => filter.onChange(e.target.value)}
             />
@@ -32,7 +32,7 @@ export function SearchToolbar({ searchValue, onSearchChange, searchPlaceholder =
             <select
               key={filter.label}
               aria-label={filter.label}
-              className={`${inputClass} w-auto`}
+              className={`${inputClass} w-full sm:w-auto`}
               value={filter.value}
               onChange={(e) => filter.onChange(e.target.value)}
             >

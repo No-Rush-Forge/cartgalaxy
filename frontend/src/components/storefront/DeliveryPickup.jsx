@@ -8,6 +8,7 @@ export function DeliveryPickup({
   deliveryCharge,
   deliveryNotes,
   currency,
+  embedded = false,
 }) {
   const formatCharge = (amount) => {
     const value = Number(amount);
@@ -46,69 +47,75 @@ export function DeliveryPickup({
     },
   ];
 
-  return (
-    <section className="py-14 md:py-16">
-      <div className="container">
-        <div className="mx-auto max-w-xl text-center">
-          <p className="text-sm font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-100">
-            Shopping Options
-          </p>
+  const content = (
+    <div className="flex h-full flex-col">
+      <div className={embedded ? "text-center lg:text-left" : "mx-auto max-w-xl text-center"}>
+        <p className="text-sm font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-100">
+          Shopping Options
+        </p>
 
-          <h2 className="mt-3 text-balance font-display text-2xl font-semibold tracking-tight text-ink dark:text-paper sm:text-3xl">
-            Delivery & Pickup
-          </h2>
+        <h2 className="mt-2 text-balance font-display text-2xl font-semibold tracking-tight text-ink dark:text-paper sm:text-3xl">
+          Delivery & Pickup
+        </h2>
+      </div>
+
+      <Card className={embedded ? "mt-5 w-full flex-1" : "mx-auto mt-10 w-full max-w-xl"}>
+        <div className="divide-y divide-dashed divide-ink/10 dark:divide-paper/10">
+          {options.map((option) => {
+            const Icon = option.icon;
+
+            return (
+              <div
+                key={option.title}
+                className="flex flex-wrap items-center gap-3 px-4 py-4 sm:flex-nowrap sm:gap-4 sm:px-7 sm:py-5"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-500/10 dark:text-teal-100">
+                  <Icon className="h-5 w-5" />
+                </span>
+
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-ink dark:text-paper">
+                    {option.title}
+                  </p>
+
+                  <p className="mt-1 text-sm text-ink/60 dark:text-paper/60">
+                    {option.description}
+                  </p>
+                </div>
+
+                <span
+                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${option.enabled
+                      ? "bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-300"
+                      : "bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-300"
+                    }`}
+                >
+                  {option.enabled ? "Available" : "Unavailable"}
+                </span>
+              </div>
+            );
+          })}
         </div>
 
-        <Card className="mx-auto mt-10 max-w-xl">
-          <div className="divide-y divide-dashed divide-ink/10 dark:divide-paper/10">
-            {options.map((option) => {
-              const Icon = option.icon;
+        {deliveryEnabled && deliveryNotes && (
+          <div className="border-t border-ink/10 bg-ink/[0.02] px-4 py-4 dark:border-paper/10 dark:bg-paper/[0.02] sm:px-7 sm:py-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-ink/45 dark:text-paper/45">
+              Delivery Information
+            </p>
 
-              return (
-                <div
-                  key={option.title}
-                  className="flex items-center gap-4 px-7 py-5"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-500/10 dark:text-teal-100">
-                    <Icon className="h-5 w-5" />
-                  </span>
-
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-ink dark:text-paper">
-                      {option.title}
-                    </p>
-
-                    <p className="mt-1 text-sm text-ink/60 dark:text-paper/60">
-                      {option.description}
-                    </p>
-                  </div>
-
-                  <span
-                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${option.enabled
-                        ? "bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-300"
-                        : "bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-300"
-                      }`}
-                  >
-                    {option.enabled ? "Available" : "Unavailable"}
-                  </span>
-                </div>
-              );
-            })}
+            <p className="mt-2 text-sm leading-relaxed text-ink dark:text-paper">
+              {deliveryNotes}
+            </p>
           </div>
+        )}
+      </Card>
+    </div>
+  );
 
-          {deliveryEnabled && deliveryNotes && (
-            <div className="border-t border-ink/10 bg-ink/[0.02] px-7 py-5 dark:border-paper/10 dark:bg-paper/[0.02]">
-              <p className="text-xs font-semibold uppercase tracking-wider text-ink/45 dark:text-paper/45">
-                Delivery Information
-              </p>
+  if (embedded) return content;
 
-              <p className="mt-2 text-sm leading-relaxed text-ink dark:text-paper">
-                {deliveryNotes}
-              </p>
-            </div>
-          )}
-        </Card>
-      </div>
+  return (
+    <section className="py-14 md:py-16">
+      <div className="container">{content}</div>
     </section>
   );
 }

@@ -17,7 +17,7 @@ export function Login() {
       topLinkLabel="Sign up →"
       topLinkAction={() => navigate("/signup")}
     >
-      <Card className="p-8">
+      <Card className="p-5 sm:p-8">
         <CardHeader
           eyebrow="Workspace sign in"
           title="Welcome back"

@@ -7,14 +7,34 @@ export function QuickActions({ hasStore }) {
   const navigate = useNavigate();
 
   const actions = [
-    { icon: PlusCircle, label: "Create Store", href: "/store", disabled: false },
-    { icon: Package, label: "Manage Products", href: "/products", disabled: !hasStore },
-    { icon: ShoppingBag, label: "Orders", href: "/orders", disabled: !hasStore },
-    { icon: CreditCard, label: "Subscription", href: "/subscription", disabled: false },
-  ];
+  {
+    icon: PlusCircle,
+    label: "Create Store",
+    href: "/store",
+    disabled: false,
+  },
+  {
+    icon: Package,
+    label: "Manage Products",
+    href: "/store?tab=products",
+    disabled: !hasStore,
+  },
+  {
+    icon: ShoppingBag,
+    label: "Orders",
+    href: "/orders",
+    disabled: !hasStore,
+  },
+  {
+    icon: CreditCard,
+    label: "Subscription",
+    href: "/subscription",
+    disabled: false,
+  },
+];
 
   return (
-    <Card className="p-6">
+    <Card className="p-4 sm:p-6">
       <h3 className="font-display text-lg font-semibold text-ink dark:text-paper">
         Quick Actions
       </h3>

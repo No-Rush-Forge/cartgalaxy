@@ -26,6 +26,7 @@ const INITIAL_SETTINGS = {
   deliveryAvailable: true,
   pickupAvailable: true,
   deliveryCharge: "50",
+  freeDeliveryThreshold: "",
   deliveryNotes: "Free delivery on orders above ₹999.",
   currency: "INR",
   paymentMethods: { cash: true, upi: true, bankTransfer: false },
@@ -75,116 +76,121 @@ export function StoreSettings({
   const bannerInputRef = useRef(null);
 
   // Load settings received from the backend.
-useEffect(() => {
-  if (!initialSettings) return;
+  useEffect(() => {
+    if (!initialSettings) return;
 
-  const savedPaymentMethods = initialSettings.payment_methods || [];
+    const savedPaymentMethods = initialSettings.payment_methods || [];
 
-  setSettings({
-    ...INITIAL_SETTINGS,
+    setSettings({
+      ...INITIAL_SETTINGS,
 
-    status: initialSettings.status ?? INITIAL_SETTINGS.status,
-    isOpen: initialSettings.is_open ?? INITIAL_SETTINGS.isOpen,
+      status: initialSettings.status ?? INITIAL_SETTINGS.status,
+      isOpen: initialSettings.is_open ?? INITIAL_SETTINGS.isOpen,
 
-    bannerTitle:
-      initialSettings.banner_title ?? INITIAL_SETTINGS.bannerTitle,
+      bannerTitle:
+        initialSettings.banner_title ?? INITIAL_SETTINGS.bannerTitle,
 
-    bannerSubtitle:
-      initialSettings.banner_subtitle ?? INITIAL_SETTINGS.bannerSubtitle,
+      bannerSubtitle:
+        initialSettings.banner_subtitle ?? INITIAL_SETTINGS.bannerSubtitle,
 
-    about: initialSettings.about ?? INITIAL_SETTINGS.about,
+      about: initialSettings.about ?? INITIAL_SETTINGS.about,
 
-    hours: {
-      ...INITIAL_SETTINGS.hours,
-      ...(initialSettings.opening_hours || {}),
-    },
+      hours: {
+        ...INITIAL_SETTINGS.hours,
+        ...(initialSettings.opening_hours || {}),
+      },
 
-    deliveryAvailable:
-      initialSettings.delivery_enabled ?? INITIAL_SETTINGS.deliveryAvailable,
+      deliveryAvailable:
+        initialSettings.delivery_enabled ?? INITIAL_SETTINGS.deliveryAvailable,
 
-    pickupAvailable:
-      initialSettings.pickup_enabled ?? INITIAL_SETTINGS.pickupAvailable,
+      pickupAvailable:
+        initialSettings.pickup_enabled ?? INITIAL_SETTINGS.pickupAvailable,
 
-    deliveryCharge:
-      String(initialSettings.delivery_charge ?? INITIAL_SETTINGS.deliveryCharge),
+      deliveryCharge:
+  String(initialSettings.delivery_charge ?? INITIAL_SETTINGS.deliveryCharge),
 
-    deliveryNotes:
-      initialSettings.delivery_notes ?? INITIAL_SETTINGS.deliveryNotes,
+freeDeliveryThreshold:
+  initialSettings.free_delivery_threshold != null
+    ? String(initialSettings.free_delivery_threshold)
+    : "",
 
-    currency: initialSettings.currency ?? INITIAL_SETTINGS.currency,
+deliveryNotes:
+  initialSettings.delivery_notes ?? INITIAL_SETTINGS.deliveryNotes,
 
-    paymentMethods: {
-      cash: savedPaymentMethods.includes("cash"),
-      upi: savedPaymentMethods.includes("upi"),
-      bankTransfer: savedPaymentMethods.includes("bankTransfer"),
-    },
+      currency: initialSettings.currency ?? INITIAL_SETTINGS.currency,
 
-    contact: {
-      ...INITIAL_SETTINGS.contact,
-      ...(initialSettings.contact_links || {}),
-    },
+      paymentMethods: {
+        cash: savedPaymentMethods.includes("cash"),
+        upi: savedPaymentMethods.includes("upi"),
+        bankTransfer: savedPaymentMethods.includes("bankTransfer"),
+      },
 
-    seoTitle: initialSettings.seo_title ?? INITIAL_SETTINGS.seoTitle,
+      contact: {
+        ...INITIAL_SETTINGS.contact,
+        ...(initialSettings.contact_links || {}),
+      },
 
-    seoDescription:
-      initialSettings.seo_description ?? INITIAL_SETTINGS.seoDescription,
-  });
-  setBannerImage(initialSettings.banner_image_url || "");
-}, [initialSettings]);
+      seoTitle: initialSettings.seo_title ?? INITIAL_SETTINGS.seoTitle,
+
+      seoDescription:
+        initialSettings.seo_description ?? INITIAL_SETTINGS.seoDescription,
+    });
+    setBannerImage(initialSettings.banner_image_url || "");
+  }, [initialSettings]);
 
   const set = (key, value) => setSettings((prev) => ({ ...prev, [key]: value }));
   // Upload store banner image.
-const handleBannerUpload = async (event) => {
-  const file = event.target.files?.[0];
+  const handleBannerUpload = async (event) => {
+    const file = event.target.files?.[0];
 
-  if (!file) return;
+    if (!file) return;
 
-  if (!storeId) {
-    toast.error("Please save your store information first.");
-    return;
-  }
-
-  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-
-  if (!allowedTypes.includes(file.type)) {
-    toast.error("Only JPG, PNG and WEBP images are allowed.");
-    event.target.value = "";
-    return;
-  }
-
-  try {
-    setBannerUploading(true);
-
-    const formData = new FormData();
-    formData.append("file", file);
-
-    const response = await axios.post(
-      `${backendUrl}/api/upload/stores/${storeId}/banner`,
-      formData,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    );
-
-    setBannerImage(response.data.data.url);
-
-    toast.success("Banner uploaded successfully.");
-  } catch (error) {
-    console.error("Banner Upload Error:", error);
-
-    toast.error(
-      error.response?.data?.message || "Unable to upload banner."
-    );
-  } finally {
-    setBannerUploading(false);
-
-    if (bannerInputRef.current) {
-      bannerInputRef.current.value = "";
+    if (!storeId) {
+      toast.error("Please save your store information first.");
+      return;
     }
-  }
-};
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    if (!allowedTypes.includes(file.type)) {
+      toast.error("Only JPG, PNG and WEBP images are allowed.");
+      event.target.value = "";
+      return;
+    }
+
+    try {
+      setBannerUploading(true);
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await axios.post(
+        `${backendUrl}/api/upload/stores/${storeId}/banner`,
+        formData,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      setBannerImage(response.data.data.url);
+
+      toast.success("Banner uploaded successfully.");
+    } catch (error) {
+      console.error("Banner Upload Error:", error);
+
+      toast.error(
+        error.response?.data?.message || "Unable to upload banner."
+      );
+    } finally {
+      setBannerUploading(false);
+
+      if (bannerInputRef.current) {
+        bannerInputRef.current.value = "";
+      }
+    }
+  };
   const setNested = (group, key, value) =>
     setSettings((prev) => ({ ...prev, [group]: { ...prev[group], [key]: value } }));
 
@@ -232,45 +238,45 @@ const handleBannerUpload = async (event) => {
           </Field>
         </div>
         <Field label="Banner Image">
-  <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
 
-    {/* Banner Preview */}
-    <div className="flex h-20 w-32 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-ink/15 bg-ink/[0.03] text-ink/30 dark:border-paper/15 dark:bg-paper/5 dark:text-paper/25">
+            {/* Banner Preview */}
+            <div className="flex h-20 w-32 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-ink/15 bg-ink/[0.03] text-ink/30 dark:border-paper/15 dark:bg-paper/5 dark:text-paper/25">
 
-      {bannerImage ? (
-        <img
-          src={bannerImage}
-          alt="Store banner preview"
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        <ImageIcon className="h-6 w-6" strokeWidth={1.5} />
-      )}
+              {bannerImage ? (
+                <img
+                  src={bannerImage}
+                  alt="Store banner preview"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <ImageIcon className="h-6 w-6" strokeWidth={1.5} />
+              )}
 
-    </div>
+            </div>
 
-    {/* Hidden File Input */}
-    <input
-      ref={bannerInputRef}
-      type="file"
-      accept="image/jpeg,image/png,image/webp"
-      className="hidden"
-      onChange={handleBannerUpload}
-    />
+            {/* Hidden File Input */}
+            <input
+              ref={bannerInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={handleBannerUpload}
+            />
 
-    {/* Upload Button */}
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      disabled={bannerUploading}
-      onClick={() => bannerInputRef.current?.click()}
-    >
-      {bannerUploading ? "Uploading..." : "Upload Banner"}
-    </Button>
+            {/* Upload Button */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={bannerUploading}
+              onClick={() => bannerInputRef.current?.click()}
+            >
+              {bannerUploading ? "Uploading..." : "Upload Banner"}
+            </Button>
 
-  </div>
-</Field>
+          </div>
+        </Field>
       </SettingsCard>
 
       {/* About */}
@@ -296,7 +302,7 @@ const handleBannerUpload = async (event) => {
                 {dayHours.closed ? (
                   <span className="text-sm text-ink-light dark:text-paper/55">Closed</span>
                 ) : (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <input
                       type="time"
                       className={`${inputClass} w-auto`}
@@ -358,13 +364,31 @@ const handleBannerUpload = async (event) => {
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Delivery Charge">
-            <input
-              type="number"
-              className={inputClass}
-              value={settings.deliveryCharge}
-              onChange={(e) => set("deliveryCharge", e.target.value)}
-            />
-          </Field>
+  <input
+    type="number"
+    min="0"
+    step="0.01"
+    className={inputClass}
+    value={settings.deliveryCharge}
+    onChange={(e) => set("deliveryCharge", e.target.value)}
+  />
+</Field>
+
+<Field label="Free Delivery Over This Price">
+  <input
+    type="number"
+    min="0"
+    step="0.01"
+    className={inputClass}
+    value={settings.freeDeliveryThreshold}
+    onChange={(e) => set("freeDeliveryThreshold", e.target.value)}
+    placeholder="Example: 999"
+  />
+  <p className="mt-1.5 text-xs text-ink-light dark:text-paper/50">
+    Customers get free delivery when their product subtotal reaches this amount.
+    Leave empty or enter 0 to disable free delivery.
+  </p>
+</Field>
           <Field label="Delivery Notes">
             <input
               className={inputClass}

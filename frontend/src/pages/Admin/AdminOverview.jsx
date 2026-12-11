@@ -24,7 +24,7 @@ export function AdminOverview() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        <div className="min-w-0 lg:col-span-2">
           <AdminActivityList items={mockAdminActivity} title="Recent Platform Activity" />
         </div>
 

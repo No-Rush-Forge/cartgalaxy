@@ -1,7 +1,8 @@
 import { useState, useContext, useEffect, useRef } from "react";
-import { Menu, Pencil, Upload, Trash2, LogOut, UserX } from "lucide-react";
+import { Pencil, Upload, Trash2, LogOut, UserX } from "lucide-react";
 import { Sheet, SheetContent } from "../components/ui/sheet";
 import Sidebar from "../components/SideBar";
+import { MobileNavbar } from "../components/MobileNavbar";
 import { SectionCard } from "../components/SectionCard";
 import { Button } from "../components/ui/button";
 import Toggle from "../components/ui/Toggle";
@@ -324,6 +325,7 @@ export function Profile() {
 
   return (
     <div className="min-h-screen bg-paper text-ink dark:bg-night dark:text-paper">
+      <MobileNavbar onMenuClick={() => setMobileNavOpen(true)} />
       <div className="mx-auto flex max-w-[1400px]">
         <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-ink/8 bg-paper/60 px-5 py-6 dark:border-paper/10 dark:bg-night/60 lg:flex">
           <Sidebar activeHref="/profile" />
@@ -338,24 +340,15 @@ export function Profile() {
           </SheetContent>
         </Sheet>
 
-        <main className="flex-1 px-5 py-8 sm:px-8 lg:px-10">
+        <main className="min-w-0 flex-1 px-4 pb-8 pt-0 sm:px-8 lg:px-10">
           <div className="mx-auto max-w-6xl space-y-6">
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => setMobileNavOpen(true)}
-                aria-label="Open menu"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ink/10 text-ink/70 transition hover:bg-ink/5 dark:border-paper/10 dark:text-paper/70 dark:hover:bg-paper/10 lg:hidden"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-              <div>
-                <h1 className="font-display text-2xl font-semibold tracking-tight text-ink dark:text-paper sm:text-3xl">
-                  Profile
-                </h1>
-                <p className="mt-1 text-sm text-ink-light dark:text-paper/65">
-                  Manage your personal information and preferences.
-                </p>
-              </div>
+            <div className="sticky top-16 z-20 -mx-4 border-b border-ink/8 bg-paper px-4 pb-4 pt-4 dark:border-paper/10 dark:bg-night sm:-mx-8 sm:px-8 sm:pt-6 lg:top-0 lg:-mx-10 lg:px-10">
+              <h1 className="font-display text-xl font-semibold tracking-tight text-ink dark:text-paper sm:text-3xl">
+                Profile
+              </h1>
+              <p className="mt-1 text-xs text-ink-light dark:text-paper/65 sm:text-sm">
+                Manage your personal information and preferences.
+              </p>
             </div>
 
             {/* Profile Header */}
@@ -637,7 +630,7 @@ export function Profile() {
                 ].map((row) => (
                   <div
                     key={row.label}
-                    className="flex items-center justify-between rounded-xl border border-dashed border-ink/10 px-4 py-2.5 text-sm dark:border-paper/15"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-ink/10 px-4 py-2.5 text-sm dark:border-paper/15"
                   >
                     <dt className="text-ink-light dark:text-paper/60">
                       {row.label}
@@ -794,7 +787,7 @@ export function Profile() {
                     className="mb-5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                   />
 
-                  <div className="flex justify-end gap-3">
+                  <div className="flex flex-wrap justify-end gap-3">
                     <Button
                       variant="outline"
                       onClick={() => setIsDeleteDialogOpen(false)}

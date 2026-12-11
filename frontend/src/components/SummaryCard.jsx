@@ -15,8 +15,8 @@ export function SummaryCard({ icon: Icon, title, value, tone = "teal" }) {
         >
           <Icon className="h-5 w-5" strokeWidth={2.1} />
         </span>
-        <div>
-          <p className="text-l font-semibold text-ink dark:text-paper">{value}</p>
+        <div className="min-w-0">
+          <p className="truncate text-lg font-semibold text-ink dark:text-paper">{value}</p>
           <p className="text-xs text-ink-light dark:text-paper/60">{title}</p>
         </div>
       </div>

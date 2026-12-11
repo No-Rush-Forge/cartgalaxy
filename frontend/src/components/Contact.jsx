@@ -31,15 +31,15 @@ const Contact = ()=> {
             {CONTACT_ITEMS.map((item) => {
               const Icon = item.icon;
               return (
-                <div key={item.label} className="flex items-center gap-4 px-7 py-5">
+                <div key={item.label} className="flex items-center gap-4 px-5 py-4 sm:px-7 sm:py-5">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-500/10 dark:text-teal-100">
                     <Icon className="h-4.5 w-4.5" strokeWidth={2.1} />
                   </span>
-                  <div className="text-left">
+                  <div className="min-w-0 text-left">
                     <p className="text-xs font-semibold uppercase tracking-wider text-ink/45 dark:text-paper/45">
                       {item.label}
                     </p>
-                    <p className="font-medium text-ink dark:text-paper">{item.value}</p>
+                    <p className="break-words font-medium text-ink dark:text-paper">{item.value}</p>
                   </div>
                 </div>
               );

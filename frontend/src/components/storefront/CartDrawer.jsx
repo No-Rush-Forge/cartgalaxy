@@ -3,8 +3,29 @@ import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { CATEGORY_ICONS } from "@/components/storefront/ProductCard";
 
-export function CartDrawer({ open, onOpenChange, items, onIncrease, onDecrease, onRemove, onCheckout }) {
-  const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+export function CartDrawer({
+  open,
+  onOpenChange,
+  items,
+  onIncrease,
+  onDecrease,
+  onRemove,
+  onCheckout,
+  pricing,
+  currency = "INR",
+}) {
+    const subtotal = Number(pricing?.subtotal || 0);
+  const finalDeliveryCharge = Number(pricing?.delivery_charge || 0);
+  const total = Number(pricing?.total || 0);
+  const threshold = Number(pricing?.free_delivery_threshold || 0);
+  const isFreeDelivery = Boolean(pricing?.is_free_delivery);
+
+const formatPrice = (amount) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 2,
+  }).format(amount);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -27,9 +48,15 @@ export function CartDrawer({ open, onOpenChange, items, onIncrease, onDecrease, 
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-ink dark:text-paper">{item.name}</p>
-                    <p className="font-mono text-sm text-ink-light dark:text-paper/60">
-                      ₹{item.price.toLocaleString("en-IN")}
-                    </p>
+                    <div className="mt-1 flex items-center justify-between gap-2">
+  <p className="font-mono text-sm text-ink-light dark:text-paper/60">
+    {formatPrice(Number(item.price || 0))} × {item.quantity}
+  </p>
+
+  <p className="font-mono text-sm font-semibold text-ink dark:text-paper">
+    {formatPrice(Number(item.line_total || 0))}
+  </p>
+</div>
                     <div className="mt-2 flex items-center justify-between">
                       <div className="flex items-center gap-1 rounded-lg border border-ink/10 dark:border-paper/15">
                         <button
@@ -66,18 +93,54 @@ export function CartDrawer({ open, onOpenChange, items, onIncrease, onDecrease, 
               );
             })}
           </div>
-        )} 
+        )}
 
         {items.length > 0 && (
           <div className="mt-4 space-y-4 border-t border-ink/10 pt-4 dark:border-paper/10">
-            <div className="flex items-center justify-between text-sm font-semibold text-ink dark:text-paper">
-              <span>Subtotal</span>
-              <span className="font-mono">₹{subtotal.toLocaleString("en-IN")}</span>
-            </div>
-            <Button className="w-full" onClick={onCheckout}>
-              Checkout
-            </Button>
-          </div>
+  <div className="space-y-3 text-sm">
+    <div className="flex justify-between text-ink-light dark:text-paper/60">
+      <span>Products subtotal</span>
+      <span className="font-mono">{formatPrice(subtotal)}</span>
+    </div>
+
+    <div className="flex justify-between text-ink-light dark:text-paper/60">
+      <span>Delivery charge</span>
+      <span className="font-mono">
+        {isFreeDelivery ? (
+          <span className="font-semibold text-green-600">FREE</span>
+        ) : (
+          formatPrice(finalDeliveryCharge)
+        )}
+      </span>
+    </div>
+
+    {isFreeDelivery && (
+      <p className="text-xs font-medium text-green-600">
+        Congratulations! Your order qualifies for free delivery.
+      </p>
+    )}
+
+    {!isFreeDelivery &&
+  pricing?.fulfillment === "delivery" &&
+  threshold > 0 &&
+  subtotal < threshold && (
+      <p className="text-xs text-ink-light dark:text-paper/50">
+        Add {formatPrice(threshold - subtotal)} more to get free delivery.
+      </p>
+    )}
+
+    <div className="flex justify-between border-t border-ink/10 pt-3 text-base font-bold text-ink dark:border-paper/10 dark:text-paper">
+      <span>Total</span>
+      <span className="font-mono">
+        {formatPrice(total)}
+      </span>
+    </div>
+  </div>
+
+  <Button className="w-full" onClick={onCheckout}>
+    Checkout
+  </Button>
+</div>
         )}
       </SheetContent>
     </Sheet>

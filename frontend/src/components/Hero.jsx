@@ -26,7 +26,7 @@ const Hero = ({ onGetStarted, onLearnMore }) => {
         className="pointer-events-none absolute -bottom-24 left-[-10%] h-96 w-96 rounded-full bg-teal-500/15 blur-3xl"
       />
 
-      <div className="container relative grid items-center gap-16 md:grid-cols-2">
+      <div className="container relative grid items-center gap-10 md:grid-cols-2 md:gap-12 lg:gap-16">
         {/* Left column — copy */}
         <div className="animate-fade-up">
           <span className="inline-flex items-center gap-2 rounded-full border border-ink/10 bg-white/60 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-teal-600 backdrop-blur-sm dark:border-paper/10 dark:bg-night-card/60 dark:text-teal-100">

@@ -8,9 +8,10 @@ import {
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate  } from "react-router-dom";
 
 export function StoreCard({ store }) {
+  const navigate = useNavigate();
 
   if (!store) {
     return (
@@ -28,11 +29,11 @@ export function StoreCard({ store }) {
           </p>
         </div>
         <Button
-          size="lg"
-          onClick={() => (window.location.href = "/create-store")}
-        >
-          Create Store
-        </Button>
+  size="lg"
+  onClick={() => navigate("/store")}
+>
+  Create Store
+</Button>
       </Card>
     );
   }
@@ -44,17 +45,17 @@ export function StoreCard({ store }) {
   ];
 
   return (
-    <Card className="p-6">
+    <Card className="p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-teal-500 font-display text-lg font-semibold text-white">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-500 font-display text-base font-semibold text-white sm:h-14 sm:w-14 sm:text-lg">
             {store.logoInitials}
           </div>
-          <div>
-            <p className="font-display text-lg font-semibold text-ink dark:text-paper">
+          <div className="min-w-0">
+            <p className="truncate font-display text-lg font-semibold text-ink dark:text-paper">
               {store.name}
             </p>
-            <p className="font-mono text-xs text-ink-light dark:text-paper/55">
+            <p className="truncate font-mono text-xs text-ink-light dark:text-paper/55">
               {store.url}
             </p>
           </div>
@@ -65,13 +66,13 @@ export function StoreCard({ store }) {
         </span>
       </div>
 
-      <div className="mt-6 grid grid-cols-3 gap-3">
+      <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
         {stats.map((stat) => {
           const Icon = stat.icon;
           return (
             <div
               key={stat.label}
-              className="rounded-2xl border border-dashed border-ink/10 px-4 py-4 text-center dark:border-paper/10"
+              className="rounded-2xl border border-dashed border-ink/10 px-2 py-3 text-center dark:border-paper/10 sm:px-4 sm:py-4"
             >
               <Icon
                 className="mx-auto h-4.5 w-4.5 text-teal-500"
@@ -88,7 +89,7 @@ export function StoreCard({ store }) {
         })}
       </div>
 
-      <div className="mt-6 flex flex-wrap gap-3">
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
         {store.isPublished ? (
   <NavLink
     className="flex-1"
@@ -105,12 +106,12 @@ export function StoreCard({ store }) {
 )}
 
         <Button
-          variant="outline"
-          className="flex-1"
-          onClick={() => (window.location.href = "/edit-store")}
-        >
-          <Pencil className="h-4 w-4" /> Edit Store
-        </Button>
+  variant="outline"
+  className="flex-1"
+  onClick={() => navigate("/store")}
+>
+  <Pencil className="h-4 w-4" /> Edit Store
+</Button>
       </div>
     </Card>
   );

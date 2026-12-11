@@ -40,7 +40,7 @@ export function AdminUsers() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <select className={`${inputClass} w-auto`} value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+          <select className={`${inputClass} w-full sm:w-auto`} value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
             {["All Roles", "Admin", "Store Owner"].map((role) => (
               <option key={role} value={role}>
                 {role}

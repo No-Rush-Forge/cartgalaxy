@@ -24,11 +24,11 @@ const Pricing = ({ onStartFree })=> {
         </div>
 
         <Card className="mx-auto mt-14 max-w-md overflow-hidden border-teal-500/20 shadow-xl shadow-teal-900/10">
-          <div className="bg-teal-500 px-8 py-6 text-white">
+          <div className="bg-teal-500 px-5 py-5 text-white sm:px-8 sm:py-6">
             <p className="font-display text-lg font-semibold">Starter</p>
             <p className="mt-1 text-sm text-white/75">Everything to launch your first store</p>
           </div>
-          <div className="px-8 py-8">
+          <div className="px-5 py-6 sm:px-8 sm:py-8">
             <div className="flex items-baseline gap-2">
               <span className="font-display text-5xl font-semibold text-ink dark:text-paper">Free</span>
               <span className="text-sm text-ink-light dark:text-paper/60">forever, no card needed</span>
