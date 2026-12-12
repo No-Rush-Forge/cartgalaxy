@@ -3,12 +3,7 @@ import { Menu, Moon, Search, ShoppingCart, Store, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useTheme } from "@/hooks/useTheme";
-
-const NAV_LINKS = [
-  { label: "Home", href: "#home" },
-  { label: "Products", href: "#products" },
-  { label: "Categories", href: "#categories" },
-];
+import { useNavigate } from "react-router-dom";
 
 export function StoreHeader({
   storeName,
@@ -17,8 +12,20 @@ export function StoreHeader({
   onSearchChange,
   cartCount,
   onCartClick,
+
+  // Customer authentication
+  isCustomerAuthenticated,
+  onLoginClick,
+  onSignupClick,
+  onLogoutClick,
 }) {
   const { theme, toggleTheme } = useTheme();
+  const navigate = useNavigate();
+
+  const handleMyOrders = () => {
+    setMobileOpen(false);
+    navigate("/customer/orders");
+  };
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -35,38 +42,26 @@ export function StoreHeader({
           : "border-b border-transparent bg-paper dark:bg-night"
         }`}
     >
-      <div className="container flex h-16 items-center justify-between gap-4">
+      <div className="container flex h-16 items-center justify-between gap-2 sm:gap-4">
         <a
           href="#"
           className="flex min-w-0 items-center gap-2 font-display text-lg font-semibold tracking-tight text-ink dark:text-paper"
         >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-teal-500 text-white">
-  {logoUrl ? (
-    <img
-      src={logoUrl}
-      alt={`${storeName} logo`}
-      className="h-full w-full object-contain"
-    />
-  ) : (
-    <Store className="h-4.5 w-4.5" strokeWidth={2.25} />
-  )}
-</span>
+            {logoUrl ? (
+              <img
+                src={logoUrl}
+                alt={`${storeName} logo`}
+                className="h-full w-full object-contain"
+              />
+            ) : (
+              <Store className="h-[18px] w-[18px]" strokeWidth={2.25} />
+            )}
+          </span>
           <span className="truncate">{storeName}</span>
         </a>
 
-        <nav className="hidden items-center gap-7 md:flex">
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="text-sm font-medium text-ink/70 transition-colors hover:text-ink dark:text-paper/70 dark:hover:text-paper"
-            >
-              {link.label}
-            </a>
-          ))}
-        </nav>
-
-        <div className="hidden min-w-0 max-w-xs flex-1 items-center md:flex">
+        <div className="hidden min-w-0 flex-1 items-center md:flex md:max-w-xs lg:max-w-sm">
           <div className="relative w-full">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/35 dark:text-paper/35" />
             <input
@@ -82,23 +77,52 @@ export function StoreHeader({
           <button
             onClick={toggleTheme}
             aria-label="Toggle theme"
-            className="hidden h-9 w-9 items-center justify-center rounded-full text-ink/70 transition hover:bg-ink/5 dark:text-paper/70 dark:hover:bg-paper/10 sm:flex"
+            className="hidden h-9 w-9 items-center justify-center rounded-full text-ink/70 transition hover:bg-ink/5 dark:text-paper/70 dark:hover:bg-paper/10 md:flex"
           >
             {theme === "dark" ? (
-              <Sun className="h-4.5 w-4.5" />
+              <Sun className="h-[18px] w-[18px]" />
             ) : (
-              <Moon className="h-4.5 w-4.5" />
+              <Moon className="h-[18px] w-[18px]" />
             )}
           </button>
+
+          {/* Customer Authentication - Desktop */}
+          <div className="hidden items-center gap-2 md:flex">
+            {isCustomerAuthenticated ? (
+              <>
+                <Button variant="outline" size="sm" onClick={handleMyOrders}>
+                  My Orders
+                </Button>
+
+                <Button variant="outline" size="sm" onClick={onLogoutClick}>
+                  Logout
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="outline" size="sm" onClick={onLoginClick}>
+                  Login
+                </Button>
+
+                <Button
+                  size="sm"
+                  onClick={onSignupClick}
+                  className="bg-teal-500 text-white hover:bg-teal-600"
+                >
+                  Sign Up
+                </Button>
+              </>
+            )}
+          </div>
 
           <button
             onClick={onCartClick}
             aria-label="Open cart"
             className="relative flex h-9 w-9 items-center justify-center rounded-full text-ink/70 transition hover:bg-ink/5 dark:text-paper/70 dark:hover:bg-paper/10"
           >
-            <ShoppingCart className="h-4.5 w-4.5" />
+            <ShoppingCart className="h-5 w-5" />
             {cartCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-teal-500 font-mono text-[10px] font-semibold text-white">
+              <span className="absolute right-0 top-0 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-teal-500 px-1 font-mono text-[9px] font-bold leading-none text-white ring-2 ring-paper dark:ring-night">
                 {cartCount}
               </span>
             )}
@@ -113,42 +137,97 @@ export function StoreHeader({
                 <Menu className="h-5 w-5" />
               </button>
             </SheetTrigger>
-            <SheetContent>
-              <div className="mt-6">
+            <SheetContent className="gap-4">
+              <div className="flex items-center gap-2 pr-8">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-teal-500 text-white">
+                  {logoUrl ? (
+                    <img
+                      src={logoUrl}
+                      alt={`${storeName} logo`}
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <Store className="h-[18px] w-[18px]" strokeWidth={2.25} />
+                  )}
+                </span>
+                <span className="truncate font-display text-base font-semibold text-ink dark:text-paper">
+                  {storeName}
+                </span>
+              </div>
+
+              <div className="mt-2">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/35 dark:text-paper/35" />
                   <input
                     value={searchValue}
                     onChange={(e) => onSearchChange(e.target.value)}
                     placeholder="Search products…"
-                    className="w-full rounded-full border border-ink/10 bg-transparent py-2.5 pl-10 pr-3.5 text-sm text-ink placeholder:text-ink/35 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-paper/15 dark:text-paper"
+                    className="w-full rounded-full border border-ink/10 bg-transparent py-2.5 pl-10 pr-3.5 text-sm text-ink placeholder:text-ink/35 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-paper/15 dark:text-paper dark:placeholder:text-paper/35"
                   />
                 </div>
               </div>
-              <div className="mt-6 flex flex-col gap-1">
-                {NAV_LINKS.map((link) => (
-                  <a
-                    key={link.href}
-                    href={link.href}
-                    onClick={() => setMobileOpen(false)}
-                    className="rounded-xl px-3 py-3 font-display text-lg font-medium text-ink hover:bg-ink/5 dark:text-paper dark:hover:bg-paper/10"
+
+              {/* Customer Authentication & Theme - Mobile */}
+              <div className="mt-2 flex flex-col gap-2.5">
+                {isCustomerAuthenticated ? (
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={handleMyOrders}
                   >
-                    {link.label}
-                  </a>
-                ))}
-              </div>
-              <Button
-                variant="outline"
-                className="mt-auto"
-                onClick={toggleTheme}
-              >
-                {theme === "dark" ? (
-                  <Sun className="h-4 w-4" />
+                    My Orders
+                  </Button>
                 ) : (
-                  <Moon className="h-4 w-4" />
+                  <>
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        onLoginClick?.();
+                      }}
+                    >
+                      Login
+                    </Button>
+
+                    <Button
+                      className="w-full bg-teal-500 text-white hover:bg-teal-600"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        onSignupClick?.();
+                      }}
+                    >
+                      Sign Up
+                    </Button>
+                  </>
                 )}
-                {theme === "dark" ? "Light Mode" : "Dark Mode"}
-              </Button>
+
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onClick={toggleTheme}
+                >
+                  {theme === "dark" ? (
+                    <Sun className="h-4 w-4" />
+                  ) : (
+                    <Moon className="h-4 w-4" />
+                  )}
+                  {theme === "dark" ? "Light Mode" : "Dark Mode"}
+                </Button>
+              </div>
+
+              {isCustomerAuthenticated && (
+                <Button
+                  variant="outline"
+                  className="mt-auto w-full"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onLogoutClick?.();
+                  }}
+                >
+                  Logout
+                </Button>
+              )}
             </SheetContent>
           </Sheet>
         </div>
