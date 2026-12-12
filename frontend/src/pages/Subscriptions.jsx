@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  Menu,
   Package,
   ShoppingBag,
   HardDrive,
@@ -10,6 +9,7 @@ import {
 } from "lucide-react";
 import { Sheet, SheetContent } from "../components/ui/sheet";
 import Sidebar from "../components/SideBar";
+import { MobileNavbar } from "../components/MobileNavbar";
 import { SummaryCard } from "../components/SummaryCard";
 import { PricingCard } from "../components/subscription/PricingCard";
 import { StatusBadge } from "../components/StatusBadge";
@@ -34,6 +34,7 @@ export function Subscriptions() {
 
   return (
     <div className="min-h-screen bg-paper text-ink dark:bg-night dark:text-paper">
+      <MobileNavbar onMenuClick={() => setMobileNavOpen(true)} />
       <div className="mx-auto flex max-w-[1400px]">
         <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-ink/8 bg-paper/60 px-5 py-6 dark:border-paper/10 dark:bg-night/60 lg:flex">
           <Sidebar activeHref="/subscriptions" />
@@ -48,24 +49,15 @@ export function Subscriptions() {
           </SheetContent>
         </Sheet>
 
-        <main className="flex-1 px-5 py-8 sm:px-8 lg:px-10">
-          <div className="mx-auto max-w-6xl space-y-8">
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => setMobileNavOpen(true)}
-                aria-label="Open menu"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ink/10 text-ink/70 transition hover:bg-ink/5 dark:border-paper/10 dark:text-paper/70 dark:hover:bg-paper/10 lg:hidden"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-              <div>
-                <h1 className="font-display text-2xl font-semibold tracking-tight text-ink dark:text-paper sm:text-3xl">
-                  Subscriptions
-                </h1>
-                <p className="mt-1 text-sm text-ink-light dark:text-paper/65">
-                  Manage your plan, usage, and billing history.
-                </p>
-              </div>
+        <main className="min-w-0 flex-1 px-4 pb-8 pt-0 sm:px-8 lg:px-10">
+          <div className="mx-auto max-w-6xl space-y-6">
+            <div className="sticky top-16 z-20 -mx-4 border-b border-ink/8 bg-paper px-4 pb-4 pt-4 dark:border-paper/10 dark:bg-night sm:-mx-8 sm:px-8 sm:pt-6 lg:top-0 lg:-mx-10 lg:px-10">
+              <h1 className="font-display text-xl font-semibold tracking-tight text-ink dark:text-paper sm:text-3xl">
+                Subscriptions
+              </h1>
+              <p className="mt-1 text-xs text-ink-light dark:text-paper/65 sm:text-sm">
+                Manage your plan, usage, and billing history.
+              </p>
             </div>
 
             {/* Current Plan */}
@@ -126,7 +118,7 @@ export function Subscriptions() {
               <h2 className="font-display text-lg font-semibold text-ink dark:text-paper">
                 Plans
               </h2>
-              <div className="mt-4 grid gap-5 md:grid-cols-3">
+              <div className="mt-4 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                 {plansData.map((plan) => (
                   <PricingCard
                     key={plan.id}
