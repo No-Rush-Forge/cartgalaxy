@@ -9,7 +9,7 @@ const TABS = [
 
 export function StoreTabs({ activeTab, onTabChange }) {
   return (
-    <div className="flex gap-1.5 overflow-x-auto rounded-2xl border border-ink/8 bg-white/60 p-1.5 backdrop-blur-sm dark:border-paper/10 dark:bg-night-card/60 sm:inline-flex sm:w-fit">
+    <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-ink/8 bg-white/60 p-1.5 backdrop-blur-sm dark:border-paper/10 dark:bg-night-card/60 sm:inline-flex sm:w-fit">
       {TABS.map((tab) => {
         const Icon = tab.icon;
         const isActive = activeTab === tab.key;
@@ -18,14 +18,14 @@ export function StoreTabs({ activeTab, onTabChange }) {
             key={tab.key}
             type="button"
             onClick={() => onTabChange(tab.key)}
-            className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 ${
+            className={`flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-semibold transition-all duration-200 sm:justify-start sm:gap-2 sm:px-4 sm:text-sm ${
               isActive
                 ? "bg-teal-500 text-white shadow-sm shadow-teal-700/20"
                 : "text-ink/60 hover:bg-ink/5 dark:text-paper/60 dark:hover:bg-paper/10"
             }`}
           >
-            <Icon className="h-4 w-4" strokeWidth={2.1} />
-            {tab.label}
+            <Icon className="h-4 w-4 shrink-0" strokeWidth={2.1} />
+            <span className="truncate">{tab.label}</span>
           </button>
         );
       })}

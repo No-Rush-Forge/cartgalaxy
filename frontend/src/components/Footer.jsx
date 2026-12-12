@@ -42,7 +42,7 @@ const Footer = () => {
             </p>
           </div>
 
-          <div className="flex gap-16">
+          <div className="flex flex-wrap gap-10 sm:gap-16">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-ink/45 dark:text-paper/45">
                 Quick Links

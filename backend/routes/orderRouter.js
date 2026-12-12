@@ -2,48 +2,45 @@ import express from "express";
 import { body } from "express-validator";
 
 import * as orderController from "../controllers/orderController.js";
-import { requireAuth } from "../middleware/auth.js";
+import authMiddleware from "../middleware/authMiddleware.js";
 import validate from "../middleware/validate.js";
 
 const router = express.Router();
 
 // Dashboard Statistics
-router.get(
-  "/stats",
-  requireAuth,
-  orderController.getDashboardStats
-);
+router.get("/stats", authMiddleware, orderController.getDashboardStats);
 
 // List All Orders
+router.get("/", authMiddleware, orderController.listOrders);
+
+// List Customers
 router.get(
-  "/",
-  requireAuth,
-  orderController.listOrders
+  "/customers",
+  authMiddleware,
+  orderController.listCustomers
+);
+
+// Get Customer Details and Order History
+router.get(
+  "/customers/:customerId",
+  authMiddleware,
+  orderController.getCustomerDetails
 );
 
 // Get Single Order
-router.get(
-  "/:id",
-  requireAuth,
-  orderController.getOrder
-);
+router.get("/:id", authMiddleware, orderController.getOrder);
 
 // Update Order Status
 router.put(
   "/:id/status",
-  requireAuth,
+  authMiddleware,
   [
     body("status")
-      .isIn([
-        "pending",
-        "confirmed",
-        "delivered",
-        "cancelled",
-      ])
+      .isIn(["pending", "confirmed", "delivered", "cancelled"])
       .withMessage("Invalid order status"),
   ],
   validate,
-  orderController.updateOrderStatus
+  orderController.updateOrderStatus,
 );
 
 export default router;
