@@ -32,18 +32,20 @@ export const AuthContextProvider = ({ children }) => {
   });
 
   const [forgotEmail, setForgotEmail] = useState("");
+  const [resetSent, setResetSent] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
-/*
-========================================
-GET AUTH CONFIG
-========================================
-*/
+  /*
+  ========================================
+  GET AUTH CONFIG
+  ========================================
+  */
 
-const authConfig = () => ({
-  headers: {
-    Authorization: `Bearer ${token}`,
-  },
-});
+  const authConfig = () => ({
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
 
   // Login
   const login = async (e) => {
@@ -109,18 +111,45 @@ const authConfig = () => ({
     }
   };
 
-  // Forgot Password
-  const forgotPassword = async () => {
+  // ========================================
+  // STORE OWNER FORGOT PASSWORD
+  // ========================================
+
+  const requestPasswordReset = async (e) => {
+    e.preventDefault();
+
+    setSubmitError("");
+    setResetSent(false);
+
+    if (!forgotEmail.trim()) {
+      setSubmitError("Please enter your email address.");
+      return;
+    }
+
     try {
       setLoading(true);
 
-      await axios.post(`${backendUrl}/api/auth/forgot-password`, {
-        email: forgotEmail,
-      });
+      const res = await axios.post(
+        `${backendUrl}/api/auth/forgot-password`,
+        {
+          email: forgotEmail.trim(),
+        }
+      );
 
-      navigate("/login");
-    } catch (err) {
-      console.error(err);
+      if (!res.data.success) {
+        setSubmitError(
+          res.data.message || "Unable to process your request."
+        );
+        return;
+      }
+
+      setResetSent(true);
+
+    } catch (error) {
+      setSubmitError(
+        error.response?.data?.message ||
+        "Unable to send the password reset link. Please try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -132,14 +161,57 @@ GET PROFILE
 ========================================
 */
 
-const getProfile = async () => {
-  try {
-    const res = await axios.get(
-      `${backendUrl}/api/users/profile`,
-      authConfig(),
-    );
+  const getProfile = async () => {
+    try {
+      const res = await axios.get(
+        `${backendUrl}/api/users/profile`,
+        authConfig(),
+      );
 
-    if (res.data.success) {
+      if (res.data.success) {
+        const updatedUser = res.data.user;
+
+        localStorage.setItem(
+          "user",
+          JSON.stringify(updatedUser),
+        );
+
+        setUser(updatedUser);
+
+        return updatedUser;
+      }
+    } catch (error) {
+      console.error("Get Profile Error:", error);
+
+      toast.error(
+        error.response?.data?.message ||
+        "Failed to load profile.",
+      );
+    }
+  };
+
+
+  /*
+  ========================================
+  UPDATE PROFILE
+  ========================================
+  */
+
+  const updateProfile = async (profileData) => {
+    try {
+      setLoading(true);
+
+      const res = await axios.put(
+        `${backendUrl}/api/users/profile`,
+        profileData,
+        authConfig(),
+      );
+
+      if (!res.data.success) {
+        toast.error(res.data.message);
+        return false;
+      }
+
       const updatedUser = res.data.user;
 
       localStorage.setItem(
@@ -149,319 +221,276 @@ const getProfile = async () => {
 
       setUser(updatedUser);
 
-      return updatedUser;
-    }
-  } catch (error) {
-    console.error("Get Profile Error:", error);
+      toast.success(res.data.message);
 
-    toast.error(
-      error.response?.data?.message ||
-      "Failed to load profile.",
-    );
-  }
-};
+      return true;
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message ||
+        "Failed to update profile.",
+      );
 
-
-/*
-========================================
-UPDATE PROFILE
-========================================
-*/
-
-const updateProfile = async (profileData) => {
-  try {
-    setLoading(true);
-
-    const res = await axios.put(
-      `${backendUrl}/api/users/profile`,
-      profileData,
-      authConfig(),
-    );
-
-    if (!res.data.success) {
-      toast.error(res.data.message);
       return false;
+    } finally {
+      setLoading(false);
     }
-
-    const updatedUser = res.data.user;
-
-    localStorage.setItem(
-      "user",
-      JSON.stringify(updatedUser),
-    );
-
-    setUser(updatedUser);
-
-    toast.success(res.data.message);
-
-    return true;
-  } catch (error) {
-    toast.error(
-      error.response?.data?.message ||
-      "Failed to update profile.",
-    );
-
-    return false;
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
 
-/*
-========================================
-CHANGE PASSWORD
-========================================
-*/
+  /*
+  ========================================
+  CHANGE PASSWORD
+  ========================================
+  */
 
-const changePassword = async (
-  currentPassword,
-  newPassword,
-) => {
-  try {
-    setLoading(true);
+  const changePassword = async (
+    currentPassword,
+    newPassword,
+  ) => {
+    try {
+      setLoading(true);
 
-    const res = await axios.put(
-      `${backendUrl}/api/users/password`,
-      {
-        currentPassword,
-        newPassword,
-      },
-      authConfig(),
-    );
+      const res = await axios.put(
+        `${backendUrl}/api/users/password`,
+        {
+          currentPassword,
+          newPassword,
+        },
+        authConfig(),
+      );
 
-    if (!res.data.success) {
-      toast.error(res.data.message);
-      return false;
-    }
-
-    toast.success(res.data.message);
-
-    return true;
-  } catch (error) {
-    toast.error(
-      error.response?.data?.message ||
-      "Failed to update password.",
-    );
-
-    return false;
-  } finally {
-    setLoading(false);
-  }
-};
-
-
-/*
-========================================
-UPLOAD PROFILE PICTURE
-========================================
-*/
-
-const uploadProfilePicture = async (file) => {
-  try {
-    setLoading(true);
-
-    const formData = new FormData();
-    formData.append("profile_picture", file);
-
-    const res = await axios.post(
-      `${backendUrl}/api/users/profile-picture`,
-      formData,
-      authConfig()
-    );
-
-    if (!res.data.success) {
-      toast.error(res.data.message);
-      return false;
-    }
-
-    // Update existing user details with the new image
-    const updatedUser = {
-      ...user,
-      profile_picture_path: res.data.profile_picture_path,
-      profile_picture_url: res.data.profile_picture_url,
-    };
-
-    localStorage.setItem(
-      "user",
-      JSON.stringify(updatedUser)
-    );
-
-    setUser(updatedUser);
-
-    toast.success(res.data.message);
-
-    return true;
-  } catch (error) {
-    console.error("Upload Profile Picture Error:", error);
-
-    toast.error(
-      error.response?.data?.message ||
-      "Failed to upload profile picture."
-    );
-
-    return false;
-  } finally {
-    setLoading(false);
-  }
-};
-
-
-/*
-========================================
-REMOVE PROFILE PICTURE
-========================================
-*/
-
-const removeProfilePicture = async () => {
-  try {
-    setLoading(true);
-
-    const res = await axios.delete(
-      `${backendUrl}/api/users/profile-picture`,
-      authConfig()
-    );
-
-    if (!res.data.success) {
-      toast.error(res.data.message);
-      return false;
-    }
-
-    // Clear profile picture from existing user details
-    const updatedUser = {
-      ...user,
-      profile_picture_path: null,
-      profile_picture_url: null,
-    };
-
-    localStorage.setItem(
-      "user",
-      JSON.stringify(updatedUser)
-    );
-
-    setUser(updatedUser);
-
-    toast.success(res.data.message);
-
-    return true;
-  } catch (error) {
-    console.error("Remove Profile Picture Error:", error);
-
-    toast.error(
-      error.response?.data?.message ||
-      "Failed to remove profile picture."
-    );
-
-    return false;
-  } finally {
-    setLoading(false);
-  }
-};
-
-/*
-========================================
-GET USER PREFERENCES
-========================================
-*/
-
-const getUserPreferences = async () => {
-  try {
-    const res = await axios.get(
-      `${backendUrl}/api/users/preferences`,
-      authConfig()
-    );
-
-    if (res.data.success) {
-      return res.data.preferences;
-    }
-
-    return null;
-  } catch (error) {
-    console.error("Get User Preferences Error:", error);
-
-    toast.error(
-      error.response?.data?.message ||
-      "Failed to load user preferences."
-    );
-
-    return null;
-  }
-};
-
-
-/*
-========================================
-UPDATE USER PREFERENCES
-========================================
-*/
-
-const updateUserPreferences = async (preferences) => {
-  try {
-    const res = await axios.put(
-      `${backendUrl}/api/users/preferences`,
-      preferences,
-      authConfig()
-    );
-
-    if (!res.data.success) {
-      toast.error(res.data.message);
-      return false;
-    }
-
-    return res.data.preferences;
-  } catch (error) {
-    console.error("Update User Preferences Error:", error);
-
-    toast.error(
-      error.response?.data?.message ||
-      "Failed to save user preferences."
-    );
-
-    return false;
-  }
-};
-
-
-const deleteAccount = async (currentPassword) => {
-  try {
-    const response = await axios.delete(
-      `${backendUrl}/api/users/account`,
-      {
-        ...authConfig(),
-        data: { currentPassword },
+      if (!res.data.success) {
+        toast.error(res.data.message);
+        return false;
       }
-    );
 
-    if (response.data.success) {
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
+      toast.success(res.data.message);
 
-      setToken("");
-      setUser(null);
+      return true;
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message ||
+        "Failed to update password.",
+      );
 
-      toast.success(response.data.message || "Account deleted successfully.");
-
-      navigate("/login");
-
-      return { success: true };
+      return false;
+    } finally {
+      setLoading(false);
     }
+  };
 
-    return {
-      success: false,
-      message: response.data.message || "Unable to delete account.",
-    };
-  } catch (error) {
-    const message =
-      error.response?.data?.message || "Unable to delete your account.";
 
-    toast.error(message);
+  /*
+  ========================================
+  UPLOAD PROFILE PICTURE
+  ========================================
+  */
 
-    return {
-      success: false,
-      message,
-    };
-  }
-};
+  const uploadProfilePicture = async (file) => {
+    try {
+      setLoading(true);
+
+      const formData = new FormData();
+      formData.append("profile_picture", file);
+
+      const res = await axios.post(
+        `${backendUrl}/api/users/profile-picture`,
+        formData,
+        authConfig()
+      );
+
+      if (!res.data.success) {
+        toast.error(res.data.message);
+        return false;
+      }
+
+      // Update existing user details with the new image
+      const updatedUser = {
+        ...user,
+        profile_picture_path: res.data.profile_picture_path,
+        profile_picture_url: res.data.profile_picture_url,
+      };
+
+      localStorage.setItem(
+        "user",
+        JSON.stringify(updatedUser)
+      );
+
+      setUser(updatedUser);
+
+      toast.success(res.data.message);
+
+      return true;
+    } catch (error) {
+      console.error("Upload Profile Picture Error:", error);
+
+      toast.error(
+        error.response?.data?.message ||
+        "Failed to upload profile picture."
+      );
+
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+
+  /*
+  ========================================
+  REMOVE PROFILE PICTURE
+  ========================================
+  */
+
+  const removeProfilePicture = async () => {
+    try {
+      setLoading(true);
+
+      const res = await axios.delete(
+        `${backendUrl}/api/users/profile-picture`,
+        authConfig()
+      );
+
+      if (!res.data.success) {
+        toast.error(res.data.message);
+        return false;
+      }
+
+      // Clear profile picture from existing user details
+      const updatedUser = {
+        ...user,
+        profile_picture_path: null,
+        profile_picture_url: null,
+      };
+
+      localStorage.setItem(
+        "user",
+        JSON.stringify(updatedUser)
+      );
+
+      setUser(updatedUser);
+
+      toast.success(res.data.message);
+
+      return true;
+    } catch (error) {
+      console.error("Remove Profile Picture Error:", error);
+
+      toast.error(
+        error.response?.data?.message ||
+        "Failed to remove profile picture."
+      );
+
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /*
+  ========================================
+  GET USER PREFERENCES
+  ========================================
+  */
+
+  const getUserPreferences = async () => {
+    try {
+      const res = await axios.get(
+        `${backendUrl}/api/users/preferences`,
+        authConfig()
+      );
+
+      if (res.data.success) {
+        return res.data.preferences;
+      }
+
+      return null;
+    } catch (error) {
+      console.error("Get User Preferences Error:", error);
+
+      toast.error(
+        error.response?.data?.message ||
+        "Failed to load user preferences."
+      );
+
+      return null;
+    }
+  };
+
+
+  /*
+  ========================================
+  UPDATE USER PREFERENCES
+  ========================================
+  */
+
+  const updateUserPreferences = async (preferences) => {
+    try {
+      const res = await axios.put(
+        `${backendUrl}/api/users/preferences`,
+        preferences,
+        authConfig()
+      );
+
+      if (!res.data.success) {
+        toast.error(res.data.message);
+        return false;
+      }
+
+      return res.data.preferences;
+    } catch (error) {
+      console.error("Update User Preferences Error:", error);
+
+      toast.error(
+        error.response?.data?.message ||
+        "Failed to save user preferences."
+      );
+
+      return false;
+    }
+  };
+
+
+  const deleteAccount = async (currentPassword) => {
+    try {
+      const response = await axios.delete(
+        `${backendUrl}/api/users/account`,
+        {
+          ...authConfig(),
+          data: { currentPassword },
+        }
+      );
+
+      if (response.data.success) {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+
+        setToken("");
+        setUser(null);
+
+        toast.success(response.data.message || "Account deleted successfully.");
+
+        navigate("/login");
+
+        return { success: true };
+      }
+
+      return {
+        success: false,
+        message: response.data.message || "Unable to delete account.",
+      };
+    } catch (error) {
+      const message =
+        error.response?.data?.message || "Unable to delete your account.";
+
+      toast.error(message);
+
+      return {
+        success: false,
+        message,
+      };
+    }
+  };
 
 
   // Logout
@@ -496,23 +525,26 @@ const deleteAccount = async (currentPassword) => {
     forgotEmail,
     setForgotEmail,
 
+    resetSent,
+    submitError,
+    requestPasswordReset,
+
     login,
-signup,
-forgotPassword,
+    signup,
 
-getProfile,
-updateProfile,
-changePassword,
+    getProfile,
+    updateProfile,
+    changePassword,
 
-uploadProfilePicture,
-removeProfilePicture,
+    uploadProfilePicture,
+    removeProfilePicture,
 
-getUserPreferences,
-updateUserPreferences,
+    getUserPreferences,
+    updateUserPreferences,
 
-deleteAccount,
+    deleteAccount,
 
-logout,
+    logout,
 
     navigate,
     domainName,
