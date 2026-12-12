@@ -59,7 +59,7 @@ export function BusinessInformationCard({ store }) {
   ];
 
   return (
-    <Card className="p-6">
+    <Card className="p-4 sm:p-6">
       <div className="flex items-center justify-between">
         <div>
           <h3 className="font-display text-lg font-semibold text-ink dark:text-paper">
