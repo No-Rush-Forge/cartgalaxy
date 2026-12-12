@@ -1,8 +1,8 @@
 
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
-
+import toast from "react-hot-toast";
 import { StoreHeader } from "@/components/storefront/StoreHeader";
 import { StoreHero } from "@/components/storefront/StoreHero";
 import { CategoryList } from "@/components/storefront/CategoryList";
@@ -15,9 +15,20 @@ import { StoreFooter } from "@/components/storefront/StoreFooter";
 import { StoreHours } from "@/components/storefront/StoreHours";
 import { DeliveryPickup } from "@/components/storefront/DeliveryPickup";
 import { PaymentMethods } from "@/components/storefront/PaymentMethods";
+import { useCustomerAuth } from "@/context/CustomerAuthContext";
 
 function StoreFront() {
   const { businessName } = useParams();
+
+  const navigate = useNavigate();
+  const routerLocation = useLocation();
+
+  const {
+    customer,
+    customerToken,
+    isCustomerAuthenticated,
+    logoutCustomer,
+  } = useCustomerAuth();
 
   const [store, setStore] = useState(null);
   const [products, setProducts] = useState([]);
@@ -144,6 +155,46 @@ function StoreFront() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartItems, setCartItems] = useState([]);
+  const [cartPricing, setCartPricing] = useState(null);
+
+
+  // Load the customer's cart whenever the store or customer session changes.
+  useEffect(() => {
+    const fetchCustomerCart = async () => {
+      if (!store?.store_id || !isCustomerAuthenticated || !customerToken) {
+  setCartItems([]);
+  setCartPricing(null);
+  return;
+}
+
+      try {
+        const backendUrl = import.meta.env.VITE_BACKEND_URL;
+
+        const response = await axios.get(
+          `${backendUrl}/api/cart/${store.store_id}`,
+          {
+            headers: {
+              Authorization: `Bearer ${customerToken}`,
+            },
+          }
+        );
+
+        if (response.data.success) {
+          setCartItems(response.data.items || []);
+          setCartPricing(response.data.pricing || null);
+        }
+      } catch (error) {
+        console.error(
+          "Customer cart loading error:",
+          error.response?.data || error.message
+        );
+        setCartPricing(null);
+      }
+    };
+
+    fetchCustomerCart();
+  }, [store?.store_id, isCustomerAuthenticated, customerToken]);
+
 
   const filteredProducts = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -166,54 +217,252 @@ function StoreFront() {
     0
   );
 
+  // Customer Login
+  const handleCustomerLogin = () => {
+    navigate("/customer/login", {
+      state: {
+        from: routerLocation.pathname + routerLocation.search,
+        storeName: store?.business_name || "",
+      },
+    });
+  };
+
+  // Customer Signup
+  const handleCustomerSignup = () => {
+    navigate("/customer/signup", {
+      state: {
+        from: routerLocation.pathname + routerLocation.search,
+        storeName: store?.business_name || "",
+      },
+    });
+  };
+
+  // Customer Logout
+  const handleCustomerLogout = () => {
+  logoutCustomer();
+  setCartItems([]);
+  setCartPricing(null);
+  setCartOpen(false);
+};
+
   const openDetails = (product) => {
     setSelectedProduct(product);
     setDetailsOpen(true);
   };
 
-  const addToCart = (product, quantity = 1) => {
-    setCartItems((prev) => {
-      const existing = prev.find((item) => item.id === product.id);
 
-      if (existing) {
-        return prev.map((item) =>
-          item.id === product.id
-            ? { ...item, quantity: item.quantity + quantity }
-            : item
-        );
-      }
+  const addToCart = async (product, quantity = 1) => {
+    // Require customer login before adding products.
+    if (!isCustomerAuthenticated) {
+      navigate("/customer/login", {
+        state: {
+          from: routerLocation.pathname + routerLocation.search,
+          storeName: store?.business_name || "",
+          pendingCartItem: {
+            product,
+            quantity,
+          },
+        },
+      });
 
-      return [...prev, { ...product, quantity }];
-    });
+      return;
+    }
 
-    setCartOpen(true);
+    if (!store?.store_id || !customerToken) {
+      console.error("Store or customer authentication is missing.");
+      return;
+    }
+
+    try {
+      const backendUrl = import.meta.env.VITE_BACKEND_URL;
+
+      await axios.post(
+        `${backendUrl}/api/cart/${store.store_id}/items`,
+        {
+          productId: product.id,
+          quantity,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${customerToken}`,
+          },
+        }
+      );
+
+      // Refresh the cart from the database.
+      const cartResponse = await axios.get(
+        `${backendUrl}/api/cart/${store.store_id}`,
+        {
+          headers: {
+            Authorization: `Bearer ${customerToken}`,
+          },
+        }
+      );
+
+      if (cartResponse.data.success) {
+  setCartItems(cartResponse.data.items || []);
+  setCartPricing(cartResponse.data.pricing || null);
+  setCartOpen(true);
+}
+    } catch (error) {
+      console.error(
+        "Add to cart error:",
+        error.response?.data || error.message
+      );
+    }
   };
 
-  const increaseQuantity = (id) =>
-    setCartItems((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? { ...item, quantity: item.quantity + 1 }
-          : item
-      )
+
+  // Restore pending cart item after customer login/signup.
+  useEffect(() => {
+    const pendingCartItem = routerLocation.state?.pendingCartItem;
+
+    if (!isCustomerAuthenticated || !pendingCartItem) {
+      return;
+    }
+
+    addToCart(
+      pendingCartItem.product,
+      pendingCartItem.quantity || 1
     );
 
-  const decreaseQuantity = (id) =>
-    setCartItems((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? { ...item, quantity: Math.max(1, item.quantity - 1) }
-          : item
-      )
+    // Clear navigation state to prevent adding the product again.
+    navigate(
+      routerLocation.pathname + routerLocation.search,
+      {
+        replace: true,
+        state: null,
+      }
     );
+  }, [
+    routerLocation.key,
+    isCustomerAuthenticated,
+  ]);
 
-  const removeItem = (id) =>
-    setCartItems((prev) => prev.filter((item) => item.id !== id));
+
+  // Update product quantity in the backend.
+  const updateQuantity = async (id, quantity) => {
+    if (!store?.store_id || !customerToken) return;
+
+    try {
+      const backendUrl = import.meta.env.VITE_BACKEND_URL;
+
+      await axios.patch(
+        `${backendUrl}/api/cart/${store.store_id}/items/${id}`,
+        { quantity },
+        {
+          headers: {
+            Authorization: `Bearer ${customerToken}`,
+          },
+        }
+      );
+
+      const response = await axios.get(
+        `${backendUrl}/api/cart/${store.store_id}`,
+        {
+          headers: {
+            Authorization: `Bearer ${customerToken}`,
+          },
+        }
+      );
+
+      if (response.data.success) {
+        setCartItems(response.data.items || []);
+        setCartPricing(response.data.pricing || null);
+      }
+    } catch (error) {
+      console.error(
+        "Update cart quantity error:",
+        error.response?.data || error.message
+      );
+    }
+  };
+
+  // Increase quantity.
+  const increaseQuantity = (id) => {
+    const item = cartItems.find((item) => item.id === id);
+
+    if (item) {
+      updateQuantity(id, item.quantity + 1);
+    }
+  };
+
+  // Decrease quantity (minimum quantity is 1).
+  const decreaseQuantity = (id) => {
+    const item = cartItems.find((item) => item.id === id);
+
+    if (item) {
+      updateQuantity(id, Math.max(1, item.quantity - 1));
+    }
+  };
+
+  // Remove product from cart.
+  const removeItem = async (id) => {
+    if (!store?.store_id || !customerToken) return;
+
+    try {
+      const backendUrl = import.meta.env.VITE_BACKEND_URL;
+
+      await axios.delete(
+        `${backendUrl}/api/cart/${store.store_id}/items/${id}`,
+        {
+          headers: {
+            Authorization: `Bearer ${customerToken}`,
+          },
+        }
+      );
+
+      const response = await axios.get(
+        `${backendUrl}/api/cart/${store.store_id}`,
+        {
+          headers: {
+            Authorization: `Bearer ${customerToken}`,
+          },
+        }
+      );
+
+      if (response.data.success) {
+        setCartItems(response.data.items || []);
+        setCartPricing(response.data.pricing || null);
+      }
+    } catch (error) {
+      console.error(
+        "Remove cart item error:",
+        error.response?.data || error.message
+      );
+    }
+  };
+
 
   const handleCategorySelect = (category) => {
     setActiveCategory(category);
     document.getElementById("products")?.scrollIntoView({
       behavior: "smooth",
+    });
+  };
+
+  const handleCheckout = () => {
+    if (!isCustomerAuthenticated) {
+      navigate("/customer/login", {
+        state: {
+          from: routerLocation.pathname + routerLocation.search,
+          storeName: businessName,
+        },
+      });
+      return;
+    }
+
+    if (!cartItems || cartItems.length === 0) {
+      toast.error("Your cart is empty.");
+      return;
+    }
+
+    navigate("/checkout", {
+      state: {
+        store,
+        cartItems,
+        storeName: businessName,
+      },
     });
   };
 
@@ -246,16 +495,115 @@ function StoreFront() {
     .filter(Boolean)
     .join(", ");
 
+
+  const handleShareStore = async () => {
+    const storeUrl = window.location.href;
+
+    const shareData = {
+      title: store?.business_name || "Check out this store",
+      text: `Visit ${store?.business_name || "this store"} on CartGalaxy!`,
+      url: storeUrl,
+    };
+
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+      } else {
+        await navigator.clipboard.writeText(storeUrl);
+        alert("Store link copied successfully!");
+      }
+    } catch (error) {
+      if (error.name === "AbortError") return;
+
+      try {
+        await navigator.clipboard.writeText(storeUrl);
+        alert("Store link copied successfully!");
+      } catch {
+        alert("Unable to share or copy the store link.");
+      }
+    }
+  };
+
+
   return (
     <div className="min-h-screen bg-paper text-ink dark:bg-night dark:text-paper">
       <StoreHeader
         storeName={store.business_name}
         logoUrl={store.logo_url || ""}
+        isCustomerAuthenticated={isCustomerAuthenticated}
+        customer={customer}
+        onLoginClick={handleCustomerLogin}
+        onSignupClick={handleCustomerSignup}
+        onLogoutClick={handleCustomerLogout}
         searchValue={search}
         onSearchChange={setSearch}
         cartCount={cartCount}
-        onCartClick={() => setCartOpen(true)}
+        onCartClick={() => {
+          if (!isCustomerAuthenticated) {
+            navigate("/customer/login", {
+              state: {
+                from: routerLocation.pathname + routerLocation.search,
+              },
+            });
+            return;
+          }
+
+          setCartOpen(true);
+        }}
       />
+
+
+      {/* Floating Share Store Button */}
+      <button
+        type="button"
+        onClick={handleShareStore}
+        aria-label="Share this store"
+        title="Share Store"
+        className="
+    fixed
+    right-4
+    top-20
+    z-50
+    flex
+    h-12
+    items-center
+    justify-center
+    gap-2
+    rounded-full
+    bg-teal-600
+    px-4
+    text-sm
+    font-semibold
+    text-white
+    shadow-lg
+    transition-all
+    duration-200
+    hover:scale-105
+    hover:bg-teal-700
+    active:scale-95
+  "
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="18" cy="5" r="3" />
+          <circle cx="6" cy="12" r="3" />
+          <circle cx="18" cy="19" r="3" />
+          <path d="m8.7 10.7 6.6-4.4" />
+          <path d="m8.7 13.3 6.6 4.4" />
+        </svg>
+
+        <span className="hidden sm:inline">Share Store</span>
+      </button>
+
 
       <StoreHero
         storeName={store.business_name}
@@ -332,7 +680,7 @@ function StoreFront() {
         </div>
       </section>
 
-      <section id="about" className="py-10 md:py-14">
+      <section id="about" className="py-10 md:py-12">
         <div className="container">
           <div className="mx-auto max-w-2xl text-center">
             <h2 className="font-display text-lg font-semibold text-ink dark:text-paper">
@@ -346,34 +694,49 @@ function StoreFront() {
         </div>
       </section>
 
-      <div id="contact">
-  <StoreInfo
-    location={location}
-    phone={store.phone}
-    email={store.email}
-  />
+      <section id="contact" className="pb-14 pt-4 md:pb-20">
+        <div className="container space-y-12">
+          <div className="grid gap-8 lg:grid-cols-2 lg:items-stretch">
+            <div className="flex h-full flex-col gap-8">
+              <StoreInfo
+                embedded
+                location={location}
+                phone={store.phone}
+                email={store.email}
+              />
 
-  <SocialLinks
-    contactLinks={store.contact_links}
-  />
-</div>
+              <div className="flex flex-1 items-center justify-center">
+                <SocialLinks
+                  embedded
+                  contactLinks={store.contact_links}
+                />
+              </div>
+            </div>
 
-      <StoreHours
-        isOpen={store.is_open}
-        openingHours={store.opening_hours}
-      />
+            <StoreHours
+              embedded
+              isOpen={store.is_open}
+              openingHours={store.opening_hours}
+            />
+          </div>
 
-      <DeliveryPickup
-        deliveryEnabled={store.delivery_enabled}
-        pickupEnabled={store.pickup_enabled}
-        deliveryCharge={store.delivery_charge}
-        deliveryNotes={store.delivery_notes}
-        currency={store.currency}
-      />
+          <div className="grid gap-8 lg:grid-cols-2 lg:items-stretch">
+            <DeliveryPickup
+              embedded
+              deliveryEnabled={store.delivery_enabled}
+              pickupEnabled={store.pickup_enabled}
+              deliveryCharge={store.delivery_charge}
+              deliveryNotes={store.delivery_notes}
+              currency={store.currency}
+            />
 
-      <PaymentMethods
-        paymentMethods={store.payment_methods}
-      />
+            <PaymentMethods
+              embedded
+              paymentMethods={store.payment_methods}
+            />
+          </div>
+        </div>
+      </section>
 
       <StoreFooter
         storeName={store.business_name}
@@ -394,9 +757,9 @@ function StoreFront() {
         onIncrease={increaseQuantity}
         onDecrease={decreaseQuantity}
         onRemove={removeItem}
-        onCheckout={() =>
-          console.log("Checkout — requires authentication (future feature)")
-        }
+        onCheckout={handleCheckout}
+        pricing={cartPricing}
+        currency={cartPricing?.currency || store.currency || "INR"}
       />
     </div>
   );
