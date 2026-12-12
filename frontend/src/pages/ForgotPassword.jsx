@@ -14,7 +14,7 @@ export function ForgotPassword() {
 
   return (
     <AuthShell topLinkLabel="Log in →" topLinkAction={() => navigate("/login")}>
-      <Card className="p-8">
+      <Card className="p-5 sm:p-8">
         <CardHeader
           eyebrow="Account recovery"
           title="Reset your password"
