@@ -18,6 +18,7 @@ import { QuickActions } from "@/components/userDashboard/QuickActions";
 import { ActivityCard } from "@/components/userDashboard/ActivityCard";
 import { AuthContext } from "../context/AuthContext";
 import Sidebar from "../components/SideBar";
+import { MobileNavbar } from "../components/MobileNavbar";
 import { useNavigate } from "react-router-dom";
 
 const MOCK_SUBSCRIPTION = {
@@ -257,6 +258,7 @@ useEffect(() => {
 
   return (
     <div className="min-h-screen bg-paper text-ink dark:bg-night dark:text-paper">
+      <MobileNavbar onMenuClick={() => setMobileNavOpen(true)} />
       <div className="mx-auto flex max-w-[1400px]">
         {/* Desktop sidebar */}
         <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-ink/8 bg-paper/60 px-5 py-6 dark:border-paper/10 dark:bg-night/60 lg:flex">
@@ -271,13 +273,14 @@ useEffect(() => {
         </Sheet>
 
         {/* Content */}
-        <main className="flex-1 px-5 py-8 sm:px-8 lg:px-10">
-          <div className="mx-auto max-w-6xl space-y-8">
-            <DashboardHeader
-              userName={user?.full_name}
-              plan={MOCK_SUBSCRIPTION.plan}
-              onMenuClick={() => setMobileNavOpen(true)}
-            />
+        <main className="min-w-0 flex-1 px-4 pb-8 pt-0 sm:px-8 lg:px-10">
+          <div className="mx-auto max-w-6xl space-y-6">
+            <div className="sticky top-16 z-20 -mx-4 border-b border-ink/8 bg-paper px-4 pb-4 pt-4 dark:border-paper/10 dark:bg-night sm:-mx-8 sm:px-8 sm:pt-6 lg:top-0 lg:-mx-10 lg:px-10">
+              <DashboardHeader
+                userName={user?.full_name}
+                plan={MOCK_SUBSCRIPTION.plan}
+              />
+            </div>
 
             <div className="grid gap-6 lg:grid-cols-3">
               <div className="space-y-6 lg:col-span-2">
