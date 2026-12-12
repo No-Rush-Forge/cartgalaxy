@@ -12,6 +12,19 @@ export const CATEGORY_ICONS = {
 
 export function ProductCard({ product, onView, onAddToCart }) {
   const Icon = CATEGORY_ICONS[product.category] || Package;
+const productImages = Array.isArray(product.images)
+  ? product.images
+  : [];
+
+const primaryImage =
+  productImages.find(
+    (image) => typeof image === "object" && image?.is_primary
+  ) || productImages[0];
+
+const primaryImageUrl =
+  typeof primaryImage === "string"
+    ? primaryImage
+    : primaryImage?.image_url || primaryImage?.url;
   const discount = product.originalPrice
     ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
     : null;
@@ -19,22 +32,22 @@ export function ProductCard({ product, onView, onAddToCart }) {
   return (
     <Card className="group flex flex-col overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:border-teal-500/30 hover:shadow-xl hover:shadow-teal-900/10">
       <button
-  type="button"
-  onClick={() => onView(product)}
-  className="relative flex h-36 items-center justify-center overflow-hidden bg-teal-50 text-teal-400 transition-colors group-hover:bg-teal-100 dark:bg-teal-500/10 dark:text-teal-100/50 dark:group-hover:bg-teal-500/15"
->
-  {product.images?.[0] ? (
-    <img
-      src={product.images[0]}
-      alt={product.name}
-      className="h-full w-full object-cover"
-      loading="lazy"
-    />
-  ) : (
-    <Icon className="h-9 w-9" strokeWidth={1.5} />
-  )}
+        type="button"
+        onClick={() => onView(product)}
+        className="relative flex h-36 items-center justify-center overflow-hidden bg-teal-50 text-teal-400 transition-colors group-hover:bg-teal-100 dark:bg-teal-500/10 dark:text-teal-100/50 dark:group-hover:bg-teal-500/15"
+      >
+        {primaryImageUrl ? (
+  <img
+    src={primaryImageUrl}
+    alt={product.name}
+    className="h-full w-full object-cover"
+    loading="lazy"
+  />
+) : (
+  <Icon className="h-9 w-9" strokeWidth={1.5} />
+)}
 
-  {discount && (
+        {discount && (
           <span className="absolute left-3 top-3 rounded-full bg-gold-500 px-2.5 py-0.5 text-[11px] font-semibold text-ink">
             {discount}% OFF
           </span>
