@@ -509,7 +509,7 @@ Please acknowledge my order. Thank you!
 return (
   <div className="min-h-screen bg-paper dark:bg-night">
     {/* Sticky Checkout Header */}
-    <div className="sticky top-0 z-50 border-b border-ink/10 bg-paper/95 px-4 py-4 backdrop-blur-md dark:border-paper/10 dark:bg-night/95 sm:px-6">
+    <div className="sticky top-0 z-50 border-b border-ink/10 bg-paper px-4 py-4 dark:border-paper/10 dark:bg-night sm:px-6">
       <div className="mx-auto max-w-5xl">
         <button
           onClick={() => navigate(-1)}
