@@ -1,4 +1,4 @@
-import { Store, PackagePlus, Smartphone, MessageCircle, Mail, LayoutDashboard } from "lucide-react";
+import { Store, PackagePlus, Smartphone, MessageCircle, Users, Truck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { useContext } from "react";
 import { AuthContext } from "../context/AuthContext";
@@ -6,33 +6,33 @@ import { AuthContext } from "../context/AuthContext";
 const FEATURES = [
   {
     icon: Store,
-    title: "Business Profile",
-    description: "Create your business identity with a name, logo, and story customers recognize.",
+    title: "Storefront & QR Sharing",
+    description: "Customize your business profile, logo, banner, opening hours, custom store URL, and downloadable QR code.",
   },
   {
     icon: PackagePlus,
-    title: "Product Management",
-    description: "Upload products with price, description, and images in just a few taps.",
+    title: "Products & Categories",
+    description: "Organize products by category, upload up to 3 images per item, reorder primary photos, and toggle availability anytime.",
   },
   {
     icon: Smartphone,
-    title: "Responsive Store",
-    description: "Every store looks sharp on any screen — automatically, with no extra setup.",
+    title: "Responsive Storefront",
+    description: "Give customers a fast, mobile-ready shopping experience with live search, category filters, and a slide-out cart.",
   },
   {
     icon: MessageCircle,
-    title: "WhatsApp Orders",
-    description: "Customers checkout straight into a WhatsApp chat with you — no app switching.",
+    title: "WhatsApp & CartGalaxy Orders",
+    description: "Every order is saved in your CartGalaxy dashboard and can be sent straight to your WhatsApp with full item details.",
   },
   {
-    icon: Mail,
-    title: "Email Orders",
-    description: "Prefer email? Every order lands in your inbox, formatted and ready to fulfil.",
+    icon: Users,
+    title: "Order & Customer Tracking",
+    description: "Update order statuses from pending to delivered and view customer profiles, order history, and total spend.",
   },
   {
-    icon: LayoutDashboard,
-    title: "Dashboard",
-    description: "Manage products, orders, and your storefront from a single, simple dashboard.",
+    icon: Truck,
+    title: "Delivery, Pickup & Offline Pay",
+    description: "Configure delivery charges, free-delivery thresholds, store pickup, and Cash, UPI, or Bank Transfer options.",
   },
 ];
 

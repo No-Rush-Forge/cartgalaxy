@@ -5,6 +5,7 @@ import { Image as ImageIcon } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import Toggle from "@/components/ui/Toggle";
+import { ImageUploadHelp } from "@/components/ImageUploadHelp";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const CURRENCIES = [
@@ -63,15 +64,19 @@ function SettingsCard({ title, description, children }) {
 
 export function StoreSettings({
   onSave,
+  onStatusChange,
   initialSettings,
   storeId,
   backendUrl,
   token,
 }) {
   const [settings, setSettings] = useState(INITIAL_SETTINGS);
+  const [statusUpdating, setStatusUpdating] = useState(false);
 
   const [bannerImage, setBannerImage] = useState("");
   const [bannerUploading, setBannerUploading] = useState(false);
+  const [bannerHelpOpen, setBannerHelpOpen] = useState(false);
+  const [bannerValidationError, setBannerValidationError] = useState("");
 
   const bannerInputRef = useRef(null);
 
@@ -153,10 +158,24 @@ deliveryNotes:
     const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
     if (!allowedTypes.includes(file.type)) {
-      toast.error("Only JPG, PNG and WEBP images are allowed.");
+      const msg = "Only JPG, PNG and WEBP images are allowed.";
+      toast.error(msg);
+      setBannerValidationError(msg);
+      setBannerHelpOpen(true);
       event.target.value = "";
       return;
     }
+
+    if (file.size > 2 * 1024 * 1024) {
+      const msg = "Banner image size must not exceed 2 MB.";
+      toast.error(msg);
+      setBannerValidationError(msg);
+      setBannerHelpOpen(true);
+      event.target.value = "";
+      return;
+    }
+
+    setBannerValidationError("");
 
     try {
       setBannerUploading(true);
@@ -194,6 +213,27 @@ deliveryNotes:
   const setNested = (group, key, value) =>
     setSettings((prev) => ({ ...prev, [group]: { ...prev[group], [key]: value } }));
 
+  const handleStatusSelect = async (nextStatus) => {
+    if (statusUpdating || settings.status === nextStatus) return;
+
+    const previousStatus = settings.status;
+    const nextSettings = { ...settings, status: nextStatus };
+
+    setSettings(nextSettings);
+
+    if (!onStatusChange) return;
+
+    try {
+      setStatusUpdating(true);
+      const ok = await onStatusChange(nextSettings, nextStatus);
+      if (ok === false) {
+        setSettings((prev) => ({ ...prev, status: previousStatus }));
+      }
+    } finally {
+      setStatusUpdating(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Store Status */}
@@ -204,8 +244,9 @@ deliveryNotes:
               <button
                 key={option}
                 type="button"
-                onClick={() => set("status", option)}
-                className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${settings.status === option
+                disabled={statusUpdating}
+                onClick={() => handleStatusSelect(option)}
+                className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-60 ${settings.status === option
                   ? "bg-teal-500 text-white shadow-sm shadow-teal-700/20"
                   : "border border-ink/10 text-ink/60 hover:bg-ink/5 dark:border-paper/15 dark:text-paper/60 dark:hover:bg-paper/10"
                   }`}
@@ -276,6 +317,15 @@ deliveryNotes:
             </Button>
 
           </div>
+
+          <ImageUploadHelp
+            preset="banner"
+            open={bannerHelpOpen}
+            onOpenChange={setBannerHelpOpen}
+            validationError={bannerValidationError}
+            onClearError={() => setBannerValidationError("")}
+            className="mt-2.5"
+          />
         </Field>
       </SettingsCard>
 

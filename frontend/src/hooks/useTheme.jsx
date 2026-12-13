@@ -1,5 +1,6 @@
 
-import { createContext, useContext, useEffect, useLayoutEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 
 const STORAGE_KEY = "ownsite-theme";
 const ACCENT_STORAGE_KEY = "ownsite-accent";
@@ -74,7 +75,10 @@ function getInitialAccentColor() {
 }
 
 export function ThemeProvider({ children }) {
-  const [themeMode, setThemeMode] = useState(getInitialThemeMode);
+  const { pathname } = useLocation();
+
+  const [themeMode, setThemeModeState] = useState(getInitialThemeMode);
+  const [temporaryTheme, setTemporaryTheme] = useState(null);
 
   const [accentColor, setAccentColor] = useState(
     getInitialAccentColor
@@ -103,7 +107,18 @@ export function ThemeProvider({ children }) {
     };
   }, []);
 
-  const theme = themeMode === "system" ? systemTheme : themeMode;
+  // Clear temporary theme override when leaving the landing page or public storefront.
+  useEffect(() => {
+    const isTemporaryToggleRoute =
+      pathname === "/" || pathname.startsWith("/store/");
+
+    if (!isTemporaryToggleRoute) {
+      setTemporaryTheme(null);
+    }
+  }, [pathname]);
+
+  const savedTheme = themeMode === "system" ? systemTheme : themeMode;
+  const theme = temporaryTheme ?? savedTheme;
 
   // Apply the selected Light/Dark theme synchronously before paint.
   useLayoutEffect(() => {
@@ -117,10 +132,13 @@ export function ThemeProvider({ children }) {
       root.classList.remove("no-theme-transitions");
     });
 
-    localStorage.setItem(STORAGE_KEY, themeMode);
-
     return () => cancelAnimationFrame(rafId);
-  }, [theme, themeMode]);
+  }, [theme]);
+
+  // Persist only the saved themeMode preference (never temporary overrides).
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, themeMode);
+  }, [themeMode]);
 
   // Apply the selected accent color throughout the application.
   useEffect(() => {
@@ -144,15 +162,47 @@ export function ThemeProvider({ children }) {
     localStorage.setItem(ACCENT_STORAGE_KEY, accentColor);
   }, [accentColor]);
 
-  const toggleTheme = () => {
-    setThemeMode(theme === "dark" ? "light" : "dark");
-  };
+  const setThemeMode = useCallback((nextMode) => {
+    setTemporaryTheme(null);
+    setThemeModeState(
+      ["light", "dark", "system"].includes(nextMode) ? nextMode : "system"
+    );
+  }, []);
+
+  // Hydrate saved preferences from backend (without triggering temporary overrides).
+  const applySavedPreferences = useCallback((preferences) => {
+    if (!preferences) return;
+
+    setTemporaryTheme(null);
+
+    if (["light", "dark", "system"].includes(preferences.theme_mode)) {
+      setThemeModeState(preferences.theme_mode);
+    }
+
+    if (ACCENT_PALETTES[preferences.accent_color]) {
+      setAccentColor(preferences.accent_color);
+    }
+  }, []);
+
+  // Temporary in-memory toggle for landing page and storefront topbar buttons.
+  const toggleTheme = useCallback(() => {
+    setTemporaryTheme((prev) => {
+      const current = prev ?? savedTheme;
+      return current === "dark" ? "light" : "dark";
+    });
+  }, [savedTheme]);
+
+  const clearTemporaryTheme = useCallback(() => {
+    setTemporaryTheme(null);
+  }, []);
 
   const value = {
     theme,
     themeMode,
     setThemeMode,
     toggleTheme,
+    clearTemporaryTheme,
+    applySavedPreferences,
     accentColor,
     setAccentColor,
   };

@@ -3,11 +3,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 const INCLUDED = [
-  "Unlimited Products",
-  "Unlimited Customers",
-  "WhatsApp Orders",
-  "Email Orders",
-  "Business Website",
+  "Custom Store Link & QR Code",
+  "Product & Category Management",
+  "WhatsApp Order Notifications",
+  "CartGalaxy Order & Customer Dashboard",
+  "Delivery, Pickup & Offline Payments",
 ];
 
 const Pricing = ({ onStartFree })=> {

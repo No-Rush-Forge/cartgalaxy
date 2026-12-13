@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, useEffect } from "react";
 import { Mail, Lock, AlertCircle } from "lucide-react";
 import { AuthContext } from "@/context/AuthContext";
 import { Card } from "@/components/ui/card";
@@ -11,6 +11,10 @@ import SubmitButton from "@/components/auth/SubmitButton";
 export function Login() {
   const { loginData, setLoginData, submitError, loading, login, navigate } =
     useContext(AuthContext);
+
+  useEffect(() => {
+    setLoginData({ email: "", password: "" });
+  }, [setLoginData]);
 
   return (
     <AuthShell

@@ -11,6 +11,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { AuthContext } from "../context/AuthContext";
+import cartGalaxyLogo from "@/assets/cartgalaxy-logo.jpg";
 
 const NAV_ITEMS = [
   {
@@ -56,9 +57,13 @@ const Sidebar = ({ onNavigate }) => {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-xl  bg-teal-500 text-white">
-          <Store size={18} />
+      <div className="flex items-center gap-2.5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-0.5 ring-1 ring-ink/10 dark:ring-paper/15">
+          <img
+            src={cartGalaxyLogo}
+            alt={`${domainName || "CartGalaxy"} logo`}
+            className="h-full w-full object-contain"
+          />
         </span>
 
         <p className="font-semibold">{domainName}</p>
@@ -128,8 +133,9 @@ const Sidebar = ({ onNavigate }) => {
       </nav>
 
       <button
+        type="button"
         onClick={logout}
-        className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-gray-100"
+        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink/70 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-paper/70 dark:hover:bg-red-500/10 dark:hover:text-red-400"
       >
         <LogOut size={18} />
         Logout

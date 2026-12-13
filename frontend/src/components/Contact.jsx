@@ -5,7 +5,7 @@ import { useContext } from "react";
 import { AuthContext } from "../context/AuthContext";
 
 const CONTACT_ITEMS = [
-  { icon: Mail, label: "Email", value: `hello@ownsite.app` },
+  { icon: Mail, label: "Email", value: "support@cartgalaxy.app" },
   { icon: Phone, label: "Phone", value: "+91 98765 43210" },
   { icon: Clock, label: "Business Hours", value: "Mon – Sat, 9:00 AM – 7:00 PM IST" },
 ];

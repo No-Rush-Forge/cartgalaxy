@@ -13,6 +13,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import Toggle from "@/components/ui/Toggle";
+import { ImageUploadHelp } from "@/components/ImageUploadHelp";
 import axios from "axios";
 import toast from "react-hot-toast";
 
@@ -43,6 +44,10 @@ function ProductModal({
   const [imageItems, setImageItems] = useState([]);
   const [deletingImageId, setDeletingImageId] = useState(null);
   const deletingImageRef = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const [imageHelpOpen, setImageHelpOpen] = useState(false);
+  const [imageValidationError, setImageValidationError] = useState("");
 
   useEffect(() => {
     if (open && categories.length > 0) {
@@ -55,6 +60,9 @@ function ProductModal({
 
   useEffect(() => {
     if (!open) return;
+
+    setImageValidationError("");
+    setImageHelpOpen(false);
 
     if (editProduct) {
       // Edit mode
@@ -108,12 +116,12 @@ function ProductModal({
     setDraft((prev) => ({ ...prev, [key]: e.target.value }));
 
   const handleImageChange = (e) => {
-    if (deletingImageRef.current) return;
+    if (savingRef.current || deletingImageRef.current) return;
 
     const files = Array.from(e.target.files || []);
 
     if (imageItems.length + files.length > 3) {
-      alert(
+      toast.error(
         `You can upload only 3 images. You have already selected ${imageItems.length}.`,
       );
       e.target.value = "";
@@ -124,17 +132,25 @@ function ProductModal({
 
     for (const file of files) {
       if (!allowedTypes.includes(file.type)) {
-        alert("Only JPEG, PNG and WebP images are allowed.");
+        const msg = "Only JPEG, PNG and WebP images are allowed.";
+        toast.error(msg);
+        setImageValidationError(msg);
+        setImageHelpOpen(true);
         e.target.value = "";
         return;
       }
 
       if (file.size > 2 * 1024 * 1024) {
-        alert(`${file.name} exceeds the 2 MB size limit.`);
+        const msg = `${file.name} exceeds the 2 MB size limit.`;
+        toast.error(msg);
+        setImageValidationError(msg);
+        setImageHelpOpen(true);
         e.target.value = "";
         return;
       }
     }
+
+    setImageValidationError("");
 
     const newItems = files.map((file) => ({
       type: "new",
@@ -154,7 +170,7 @@ function ProductModal({
   const removeImage = async (index) => {
     const item = imageItems[index];
 
-    if (!item || deletingImageId) return;
+    if (!item || savingRef.current || deletingImageId) return;
 
     // CASE 1: Delete an existing uploaded image
     if (item.type === "existing") {
@@ -244,7 +260,7 @@ function ProductModal({
   };
 
   const handleImageDragStart = (e, index) => {
-    if (deletingImageRef.current || deletingImageId) {
+    if (savingRef.current || deletingImageRef.current || deletingImageId) {
       e.preventDefault();
       return;
     }
@@ -256,8 +272,8 @@ function ProductModal({
   const handleImageDrop = (e, targetIndex) => {
     e.preventDefault();
 
-    // Prevent reordering while an image is being deleted
-    if (deletingImageRef.current || deletingImageId) return;
+    // Prevent reordering while saving or deleting an image
+    if (savingRef.current || deletingImageRef.current || deletingImageId) return;
 
     const sourceIndex = Number(e.dataTransfer.getData("text/plain"));
 
@@ -289,7 +305,7 @@ function ProductModal({
   const handleImageDragOver = (e) => {
     e.preventDefault();
 
-    if (deletingImageRef.current || deletingImageId) {
+    if (savingRef.current || deletingImageRef.current || deletingImageId) {
       e.dataTransfer.dropEffect = "none";
       return;
     }
@@ -298,6 +314,8 @@ function ProductModal({
   };
 
   const handleSave = async () => {
+    if (savingRef.current) return;
+
     if (deletingImageRef.current) {
       toast.error("Please wait until image deletion finishes.");
       return;
@@ -307,25 +325,33 @@ function ProductModal({
       .filter((item) => item.type === "new")
       .map((item) => item.file);
 
-    const success = await onSave?.(
-      {
-        ...draft,
-        images: orderedNewFiles,
-      },
-      imageItems,
-    );
+    savingRef.current = true;
+    setSaving(true);
 
-    if (success) {
-      onOpenChange(false);
+    try {
+      const success = await onSave?.(
+        {
+          ...draft,
+          images: orderedNewFiles,
+        },
+        imageItems,
+      );
 
-      setDraft({
-        name: "",
-        price: "",
-        category_id: categories[0]?.category_id || "",
-        description: "",
-        available: true,
-        images: [],
-      });
+      if (success) {
+        onOpenChange(false);
+
+        setDraft({
+          name: "",
+          price: "",
+          category_id: categories[0]?.category_id || "",
+          description: "",
+          available: true,
+          images: [],
+        });
+      }
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
@@ -333,6 +359,10 @@ function ProductModal({
     <Dialog.Root
       open={open}
       onOpenChange={(nextOpen) => {
+        if (!nextOpen && savingRef.current) {
+          return;
+        }
+
         if (!nextOpen && deletingImageRef.current) {
           toast.error("Please wait until image deletion finishes.");
           return;
@@ -343,17 +373,24 @@ function ProductModal({
     >
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[92vw] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-ink/8 bg-paper p-6 shadow-2xl data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 dark:border-paper/10 dark:bg-night-card">
-          <div className="flex items-center justify-between">
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[88dvh] w-[92vw] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl border border-ink/8 bg-paper shadow-2xl data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 dark:border-paper/10 dark:bg-night-card">
+          <div className="flex shrink-0 items-center justify-between border-b border-ink/8 px-4 py-4 dark:border-paper/10 sm:px-6">
             <Dialog.Title className="font-display text-lg font-semibold text-ink dark:text-paper">
               {isEditing ? "Edit Product" : "Add Product"}
             </Dialog.Title>
-            <Dialog.Close className="rounded-full p-1.5 text-ink/60 hover:bg-ink/5 dark:text-paper/60 dark:hover:bg-paper/10">
+            <Dialog.Close
+              disabled={saving}
+              className="rounded-full p-1.5 text-ink/60 hover:bg-ink/5 disabled:opacity-40 dark:text-paper/60 dark:hover:bg-paper/10"
+            >
               <X className="h-4 w-4" />
             </Dialog.Close>
           </div>
 
-          <div className="mt-5 space-y-4">
+          <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+            <fieldset
+              disabled={saving}
+              className="space-y-4 disabled:pointer-events-none disabled:opacity-70"
+            >
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <label className="text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50">
@@ -367,13 +404,13 @@ function ProductModal({
 
               {/* Combined Product Images */}
               {imageItems.length > 0 && (
-                <div className="mt-4">
+                <div className="mb-3 mt-2">
                   <p className="mb-2 text-xs text-ink/50 dark:text-paper/50">
                     Drag images to change their order. The first image will be
                     the primary image.
                   </p>
 
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
                     {imageItems.map((item, index) => {
                       const imageUrl =
                         item.type === "existing"
@@ -393,14 +430,14 @@ function ProductModal({
                             item.type === "existing"
                               ? item.image.image_id
                               : `${item.file.name}-${item.file.lastModified}-${index}`
-                          } draggable={!deletingImageId} onDragStart={(e) => handleImageDragStart(e, index)} onDragOver={handleImageDragOver} onDrop={(e) => handleImageDrop(e, index)}
+                          } draggable={!deletingImageId && !saving} onDragStart={(e) => handleImageDragStart(e, index)} onDragOver={handleImageDragOver} onDrop={(e) => handleImageDrop(e, index)}
                           className="group relative cursor-grab overflow-hidden rounded-xl border border-ink/10 transition hover:border-teal-500 active:cursor-grabbing dark:border-paper/10"
                         >
                           {imageUrl && (
                             <img
                               src={imageUrl}
                               alt={`Product image ${index + 1}`}
-                              className="h-24 w-full object-cover"
+                              className="h-20 w-full object-cover"
                             />
                           )}
 
@@ -416,7 +453,7 @@ function ProductModal({
 
                           <button
                             type="button"
-                            disabled={Boolean(deletingImageId)}
+                            disabled={saving || Boolean(deletingImageId)}
                             onClick={() => removeImage(index)}
                             className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white transition hover:bg-red-500"
                             aria-label={`Remove image ${index + 1}`}
@@ -438,24 +475,20 @@ function ProductModal({
 
               {/* Upload Area */}
               {imageItems.length < 3 && !deletingImageId && (
-                <label className="group relative flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-ink/15 bg-ink/[0.02] px-4 py-7 text-center transition hover:border-teal-500/60 hover:bg-teal-500/[0.04] dark:border-paper/15 dark:bg-paper/[0.03] dark:hover:border-teal-400/60">
+                <label className="group relative flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-ink/15 bg-ink/[0.02] px-4 py-3.5 text-center transition hover:border-teal-500/60 hover:bg-teal-500/[0.04] dark:border-paper/15 dark:bg-paper/[0.03] dark:hover:border-teal-400/60">
                   <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={handleImageChange} className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                   />
 
-                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-500/10 text-teal-600 transition group-hover:scale-110 dark:text-teal-400">
-                    <UploadCloud className="h-6 w-6" />
+                  <div className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 transition group-hover:scale-110 dark:text-teal-400">
+                    <UploadCloud className="h-5 w-5" />
                   </div>
 
                   <p className="text-sm font-semibold text-ink dark:text-paper">
                     Click to upload images
                   </p>
 
-                  <p className="mt-1 text-xs text-ink/45 dark:text-paper/45">
-                    JPEG, PNG or WebP
-                  </p>
-
-                  <p className="mt-2 text-[11px] text-ink/40 dark:text-paper/40">
-                    Maximum 3 images · 2 MB per image
+                  <p className="mt-0.5 text-[11px] text-ink/45 dark:text-paper/45">
+                    JPEG, PNG or WebP · Max 3 images · 2 MB each
                   </p>
                 </label>
               )}
@@ -465,6 +498,15 @@ function ProductModal({
                   Maximum image limit reached.
                 </p>
               )}
+
+              <ImageUploadHelp
+                preset="product"
+                open={imageHelpOpen}
+                onOpenChange={setImageHelpOpen}
+                validationError={imageValidationError}
+                onClearError={() => setImageValidationError("")}
+                className="mt-2.5"
+              />
             </div>
 
             <div>
@@ -532,20 +574,27 @@ function ProductModal({
               }
               label="Available for purchase"
             />
+            </fieldset>
           </div>
 
-          <div className="mt-6 flex gap-3">
+          <div className="flex shrink-0 gap-3 border-t border-ink/8 px-4 py-4 dark:border-paper/10 sm:px-6">
             <Button
               className="flex-1"
               onClick={handleSave}
-              disabled={Boolean(deletingImageId)}
+              disabled={saving || Boolean(deletingImageId)}
             >
-              {isEditing ? "Update Product" : "Save Product"}
+              {saving
+                ? isEditing
+                  ? "Updating Product..."
+                  : "Saving Product..."
+                : isEditing
+                  ? "Update Product"
+                  : "Save Product"}
             </Button>
             <Button
               variant="outline"
               className="flex-1"
-              disabled={Boolean(deletingImageId)}
+              disabled={saving || Boolean(deletingImageId)}
               onClick={() => onOpenChange(false)}
             >
               Cancel
@@ -632,7 +681,7 @@ function CategoryManagementModal({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0" />
 
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[85vh] w-[92vw] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl border border-ink/8 bg-paper p-6 shadow-2xl dark:border-paper/10 dark:bg-night-card">
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[85dvh] w-[92vw] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl border border-ink/8 bg-paper p-4 shadow-2xl dark:border-paper/10 dark:bg-night-card sm:p-6">
           <div className="flex items-center justify-between gap-3">
             <div>
               <Dialog.Title className="font-display text-lg font-semibold text-ink dark:text-paper">
@@ -786,7 +835,7 @@ function CategoryManagementModal({
                 </div>
               </div>
 
-              <div className="mt-6 flex gap-3">
+              <div className="flex shrink-0 gap-3 border-t border-ink/8 px-4 py-4 dark:border-paper/10 sm:px-6">
                 <Button
                   variant="outline"
                   className="flex-1"
@@ -1077,17 +1126,17 @@ export function ProductsManager({ storeId, backendUrl, token }) {
 
   const handleAdd = async (draft) => {
     if (!draft.name.trim()) {
-      alert("Please enter product name.");
+      toast.error("Please enter product name.");
       return false;
     }
 
     if (!draft.price || Number(draft.price) < 0) {
-      alert("Please enter a valid product price.");
+      toast.error("Please enter a valid product price.");
       return false;
     }
 
     if (!draft.category_id) {
-      alert("Please select a category.");
+      toast.error("Please select a category.");
       return false;
     }
 
@@ -1122,12 +1171,12 @@ export function ProductsManager({ storeId, backendUrl, token }) {
 
       await fetchProducts();
 
-      alert("Product created successfully!");
+      toast.success("Product created successfully!");
 
       return true;
     } catch (err) {
       console.error("Create product error:", err);
-      alert(err.message || "Unable to create product.");
+      toast.error(err.message || "Unable to create product.");
       return false;
     }
   };

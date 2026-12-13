@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { User, Mail, Phone, Lock, Store } from "lucide-react";
@@ -18,10 +17,10 @@ const CustomerSignup = () => {
   const location = useLocation();
   const storeName = location.state?.storeName;
   const authNavigationState = {
-  from: location.state?.from || "/",
-  storeName: location.state?.storeName || "",
-  pendingCartItem: location.state?.pendingCartItem || null,
-};
+    from: location.state?.from || "/",
+    storeName: location.state?.storeName || "",
+    pendingCartItem: location.state?.pendingCartItem || null,
+  };
 
   const { registerCustomer } = useCustomerAuth();
 
@@ -61,21 +60,21 @@ const CustomerSignup = () => {
       toast.success("Your account has been created!");
 
       navigate(location.state?.from || "/", {
-  replace: true,
-  state: {
-    pendingCartItem: location.state?.pendingCartItem || null,
-  },
-});
+        replace: true,
+        state: {
+          pendingCartItem: location.state?.pendingCartItem || null,
+        },
+      });
     } catch (error) {
-  if (error.response?.status === 409) {
-    setAccountExists(true);
-    return;
-  }
+      if (error.response?.status === 409) {
+        setAccountExists(true);
+        return;
+      }
 
-  toast.error(
-    error.response?.data?.message || "Customer registration failed."
-  );
-} finally {
+      toast.error(
+        error.response?.data?.message || "Customer registration failed.",
+      );
+    } finally {
       setLoading(false);
     }
   };
@@ -97,64 +96,64 @@ const CustomerSignup = () => {
         />
 
         {accountExists && (
-  <div className="mt-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
-    <div className="flex items-start gap-3">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-300">
-        <Lock size={18} />
-      </div>
+          <div className="mt-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-300">
+                <Lock size={18} />
+              </div>
 
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-foreground">
-          You may already have a CartGalaxy account
-        </p>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-foreground">
+                  You may already have a CartGalaxy account
+                </p>
 
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          CartGalaxy uses one account across all stores.
-          If you've already registered with this email or mobile
-          number, please log in using your existing credentials.
-        </p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  CartGalaxy uses one account across all stores. If you've
+                  already registered with this email or mobile number, please
+                  log in using your existing credentials.
+                </p>
 
-        <button
-          type="button"
-          className="mt-3 text-sm font-semibold text-teal-700 hover:underline dark:text-teal-300"
-          onClick={() =>
-            navigate("/customer/login", {
-              state: authNavigationState,
-            })
-          }
-        >
-          Go to Login →
-        </button>
-      </div>
-    </div>
-  </div>
-)}
+                <button
+                  type="button"
+                  className="mt-3 text-sm font-semibold text-teal-700 hover:underline dark:text-teal-300"
+                  onClick={() =>
+                    navigate("/customer/login", {
+                      state: authNavigationState,
+                    })
+                  }
+                >
+                  Go to Login →
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {storeName && (
-  <div className="mt-5 overflow-hidden rounded-xl border border-teal-500/20 bg-gradient-to-br from-teal-500/10 via-teal-500/5 to-transparent">
-    <div className="flex items-start gap-3 p-4">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-300">
-        <Store size={20} />
-      </div>
+          <div className="my-5 overflow-hidden rounded-xl border border-teal-500/20 bg-gradient-to-br from-teal-500/10 via-teal-500/5 to-transparent">
+            <div className="flex items-start gap-3 p-4">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-300">
+                <Store size={20} />
+              </div>
 
-      <div className="min-w-0">
-        <p className="text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-300">
-          Shopping at
-        </p>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-300">
+                  Shopping at
+                </p>
 
-        <p className="mt-1 break-words text-sm font-semibold text-foreground">
-          {storeName}
-        </p>
+                <p className="mt-1 break-words text-sm font-semibold text-foreground">
+                  {storeName}
+                </p>
 
-        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-          Create one CartGalaxy account and use it everywhere.
-          You can shop at this store and other CartGalaxy stores
-          without creating multiple accounts.
-        </p>
-      </div>
-    </div>
-  </div>
-)}
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                  Create one CartGalaxy account and use it everywhere. You can
+                  shop at this store and other CartGalaxy stores without
+                  creating multiple accounts.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
           <FormField
@@ -180,12 +179,12 @@ const CustomerSignup = () => {
             value={formData.email}
             autoComplete="email"
             onChange={(e) => {
-  setAccountExists(false);
-  setFormData((previous) => ({
-    ...previous,
-    email: e.target.value,
-  }));
-}}
+              setAccountExists(false);
+              setFormData((previous) => ({
+                ...previous,
+                email: e.target.value,
+              }));
+            }}
           />
 
           <FormField
@@ -196,12 +195,12 @@ const CustomerSignup = () => {
             value={formData.phone}
             autoComplete="tel"
             onChange={(e) => {
-  setAccountExists(false);
-  setFormData((previous) => ({
-    ...previous,
-    phone: e.target.value,
-  }));
-}}
+              setAccountExists(false);
+              setFormData((previous) => ({
+                ...previous,
+                phone: e.target.value,
+              }));
+            }}
           />
 
           <p className="-mt-3 text-xs text-ink-light dark:text-paper/65">
@@ -236,10 +235,10 @@ const CustomerSignup = () => {
           type="button"
           className="font-semibold text-teal-600 hover:underline dark:text-teal-100"
           onClick={() =>
-  navigate("/customer/login", {
-    state: authNavigationState,
-  })
-}
+            navigate("/customer/login", {
+              state: authNavigationState,
+            })
+          }
         >
           Log in
         </button>

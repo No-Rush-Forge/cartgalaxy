@@ -22,10 +22,8 @@ const backendUrl = import.meta.env.VITE_BACKEND_URL;
 const CustomerOrders = () => {
   const navigate = useNavigate();
   const {
-    customer,
     customerToken,
     isCustomerAuthenticated,
-    updateCustomer,
   } = useCustomerAuth();
 
   const [orders, setOrders] = useState([]);
@@ -35,15 +33,6 @@ const CustomerOrders = () => {
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [whatsappOpening, setWhatsappOpening] = useState(false);
   const [whatsappConfirming, setWhatsappConfirming] = useState(false);
-
-  // Saved delivery address
-  const [deliveryAddress, setDeliveryAddress] = useState("");
-  const [deliveryCity, setDeliveryCity] = useState("");
-  const [deliveryState, setDeliveryState] = useState("");
-  const [deliveryPostalCode, setDeliveryPostalCode] = useState("");
-  const [deliveryCountry, setDeliveryCountry] = useState("India");
-
-  const [addressSaving, setAddressSaving] = useState(false);
 
   const formatPrice = (amount, currency = "INR") => {
     try {
@@ -118,56 +107,6 @@ const CustomerOrders = () => {
     }
   };
 
-  // Save customer's delivery address
-  const handleSaveAddress = async (e) => {
-    e.preventDefault();
-
-    if (
-      !deliveryAddress.trim() ||
-      !deliveryCity.trim() ||
-      !deliveryState.trim() ||
-      !deliveryPostalCode.trim() ||
-      !deliveryCountry.trim()
-    ) {
-      toast.error("Please complete all delivery address fields.");
-      return;
-    }
-
-    try {
-      setAddressSaving(true);
-
-      const response = await axios.put(
-        `${backendUrl}/api/customer-auth/address`,
-        {
-          deliveryAddress,
-          deliveryCity,
-          deliveryState,
-          deliveryPostalCode,
-          deliveryCountry,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${customerToken}`,
-          },
-        }
-      );
-
-      // Update customer details in context and localStorage
-      updateCustomer(response.data.customer);
-
-      toast.success("Delivery address saved successfully.");
-    } catch (error) {
-      console.error("Save Delivery Address Error:", error);
-
-      toast.error(
-        error.response?.data?.message ||
-        "Unable to save delivery address."
-      );
-    } finally {
-      setAddressSaving(false);
-    }
-  };
-
   useEffect(() => {
     if (isCustomerAuthenticated && customerToken) {
       fetchOrders();
@@ -175,17 +114,6 @@ const CustomerOrders = () => {
       setLoading(false);
     }
   }, [isCustomerAuthenticated, customerToken]);
-
-  // Load customer's saved delivery address
-  useEffect(() => {
-    if (!customer) return;
-
-    setDeliveryAddress(customer.delivery_address || "");
-    setDeliveryCity(customer.delivery_city || "");
-    setDeliveryState(customer.delivery_state || "");
-    setDeliveryPostalCode(customer.delivery_postal_code || "");
-    setDeliveryCountry(customer.delivery_country || "India");
-  }, [customer]);
 
   const handleViewOrder = async (orderId) => {
     try {
@@ -373,12 +301,12 @@ Please acknowledge my order. Thank you!
   const currency = selectedOrder?.currency || "INR";
 
   return (
-    <div className="min-h-screen bg-paper px-4 py-8 dark:bg-night sm:px-6">
+    <div className="min-h-screen bg-paper px-4 pb-8 pt-0 dark:bg-night sm:px-6">
       <div className="mx-auto max-w-5xl">
 
         
 {/* Sticky Top Bar */}
-<div className="sticky top-0 z-40 -mx-4 bg-paper/95 px-4 py-4 backdrop-blur-md sm:-mx-6 sm:px-6 dark:bg-night/95">
+<div className="sticky top-0 z-40 -mx-4 border-b border-ink/8 bg-paper px-4 py-4 dark:border-paper/10 dark:bg-night sm:-mx-6 sm:px-6">
 
   <button
     onClick={() => {
@@ -409,145 +337,31 @@ Please acknowledge my order. Thank you!
     </div>
 
     {!selectedOrder && (
-      <button
-        onClick={fetchOrders}
-        disabled={loading}
-        className="flex shrink-0 items-center gap-2 rounded-xl border border-ink/10 bg-white px-4 py-2.5 text-sm font-medium text-ink hover:bg-ink/5 disabled:opacity-50 dark:border-paper/10 dark:bg-night dark:text-paper"
-      >
-        <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-        Refresh
-      </button>
+      <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={() => navigate("/customer/address")}
+          className="flex items-center gap-1.5 rounded-xl border border-ink/10 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-ink/5 dark:border-paper/10 dark:bg-night dark:text-paper dark:hover:bg-paper/10 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm"
+        >
+          <MapPin className="h-4 w-4" />
+          <span className="hidden sm:inline">Saved Address</span>
+          <span className="sm:hidden">Address</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={fetchOrders}
+          disabled={loading}
+          className="flex items-center gap-1.5 rounded-xl border border-ink/10 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-ink/5 disabled:opacity-50 dark:border-paper/10 dark:bg-night dark:text-paper dark:hover:bg-paper/10 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm"
+        >
+          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+          Refresh
+        </button>
+      </div>
     )}
   </div>
 
 </div>
-
-
-
-        {/* Saved Delivery Address */}
-        {!selectedOrder && (
-          <section className="mt-8 rounded-2xl border border-ink/10 bg-white p-5 dark:border-paper/10 dark:bg-night sm:p-6">
-
-            <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-teal-100 p-3 dark:bg-teal-500/10">
-                <MapPin className="h-6 w-6 text-teal-600 dark:text-teal-400" />
-              </div>
-
-              <div>
-                <h2 className="text-lg font-semibold text-ink dark:text-paper">
-                  Saved Delivery Address
-                </h2>
-
-                <p className="mt-1 text-xs text-ink-light dark:text-paper/60">
-                  Manage your default delivery address for future orders.
-                </p>
-              </div>
-            </div>
-
-            <form onSubmit={handleSaveAddress} className="mt-6 space-y-4">
-
-              <div>
-                <label className="mb-2 block text-sm font-medium text-ink dark:text-paper">
-                  Street Address
-                </label>
-
-                <textarea
-                  value={deliveryAddress}
-                  onChange={(e) => setDeliveryAddress(e.target.value)}
-                  placeholder="Enter your house number, street and area"
-                  rows={3}
-                  required
-                  className="w-full rounded-xl border border-ink/10 bg-paper px-4 py-3 text-sm text-ink outline-none transition focus:border-teal-500 dark:border-paper/10 dark:bg-night dark:text-paper"
-                />
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-ink dark:text-paper">
-                    City
-                  </label>
-
-                  <input
-                    type="text"
-                    value={deliveryCity}
-                    onChange={(e) => setDeliveryCity(e.target.value)}
-                    placeholder="Enter city"
-                    required
-                    className="w-full rounded-xl border border-ink/10 bg-paper px-4 py-3 text-sm text-ink outline-none transition focus:border-teal-500 dark:border-paper/10 dark:bg-night dark:text-paper"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-ink dark:text-paper">
-                    State
-                  </label>
-
-                  <input
-                    type="text"
-                    value={deliveryState}
-                    onChange={(e) => setDeliveryState(e.target.value)}
-                    placeholder="Enter state"
-                    required
-                    className="w-full rounded-xl border border-ink/10 bg-paper px-4 py-3 text-sm text-ink outline-none transition focus:border-teal-500 dark:border-paper/10 dark:bg-night dark:text-paper"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-ink dark:text-paper">
-                    Postal Code
-                  </label>
-
-                  <input
-                    type="text"
-                    value={deliveryPostalCode}
-                    onChange={(e) => setDeliveryPostalCode(e.target.value)}
-                    placeholder="Enter postal code"
-                    required
-                    className="w-full rounded-xl border border-ink/10 bg-paper px-4 py-3 text-sm text-ink outline-none transition focus:border-teal-500 dark:border-paper/10 dark:bg-night dark:text-paper"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-ink dark:text-paper">
-                    Country
-                  </label>
-
-                  <input
-                    type="text"
-                    value={deliveryCountry}
-                    onChange={(e) => setDeliveryCountry(e.target.value)}
-                    placeholder="Enter country"
-                    required
-                    className="w-full rounded-xl border border-ink/10 bg-paper px-4 py-3 text-sm text-ink outline-none transition focus:border-teal-500 dark:border-paper/10 dark:bg-night dark:text-paper"
-                  />
-                </div>
-
-              </div>
-
-              <div className="flex justify-end pt-2">
-                <button
-                  type="submit"
-                  disabled={addressSaving}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-6 py-3 text-sm font-semibold text-white transition hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-paper dark:text-ink dark:hover:bg-paper/90 sm:w-auto"
-                >
-                  {addressSaving ? (
-                    <>
-                      <RefreshCw className="h-4 w-4 animate-spin" />
-                      Saving Address...
-                    </>
-                  ) : (
-                    <>
-                      <MapPin className="h-4 w-4" />
-                      Save Address
-                    </>
-                  )}
-                </button>
-              </div>
-
-            </form>
-          </section>
-        )}
 
 
         {/* Loading order details */}
