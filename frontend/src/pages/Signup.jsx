@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, useEffect } from "react";
 import { User, Mail, Lock, AlertCircle } from "lucide-react";
 import { AuthContext } from "@/context/AuthContext";
 import { Card } from "@/components/ui/card";
@@ -10,6 +10,10 @@ import SubmitButton from "@/components/auth/SubmitButton";
 
 export function Signup() {
   const { signupData, setSignupData, submitError, loading, signup, navigate } = useContext(AuthContext);
+
+  useEffect(() => {
+    setSignupData({ fullName: "", email: "", password: "" });
+  }, [setSignupData]);
 
   return (
     <AuthShell topLinkLabel="Log in →" topLinkAction={() => navigate("/login")}>

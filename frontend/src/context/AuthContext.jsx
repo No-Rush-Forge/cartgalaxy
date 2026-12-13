@@ -1,13 +1,16 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useState } from "react";
+import { createContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import toast from "react-hot-toast";
+import { useTheme } from "@/hooks/useTheme";
+import { showLogoutConfirmToast } from "@/utils/confirmLogoutToast";
 
 export const AuthContext = createContext(null);
 
 export const AuthContextProvider = ({ children }) => {
   const navigate = useNavigate();
+  const { applySavedPreferences, clearTemporaryTheme } = useTheme();
 
   const backendUrl = import.meta.env.VITE_BACKEND_URL;
   const frontendUrl = import.meta.env.VITE_FRONTEND_URL;
@@ -47,16 +50,72 @@ export const AuthContextProvider = ({ children }) => {
     },
   });
 
+  // Sync saved theme & accent preferences whenever a merchant is logged in.
+  useEffect(() => {
+    if (!token || !backendUrl) return;
+
+    let isMounted = true;
+
+    const syncPreferences = async () => {
+      try {
+        const res = await axios.get(`${backendUrl}/api/users/preferences`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        if (isMounted && res.data?.success && res.data.preferences) {
+          applySavedPreferences(res.data.preferences);
+        }
+      } catch {
+        // Keep current local preferences if preferences fetch fails.
+      }
+    };
+
+    syncPreferences();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [token, backendUrl, applySavedPreferences]);
+
   // Login
   const login = async (e) => {
     e.preventDefault();
+    setSubmitError("");
+
+    const email = loginData.email.trim();
+    const password = loginData.password;
+
+    if (!email) {
+      const msg = "Please enter your email address.";
+      setSubmitError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      const msg = "Please enter a valid email address.";
+      setSubmitError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (!password) {
+      const msg = "Please enter your password.";
+      setSubmitError(msg);
+      toast.error(msg);
+      return;
+    }
 
     try {
       setLoading(true);
 
-      const res = await axios.post(`${backendUrl}/api/auth/login`, loginData);
+      const res = await axios.post(`${backendUrl}/api/auth/login`, {
+        email,
+        password,
+      });
 
       if (!res.data.success) {
+        setSubmitError(res.data.message);
         toast.error(res.data.message);
         return;
       }
@@ -77,8 +136,9 @@ export const AuthContextProvider = ({ children }) => {
       // Navigate to dashboard
       navigate("/dashboard");
     } catch (err) {
-      toast.error(err.response?.data?.message || "Login Failed");
-      // err.response?.data?.message || "Login Failed";
+      const msg = err.response?.data?.message || "Login Failed";
+      setSubmitError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -87,15 +147,47 @@ export const AuthContextProvider = ({ children }) => {
   // Signup
   const signup = async (e) => {
     e.preventDefault();
+    setSubmitError("");
+
+    const fullName = signupData.fullName.trim();
+    const email = signupData.email.trim();
+    const password = signupData.password;
+
+    if (!fullName) {
+      const msg = "Please enter your full name.";
+      setSubmitError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      const msg = "Please enter a valid email address.";
+      setSubmitError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (password.length < 8 || !/\d/.test(password)) {
+      const msg = "Password must be at least 8 characters and include a number.";
+      setSubmitError(msg);
+      toast.error(msg);
+      return;
+    }
+
     try {
       setLoading(true);
 
       const res = await axios.post(
         `${backendUrl}/api/auth/register`,
-        signupData,
+        {
+          fullName,
+          email,
+          password,
+        },
       );
 
       if (!res.data.success) {
+        setSubmitError(res.data.message);
         toast.error(res.data.message);
         return;
       }
@@ -106,6 +198,9 @@ export const AuthContextProvider = ({ children }) => {
       navigate("/login");
     } catch (err) {
       console.error(err);
+      const msg = err.response?.data?.message || "Signup failed. Please try again.";
+      setSubmitError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -495,13 +590,27 @@ GET PROFILE
 
   // Logout
   const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+    showLogoutConfirmToast({
+      id: "confirm-merchant-logout",
+      title: "Log out?",
+      warning: "You'll need to log in again to manage your store.",
+      onConfirm: () => {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
 
-    setToken("");
-    setUser(null);
+        setToken("");
+        setUser(null);
+        clearTemporaryTheme();
+        setLoginData({ email: "", password: "" });
+        setSignupData({ fullName: "", email: "", password: "" });
+        setForgotEmail("");
+        setResetSent(false);
+        setSubmitError("");
 
-    navigate("/login");
+        toast.success("Logged out successfully.");
+        navigate("/login");
+      },
+    });
   };
 
   const value = {

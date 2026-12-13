@@ -11,6 +11,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { AuthContext } from "@/context/AuthContext";
+import cartGalaxyLogo from "@/assets/cartgalaxy-logo.jpg";
 
 export const ADMIN_NAV_ITEMS = [
   { label: "Overview", icon: LayoutDashboard, href: "/admin" },
@@ -27,9 +28,13 @@ export function AdminSidebar({ onNavigate }) {
 
   return (
     <div className="flex h-full flex-col">
-      <Link to="/admin" className="flex items-center gap-2 px-1">
-        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-500 text-white">
-          <Store className="h-4.5 w-4.5" strokeWidth={2.25} />
+      <Link to="/admin" className="flex items-center gap-2.5 px-1">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-0.5 ring-1 ring-ink/10 dark:ring-paper/15">
+          <img
+            src={cartGalaxyLogo}
+            alt="CartGalaxy logo"
+            className="h-full w-full object-contain"
+          />
         </span>
         <span>
           <span className="block font-display text-lg font-semibold leading-tight tracking-tight text-ink dark:text-paper">

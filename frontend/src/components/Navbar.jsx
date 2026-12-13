@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState } from "react";
-import { Menu, Moon, Store, Sun } from "lucide-react";
+import { LogOut, Menu, Moon, Sun, User } from "lucide-react";
+import cartGalaxyLogo from "@/assets/cartgalaxy-logo.jpg";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useTheme } from "@/hooks/useTheme";
@@ -15,7 +16,8 @@ const NAV_LINKS = [
 ];
 
 const Navbar = ({ onLogin, onGetStarted }) => {
-  const { domainName } = useContext(AuthContext);
+  const { domainName, user, token, logout, navigate } = useContext(AuthContext);
+  const isLoggedIn = Boolean(token && user);
 
   const { theme, toggleTheme } = useTheme();
   const [scrolled, setScrolled] = useState(false);
@@ -29,18 +31,22 @@ const Navbar = ({ onLogin, onGetStarted }) => {
 
   return (
     <header
-      className={`sticky top-0 z-40 w-full transition-all duration-300 ${scrolled
-          ? "border-b border-ink/8 bg-paper/80 backdrop-blur-md dark:border-paper/10 dark:bg-night/80"
-          : "border-b border-transparent bg-transparent"
+      className={`sticky top-0 z-40 w-full transition-colors ${scrolled
+        ? "border-b border-ink/8 bg-paper dark:border-paper/10 dark:bg-night"
+        : "border-b border-transparent bg-transparent"
         }`}
     >
-      <div className="container flex h-16 items-center justify-between">
+      <div className="container flex h-16 items-center justify-between gap-3">
         <NavLink
-          to="/store"
+          to={isLoggedIn ? "/dashboard" : "/store"}
           className="flex items-center gap-2 font-display text-lg font-semibold tracking-tight"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-500 text-white">
-            <Store className="h-4.5 w-4.5" strokeWidth={2.25} />
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-0.5 ring-1 ring-ink/10 dark:ring-paper/15">
+            <img
+              src={cartGalaxyLogo}
+              alt={`${domainName || "CartGalaxy"} logo`}
+              className="h-full w-full object-contain"
+            />
           </span>
           {domainName}
         </NavLink>
@@ -64,17 +70,43 @@ const Navbar = ({ onLogin, onGetStarted }) => {
             className="flex h-9 w-9 items-center justify-center rounded-full text-ink/70 transition hover:bg-ink/5 dark:text-paper/70 dark:hover:bg-paper/10"
           >
             {theme === "dark" ? (
-              <Sun className="h-4.5 w-4.5" />
+              <Sun className="h-[18px] w-[18px]" />
             ) : (
-              <Moon className="h-4.5 w-4.5" />
+              <Moon className="h-[18px] w-[18px]" />
             )}
           </button>
-          <Button variant="ghost" size="sm" onClick={onLogin}>
-            Login
-          </Button>
-          <Button size="sm" onClick={onGetStarted}>
-            Get Started
-          </Button>
+
+          {isLoggedIn ? (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate("/dashboard")}
+                className="max-w-[200px] gap-2"
+              >
+                <User className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
+                <span className="truncate">{user.full_name || "Dashboard"}</span>
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={logout}
+                aria-label="Logout"
+              >
+                <LogOut className="h-4 w-4" />
+                Logout
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" size="sm" onClick={onLogin}>
+                Login
+              </Button>
+              <Button size="sm" onClick={onGetStarted}>
+                Get Started
+              </Button>
+            </>
+          )}
         </div>
 
         <div className="flex items-center gap-1 md:hidden">
@@ -84,9 +116,9 @@ const Navbar = ({ onLogin, onGetStarted }) => {
             className="flex h-9 w-9 items-center justify-center rounded-full text-ink/70 dark:text-paper/70"
           >
             {theme === "dark" ? (
-              <Sun className="h-4.5 w-4.5" />
+              <Sun className="h-[18px] w-[18px]" />
             ) : (
-              <Moon className="h-4.5 w-4.5" />
+              <Moon className="h-[18px] w-[18px]" />
             )}
           </button>
           <Sheet open={open} onOpenChange={setOpen}>
@@ -99,7 +131,25 @@ const Navbar = ({ onLogin, onGetStarted }) => {
               </button>
             </SheetTrigger>
             <SheetContent>
-              <div className="mt-8 flex flex-col gap-1">
+              {isLoggedIn && (
+                <div className="mt-6 flex items-center gap-3 rounded-2xl border border-ink/10 bg-ink/[0.03] p-3.5 dark:border-paper/10 dark:bg-paper/5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-300">
+                    <User className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-ink dark:text-paper">
+                      {user.full_name}
+                    </p>
+                    {user.email && (
+                      <p className="truncate text-xs text-ink-light dark:text-paper/60">
+                        {user.email}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className={`${isLoggedIn ? "mt-2" : "mt-8"} flex flex-col gap-1`}>
                 {NAV_LINKS.map((link) => (
                   <a
                     key={link.href}
@@ -111,11 +161,37 @@ const Navbar = ({ onLogin, onGetStarted }) => {
                   </a>
                 ))}
               </div>
+
               <div className="mt-auto flex flex-col gap-3">
-                <Button variant="outline" onClick={onLogin}>
-                  Login
-                </Button>
-                <Button onClick={onGetStarted}>Get Started</Button>
+                {isLoggedIn ? (
+                  <>
+                    <Button
+                      onClick={() => {
+                        setOpen(false);
+                        navigate("/dashboard");
+                      }}
+                    >
+                      Go to Dashboard
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setOpen(false);
+                        logout();
+                      }}
+                    >
+                      <LogOut className="h-4 w-4" />
+                      Logout
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button variant="outline" onClick={onLogin}>
+                      Login
+                    </Button>
+                    <Button onClick={onGetStarted}>Get Started</Button>
+                  </>
+                )}
               </div>
             </SheetContent>
           </Sheet>

@@ -20,8 +20,7 @@ const LandingPage = () => {
   }
 
   function goToRegister() {
-    console.log("Navigate to /register");
-    navigate("/register")
+    navigate("/signup");
   }
 
 

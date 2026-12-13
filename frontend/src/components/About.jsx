@@ -19,17 +19,17 @@ const {domainName} = useContext(AuthContext)
           </div>
           <div className="space-y-5 text-balance text-base leading-relaxed text-ink-light dark:text-paper/70">
             <p>
-              {domainName} is a simple way for small business owners to put their shop online without
-              hiring a developer or learning to code. Add your business details, upload your
-              products with photos and prices, and get a store page you can share anywhere — on
-              WhatsApp status, Instagram, or a signboard QR code.
+              {domainName} is a complete online storefront platform for small and local businesses
+              to sell online without hiring a developer or writing code. Set up your business
+              profile, upload products with categories and photos, configure delivery or store
+              pickup, and share your custom store link or QR code anywhere.
             </p>
             <p>
-              We built {domainName} especially for small businesses: local boutiques, home bakers,
-              handicraft sellers, and neighbourhood shops who want to be found online without the
-              cost or complexity of a full e-commerce platform. There's no payment gateway to set
-              up in this first version — orders come to you directly on WhatsApp or Email, so you
-              stay in control of every sale.
+              Built for local boutiques, home bakers, handicraft sellers, and neighbourhood shops,
+              {domainName} keeps checkout simple and personal. There is no payment gateway to
+              configure — customers pay via Cash, UPI, or Bank Transfer, and every order is tracked
+              in your {domainName} dashboard and sent straight to your WhatsApp so you stay in full
+              control of every sale.
             </p>
           </div>
         </div>

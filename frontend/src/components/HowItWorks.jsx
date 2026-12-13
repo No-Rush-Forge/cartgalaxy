@@ -1,29 +1,32 @@
 import { UserPlus, Building2, ImagePlus, Share2 } from "lucide-react";
+import { useContext } from "react";
+import { AuthContext } from "../context/AuthContext";
 
-const STEPS = [
-  {
-    icon: UserPlus,
-    title: "Register",
-    description: "Create your OwnSite account in under a minute.",
-  },
-  {
-    icon: Building2,
-    title: "Add Business Details",
-    description: "Tell customers who you are — name, logo, and location.",
-  },
-  {
-    icon: ImagePlus,
-    title: "Upload Products",
-    description: "Add photos, prices, and descriptions for what you sell.",
-  },
-  {
-    icon: Share2,
-    title: "Share Your Store",
-    description: "Send your store link anywhere and start taking orders.",
-  },
-];
+const HowItWorks = () => {
+  const { domainName } = useContext(AuthContext);
 
-const HowItWorks = () =>{
+  const STEPS = [
+    {
+      icon: UserPlus,
+      title: "Create Account",
+      description: `Sign up for your ${domainName} merchant workspace in under a minute.`,
+    },
+    {
+      icon: Building2,
+      title: "Set Up Your Store",
+      description: "Add your business details, logo, banner, delivery rules, and payment options.",
+    },
+    {
+      icon: ImagePlus,
+      title: "Upload Products",
+      description: "Create categories, add photos, prices, and descriptions, and publish your catalog.",
+    },
+    {
+      icon: Share2,
+      title: "Share & Take Orders",
+      description: `Share your store link or QR code and receive orders in ${domainName} & WhatsApp.`,
+    },
+  ];
   return (
     <section className="py-20 md:py-28">
       <div className="container">

@@ -1,13 +1,17 @@
-import { Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import cartGalaxyLogo from "@/assets/cartgalaxy-logo.jpg";
 
 export default function AuthShell({ topLinkLabel, topLinkAction, children }) {
   return (
     <div className="flex min-h-screen flex-col bg-textured text-ink dark:bg-night dark:text-paper">
       <header className="container flex h-16 items-center justify-between">
         <a href="/" className="flex items-center gap-2 font-display text-lg font-semibold tracking-tight">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-500 text-white">
-            <Store className="h-4.5 w-4.5" strokeWidth={2.25} />
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-0.5 ring-1 ring-ink/10 dark:ring-paper/15">
+            <img
+              src={cartGalaxyLogo}
+              alt="CartGalaxy logo"
+              className="h-full w-full object-contain"
+            />
           </span>
           CartGalaxy
         </a>

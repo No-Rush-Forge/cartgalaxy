@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ImageUploadHelp } from "@/components/ImageUploadHelp";
 
 const EMPTY_STORE = {
   logoInitials: "",
@@ -62,6 +63,8 @@ const StoreInformation = ({
   const logoInputRef = useRef(null);
   const [logoPreview, setLogoPreview] = useState("");
   const [logoUploading, setLogoUploading] = useState(false);
+  const [logoHelpOpen, setLogoHelpOpen] = useState(false);
+  const [logoValidationError, setLogoValidationError] = useState("");
 
   useEffect(() => {
     setLogoPreview(store?.logoUrl || "");
@@ -81,16 +84,24 @@ const StoreInformation = ({
     const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
     if (!allowedTypes.includes(file.type)) {
-      toast.error("Only JPG, PNG and WEBP images are allowed.");
+      const msg = "Only JPG, PNG and WEBP images are allowed.";
+      toast.error(msg);
+      setLogoValidationError(msg);
+      setLogoHelpOpen(true);
       event.target.value = "";
       return;
     }
 
     if (file.size > 2 * 1024 * 1024) {
-      toast.error("Image size must not exceed 2 MB.");
+      const msg = "Image size must not exceed 2 MB.";
+      toast.error(msg);
+      setLogoValidationError(msg);
+      setLogoHelpOpen(true);
       event.target.value = "";
       return;
     }
+
+    setLogoValidationError("");
 
     try {
       setLogoUploading(true);
@@ -411,6 +422,14 @@ const StoreInformation = ({
               {logoUploading ? "Uploading..." : "Upload Logo"}
             </Button>
           </div>
+
+          <ImageUploadHelp
+            preset="avatar"
+            open={logoHelpOpen}
+            onOpenChange={setLogoHelpOpen}
+            validationError={logoValidationError}
+            onClearError={() => setLogoValidationError("")}
+          />
 
 
           <div className="grid gap-5 sm:grid-cols-2">

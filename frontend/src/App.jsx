@@ -1,4 +1,5 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { useEffect } from "react";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import GlobalStyle from "./styles/GlobalStyle";
 import { Login } from "./pages/Login";
@@ -29,10 +30,56 @@ import CustomerSignup from "./pages/customer/CustomerSignup";
 import CustomerForgotPassword from "./pages/customer/CustomerForgotPassword";
 import Checkout from "./pages/Checkout";
 import CustomerOrders from "./pages/customer/CustomerOrders";
+import CustomerAddress from "./pages/customer/CustomerAddress";
 import Customers from "./pages/Customers";
+const ROUTE_TITLES = {
+  "/": "CartGalaxy | Build Your Online Store in Minutes",
+  "/login": "Login | CartGalaxy",
+  "/signup": "Sign Up | CartGalaxy",
+  "/forgot-password": "Forgot Password | CartGalaxy",
+  "/reset-password": "Reset Password | CartGalaxy",
+  "/dashboard": "Dashboard | CartGalaxy",
+  "/store": "Store Management | CartGalaxy",
+  "/checkout": "Checkout | CartGalaxy",
+  "/profile": "Profile | CartGalaxy",
+  "/subscription": "Subscriptions | CartGalaxy",
+  "/orders": "Orders | CartGalaxy",
+  "/customers": "Customers | CartGalaxy",
+  "/admin": "Admin Overview | CartGalaxy",
+  "/admin/users": "Admin Users | CartGalaxy",
+  "/admin/stores": "Admin Stores | CartGalaxy",
+  "/admin/subscriptions": "Admin Subscriptions | CartGalaxy",
+  "/admin/activity": "Admin Activity | CartGalaxy",
+  "/admin/settings": "Admin Settings | CartGalaxy",
+  "/customer/login": "Customer Login | CartGalaxy",
+  "/customer/signup": "Customer Sign Up | CartGalaxy",
+  "/customer/forgot-password": "Customer Password Recovery | CartGalaxy",
+  "/customer/orders": "My Orders | CartGalaxy",
+  "/customer/address": "Saved Delivery Address | CartGalaxy",
+};
+
+function PageTitleUpdater() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (pathname.startsWith("/store/")) {
+      const slug = pathname.slice("/store/".length).split("/")[0];
+      if (slug) {
+        document.title = `${decodeURIComponent(slug)} | CartGalaxy`;
+      }
+      return;
+    }
+
+    document.title = ROUTE_TITLES[pathname] || "CartGalaxy";
+  }, [pathname]);
+
+  return null;
+}
+
 function App() {
   return (
     <>
+      <PageTitleUpdater />
       <Toaster position="top-right" />
       <GlobalStyle />
 
@@ -203,6 +250,11 @@ function App() {
           <Route
             path="/customer/orders"
             element={<CustomerOrders />}
+          />
+
+          <Route
+            path="/customer/address"
+            element={<CustomerAddress />}
           />
 
           {/* ERROR 404 */}

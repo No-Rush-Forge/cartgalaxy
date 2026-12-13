@@ -1,6 +1,7 @@
 import { useContext } from "react";
-import { Menu, Store } from "lucide-react";
+import { Menu } from "lucide-react";
 import { AuthContext } from "@/context/AuthContext";
+import cartGalaxyLogo from "@/assets/cartgalaxy-logo.jpg";
 
 /**
  * Sticky top navbar shown on mobile and tablet viewports for dashboard pages.
@@ -11,8 +12,12 @@ export function MobileNavbar({ onMenuClick, subtitle }) {
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-ink/8 bg-paper px-4 dark:border-paper/10 dark:bg-night sm:px-8 lg:hidden">
       <div className="flex min-w-0 items-center gap-2.5">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-500 text-white">
-          <Store size={18} />
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-0.5 ring-1 ring-ink/10 dark:ring-paper/15">
+          <img
+            src={cartGalaxyLogo}
+            alt={`${domainName || "CartGalaxy"} logo`}
+            className="h-full w-full object-contain"
+          />
         </span>
         <div className="min-w-0">
           <p className="truncate font-display text-base font-semibold text-ink dark:text-paper">
