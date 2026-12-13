@@ -24,7 +24,7 @@ export function StoreFooter({ storeName, logoUrl }) {
       className="h-full w-full object-contain"
     />
   ) : (
-    <Store className="h-4.5 w-4.5" strokeWidth={2.25} />
+    <Store className="h-[18px] w-[18px]" strokeWidth={2.25} />
   )}
 </span>
             {storeName}
@@ -48,7 +48,7 @@ export function StoreFooter({ storeName, logoUrl }) {
             © {new Date().getFullYear()} {storeName}. All rights reserved.
           </p>
           <p className="text-[11px] text-ink-light/70 dark:text-paper/40">
-            Powered by CartGalaxy
+            Powered by CartGalaxy · Built by No Rush Forge
           </p>
         </div>
       </div>

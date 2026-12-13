@@ -37,8 +37,8 @@ export function StoreHeader({
 
   return (
     <header
-      className={`sticky top-0 z-40 w-full transition-all duration-300 ${scrolled
-          ? "border-b border-ink/8 bg-paper/80 backdrop-blur-md dark:border-paper/10 dark:bg-night/80"
+      className={`sticky top-0 z-40 w-full transition-colors ${scrolled
+          ? "border-b border-ink/8 bg-paper dark:border-paper/10 dark:bg-night"
           : "border-b border-transparent bg-paper dark:bg-night"
         }`}
     >

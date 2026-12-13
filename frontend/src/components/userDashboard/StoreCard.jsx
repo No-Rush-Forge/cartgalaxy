@@ -92,7 +92,7 @@ export function StoreCard({ store }) {
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
         {store.isPublished ? (
   <NavLink
-    className="flex-1"
+    className="w-full sm:flex-1"
     to={`/store/${encodeURIComponent(store.url)}`}
   >
     <Button className="w-full">
@@ -100,14 +100,14 @@ export function StoreCard({ store }) {
     </Button>
   </NavLink>
 ) : (
-  <Button className="flex-1" disabled>
+  <Button className="w-full sm:flex-1" disabled>
     Store Not Published
   </Button>
 )}
 
         <Button
   variant="outline"
-  className="flex-1"
+  className="w-full sm:flex-1"
   onClick={() => navigate("/store")}
 >
   <Pencil className="h-4 w-4" /> Edit Store

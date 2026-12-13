@@ -1,11 +1,12 @@
 import { useState, useContext, useEffect, useRef } from "react";
-import { Pencil, Upload, Trash2, LogOut, UserX } from "lucide-react";
+import { Upload, Trash2, LogOut, UserX } from "lucide-react";
 import { Sheet, SheetContent } from "../components/ui/sheet";
 import Sidebar from "../components/SideBar";
 import { MobileNavbar } from "../components/MobileNavbar";
 import { SectionCard } from "../components/SectionCard";
 import { Button } from "../components/ui/button";
 import Toggle from "../components/ui/Toggle";
+import { ImageUploadHelp } from "../components/ImageUploadHelp";
 import { useTheme } from "../hooks/useTheme";
 import { AuthContext } from "../context/AuthContext";
 import toast from "react-hot-toast";
@@ -75,6 +76,8 @@ export function Profile() {
 
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
+  const [avatarHelpOpen, setAvatarHelpOpen] = useState(false);
+  const [avatarValidationError, setAvatarValidationError] = useState("");
 
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
@@ -93,16 +96,24 @@ export function Profile() {
     ];
 
     if (!allowedTypes.includes(file.type)) {
-      toast.error("Only JPG, PNG and WEBP images are allowed.");
+      const msg = "Only JPG, PNG and WEBP images are allowed.";
+      toast.error(msg);
+      setAvatarValidationError(msg);
+      setAvatarHelpOpen(true);
       e.target.value = "";
       return;
     }
 
     if (file.size > 2 * 1024 * 1024) {
-      toast.error("Image size must not exceed 2 MB.");
+      const msg = "Image size must not exceed 2 MB.";
+      toast.error(msg);
+      setAvatarValidationError(msg);
+      setAvatarHelpOpen(true);
       e.target.value = "";
       return;
     }
+
+    setAvatarValidationError("");
 
     setSelectedFile(file);
     setPreviewUrl(URL.createObjectURL(file));
@@ -380,12 +391,30 @@ export function Profile() {
                     {user?.role}
                   </p>
                   <p className="text-xs text-ink-light dark:text-paper/50">
-                    Joined {user?.joinedDate}
+                    Joined{" "}
+                    {user?.created_at
+                      ? new Date(user.created_at).toLocaleDateString("en-IN", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })
+                      : "—"}
                   </p>
                 </div>
               </div>
-              <Button variant="outline" size="sm">
-                <Pencil className="h-3.5 w-3.5" /> Edit
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={loading}
+                onClick={() => {
+                  document
+                    .getElementById("profile-picture-section")
+                    ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  fileInputRef.current?.click();
+                }}
+              >
+                <Upload className="h-3.5 w-3.5" /> Change Photo
               </Button>
             </div>
 
@@ -528,6 +557,7 @@ export function Profile() {
 
 
             {/* Profile Picture */}
+            <div id="profile-picture-section">
             <SectionCard title="Profile Picture">
               <div className="flex flex-wrap items-center gap-5">
 
@@ -603,7 +633,17 @@ export function Profile() {
               <p className="mt-3 text-xs text-ink-light dark:text-paper/50">
                 Supported formats: JPG, PNG and WEBP. Maximum size: 2 MB.
               </p>
+
+              <ImageUploadHelp
+                preset="avatar"
+                open={avatarHelpOpen}
+                onOpenChange={setAvatarHelpOpen}
+                validationError={avatarValidationError}
+                onClearError={() => setAvatarValidationError("")}
+                className="mt-2.5"
+              />
             </SectionCard>
+            </div>
 
 
             {/* Account Information */}

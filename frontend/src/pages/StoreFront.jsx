@@ -55,10 +55,11 @@ function StoreFront() {
 
     const previousDescription = descriptionMeta.content;
 
-    // Set dynamic storefront title.
+    // Set dynamic storefront title to the store's business name.
     document.title =
+      store.business_name?.trim() ||
       store.seo_title?.trim() ||
-      `${store.business_name} | CartGalaxy`;
+      "CartGalaxy";
 
     // Set dynamic storefront description.
     descriptionMeta.content =
@@ -239,11 +240,12 @@ function StoreFront() {
 
   // Customer Logout
   const handleCustomerLogout = () => {
-  logoutCustomer();
-  setCartItems([]);
-  setCartPricing(null);
-  setCartOpen(false);
-};
+    logoutCustomer(() => {
+      setCartItems([]);
+      setCartPricing(null);
+      setCartOpen(false);
+    });
+  };
 
   const openDetails = (product) => {
     setSelectedProduct(product);
@@ -510,16 +512,16 @@ function StoreFront() {
         await navigator.share(shareData);
       } else {
         await navigator.clipboard.writeText(storeUrl);
-        alert("Store link copied successfully!");
+        toast.success("Store link copied successfully!");
       }
     } catch (error) {
       if (error.name === "AbortError") return;
 
       try {
         await navigator.clipboard.writeText(storeUrl);
-        alert("Store link copied successfully!");
+        toast.success("Store link copied successfully!");
       } catch {
-        alert("Unable to share or copy the store link.");
+        toast.error("Unable to share or copy the store link.");
       }
     }
   };
@@ -561,17 +563,18 @@ function StoreFront() {
         title="Share Store"
         className="
     fixed
+    bottom-5
     right-4
-    top-20
-    z-50
+    z-40
     flex
     h-12
+    w-12
     items-center
     justify-center
     gap-2
     rounded-full
     bg-teal-600
-    px-4
+    p-0
     text-sm
     font-semibold
     text-white
@@ -581,6 +584,10 @@ function StoreFront() {
     hover:scale-105
     hover:bg-teal-700
     active:scale-95
+    sm:bottom-6
+    sm:right-6
+    sm:w-auto
+    sm:px-4
   "
       >
         <svg

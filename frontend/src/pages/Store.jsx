@@ -138,10 +138,10 @@ const StoreManagementPage = () => {
   };
 
   // Save store settings to the backend.
-  const handleSaveStoreSettings = async (settings) => {
+  const handleSaveStoreSettings = async (settings, customSuccessMessage) => {
     if (!storeId) {
       toast.error("Please save your store information first.");
-      return;
+      return false;
     }
 
     try {
@@ -189,8 +189,11 @@ const StoreManagementPage = () => {
       await fetchStoreSettings(storeId);
 
       toast.success(
-        response.data.message || "Store settings saved successfully."
+        customSuccessMessage ||
+          response.data.message ||
+          "Store settings saved successfully."
       );
+      return true;
     } catch (error) {
       console.error("Save Store Settings Error:", error);
 
@@ -198,6 +201,7 @@ const StoreManagementPage = () => {
         error.response?.data?.message ||
         "Unable to save store settings."
       );
+      return false;
     }
   };
 
@@ -389,6 +393,14 @@ const StoreManagementPage = () => {
                   token={token}
                   initialSettings={storeSettings}
                   onSave={handleSaveStoreSettings}
+                  onStatusChange={(nextSettings, nextStatus) =>
+                    handleSaveStoreSettings(
+                      nextSettings,
+                      nextStatus === "Published"
+                        ? "Store is now Published."
+                        : "Store moved to Draft."
+                    )
+                  }
                 />
               )
             )}
