@@ -77,7 +77,7 @@ const CustomerLogin = () => {
         />
 
         {storeName && (
-          <div className="mt-5 overflow-hidden rounded-xl border border-teal-500/20 bg-gradient-to-br from-teal-500/10 via-teal-500/5 to-transparent">
+          <div className="my-5 overflow-hidden rounded-xl border border-teal-500/20 bg-gradient-to-br from-teal-500/10 via-teal-500/5 to-transparent">
             <div className="flex items-start gap-3 p-4">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-300">
                 <Store size={20} />
