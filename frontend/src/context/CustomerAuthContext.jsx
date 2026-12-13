@@ -1,6 +1,8 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import axios from "axios";
+import toast from "react-hot-toast";
+import { showLogoutConfirmToast } from "@/utils/confirmLogoutToast";
 
 const CustomerAuthContext = createContext(null);
 
@@ -98,12 +100,21 @@ export const CustomerAuthProvider = ({ children }) => {
   };
 
   // Customer logout
-  const logoutCustomer = () => {
-    localStorage.removeItem("customerToken");
-    localStorage.removeItem("customer");
+  const logoutCustomer = (onConfirmed) => {
+    showLogoutConfirmToast({
+      id: "confirm-customer-logout",
+      title: "Log out?",
+      warning: "You'll need to log in again to access your cart and orders.",
+      onConfirm: () => {
+        localStorage.removeItem("customerToken");
+        localStorage.removeItem("customer");
 
-    setCustomerToken(null);
-    setCustomer(null);
+        setCustomerToken(null);
+        setCustomer(null);
+        onConfirmed?.();
+        toast.success("Logged out successfully.");
+      },
+    });
   };
 
   // Update customer details in context and localStorage
