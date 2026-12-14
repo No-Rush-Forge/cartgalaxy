@@ -37,6 +37,7 @@ export const AuthContextProvider = ({ children }) => {
   const [forgotEmail, setForgotEmail] = useState("");
   const [resetSent, setResetSent] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [storeLogoUrl, setStoreLogoUrl] = useState("");
 
   /*
   ========================================
@@ -70,7 +71,23 @@ export const AuthContextProvider = ({ children }) => {
       }
     };
 
+    const syncStoreLogo = async () => {
+      try {
+        const res = await axios.get(`${backendUrl.replace(/\/$/, "")}/api/store/my-stores`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        if (isMounted && res.data?.success) {
+          const stores = res.data.stores || [];
+          setStoreLogoUrl(stores[0]?.logo_url || "");
+        }
+      } catch {
+        // Ignore if user has no store yet.
+      }
+    };
+
     syncPreferences();
+    syncStoreLogo();
 
     return () => {
       isMounted = false;
@@ -144,9 +161,8 @@ export const AuthContextProvider = ({ children }) => {
     }
   };
 
-  // Signup
-  const signup = async (e) => {
-    e.preventDefault();
+  // Send Store Owner Signup OTP
+  const sendSignupOtp = async () => {
     setSubmitError("");
 
     const fullName = signupData.fullName.trim();
@@ -157,50 +173,97 @@ export const AuthContextProvider = ({ children }) => {
       const msg = "Please enter your full name.";
       setSubmitError(msg);
       toast.error(msg);
-      return;
+      return false;
     }
 
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       const msg = "Please enter a valid email address.";
       setSubmitError(msg);
       toast.error(msg);
-      return;
+      return false;
     }
 
     if (password.length < 8 || !/\d/.test(password)) {
       const msg = "Password must be at least 8 characters and include a number.";
       setSubmitError(msg);
       toast.error(msg);
-      return;
+      return false;
     }
 
     try {
       setLoading(true);
 
-      const res = await axios.post(
-        `${backendUrl}/api/auth/register`,
-        {
-          fullName,
-          email,
-          password,
-        },
-      );
+      const res = await axios.post(`${backendUrl}/api/auth/send-register-otp`, {
+        fullName,
+        email,
+        password,
+      });
 
       if (!res.data.success) {
         setSubmitError(res.data.message);
         toast.error(res.data.message);
-        return;
+        return false;
+      }
+
+      toast.success(res.data.message || "Verification OTP sent to your email.");
+      return true;
+    } catch (err) {
+      console.error(err);
+      const msg =
+        err.response?.data?.message || "Unable to send verification OTP.";
+      setSubmitError(msg);
+      toast.error(msg);
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Signup (verifies OTP and creates account)
+  const signup = async (e, otp = "") => {
+    e?.preventDefault?.();
+    setSubmitError("");
+
+    const fullName = signupData.fullName.trim();
+    const email = signupData.email.trim();
+    const password = signupData.password;
+    const cleanOtp = String(otp || "").trim();
+
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      const msg = "Please enter a valid 6-digit verification code.";
+      setSubmitError(msg);
+      toast.error(msg);
+      return false;
+    }
+
+    try {
+      setLoading(true);
+
+      const res = await axios.post(`${backendUrl}/api/auth/register`, {
+        fullName,
+        email,
+        password,
+        otp: cleanOtp,
+      });
+
+      if (!res.data.success) {
+        setSubmitError(res.data.message);
+        toast.error(res.data.message);
+        return false;
       }
       setSignupData({ fullName: "", email: "", password: "" });
 
       toast.success(res.data.message);
 
       navigate("/login");
+      return true;
     } catch (err) {
       console.error(err);
-      const msg = err.response?.data?.message || "Signup failed. Please try again.";
+      const msg =
+        err.response?.data?.message || "Signup failed. Please try again.";
       setSubmitError(msg);
       toast.error(msg);
+      return false;
     } finally {
       setLoading(false);
     }
@@ -600,6 +663,7 @@ GET PROFILE
 
         setToken("");
         setUser(null);
+        setStoreLogoUrl("");
         clearTemporaryTheme();
         setLoginData({ email: "", password: "" });
         setSignupData({ fullName: "", email: "", password: "" });
@@ -636,9 +700,11 @@ GET PROFILE
 
     resetSent,
     submitError,
+    setSubmitError,
     requestPasswordReset,
 
     login,
+    sendSignupOtp,
     signup,
 
     getProfile,
@@ -658,6 +724,8 @@ GET PROFILE
     navigate,
     domainName,
     toast,
+    storeLogoUrl,
+    setStoreLogoUrl,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

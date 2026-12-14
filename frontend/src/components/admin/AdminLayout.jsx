@@ -22,7 +22,7 @@ export function AdminLayout({ title, subtitle, children }) {
 
         <main className="min-w-0 flex-1 px-4 pb-8 pt-0 sm:px-8 lg:px-10">
           <div className="mx-auto max-w-6xl space-y-6">
-            <div className="sticky top-16 z-20 -mx-4 border-b border-ink/8 bg-paper px-4 pb-4 pt-4 dark:border-paper/10 dark:bg-night sm:-mx-8 sm:px-8 sm:pt-6 lg:top-0 lg:-mx-10 lg:px-10">
+            <div className="sticky top-[63px] z-20 -mx-4 border-b border-ink/8 bg-paper px-4 pb-4 pt-4 dark:border-paper/10 dark:bg-night sm:-mx-8 sm:px-8 sm:pt-6 lg:top-0 lg:-mx-10 lg:px-10">
               <p className="text-xs font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-100">
                 Admin Panel
               </p>

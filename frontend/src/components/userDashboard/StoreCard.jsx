@@ -48,8 +48,16 @@ export function StoreCard({ store }) {
     <Card className="p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-500 font-display text-base font-semibold text-white sm:h-14 sm:w-14 sm:text-lg">
-            {store.logoInitials}
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-teal-500 font-display text-base font-semibold text-white sm:h-14 sm:w-14 sm:text-lg">
+            {store.logoUrl ? (
+              <img
+                src={store.logoUrl}
+                alt={`${store.name} logo`}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              store.logoInitials
+            )}
           </div>
           <div className="min-w-0">
             <p className="truncate font-display text-lg font-semibold text-ink dark:text-paper">
