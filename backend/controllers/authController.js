@@ -3,33 +3,119 @@ import pool from "../config/db.js";
 import jwt from "jsonwebtoken";
 import { randomBytes, createHash } from "crypto";
 import { sendPasswordResetLink } from "../services/emailService.js";
+import { validateEmailAddress } from "../utils/emailValidator.js";
+import {
+  issueRegistrationOtp,
+  verifyRegistrationOtp,
+} from "../services/registrationOtpService.js";
 
-const registerUser = async (req, res) => {
+const sendRegisterOtp = async (req, res) => {
   try {
-    // Get values from request
+    const fullName = String(req.body?.fullName || "").trim();
+    const password = String(req.body?.password || "");
+    const emailValidation = await validateEmailAddress(req.body?.email);
 
-    console.log("Body:", req.body);
-
-    const { fullName, email, password } = req.body;
-
-    // Basic validation
-    if (!fullName || !email || !password) {
-      return res.json({
+    if (!fullName || !req.body?.email || !password) {
+      return res.status(400).json({
         success: false,
         message: "All fields are required.",
       });
     }
 
-    // Check if email already exists
+    if (!emailValidation.valid) {
+      return res.status(400).json({
+        success: false,
+        message: emailValidation.message,
+      });
+    }
+
+    if (password.length < 8 || !/\d/.test(password)) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 8 characters and include a number.",
+      });
+    }
+
     const existingUser = await pool.query(
-      "SELECT user_id FROM users WHERE email = $1",
-      [email],
+      "SELECT user_id FROM users WHERE LOWER(email) = $1",
+      [emailValidation.email],
     );
 
     if (existingUser.rows.length > 0) {
-      return res.json({
+      return res.status(409).json({
         success: false,
         message: "Email is already registered.",
+      });
+    }
+
+    const result = await issueRegistrationOtp({
+      email: emailValidation.email,
+      accountType: "merchant",
+    });
+
+    return res.status(200).json(result);
+  } catch (error) {
+    console.error("Send Register OTP Error:", error);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Unable to send verification OTP.",
+    });
+  }
+};
+
+const registerUser = async (req, res) => {
+  try {
+    const fullName = String(req.body?.fullName || "").trim();
+    const password = String(req.body?.password || "");
+    const otp = String(req.body?.otp || "").trim();
+    const emailValidation = await validateEmailAddress(req.body?.email);
+
+    // Basic validation
+    if (!fullName || !req.body?.email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "All fields are required.",
+      });
+    }
+
+    if (!emailValidation.valid) {
+      return res.status(400).json({
+        success: false,
+        message: emailValidation.message,
+      });
+    }
+
+    if (password.length < 8 || !/\d/.test(password)) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 8 characters and include a number.",
+      });
+    }
+
+    // Check if email already exists
+    const existingUser = await pool.query(
+      "SELECT user_id FROM users WHERE LOWER(email) = $1",
+      [emailValidation.email],
+    );
+
+    if (existingUser.rows.length > 0) {
+      return res.status(409).json({
+        success: false,
+        message: "Email is already registered.",
+      });
+    }
+
+    // Verify email OTP
+    const otpResult = await verifyRegistrationOtp({
+      email: emailValidation.email,
+      accountType: "merchant",
+      otp,
+    });
+
+    if (!otpResult.valid) {
+      return res.status(otpResult.statusCode || 400).json({
+        success: false,
+        message: otpResult.message,
       });
     }
 
@@ -49,12 +135,12 @@ const registerUser = async (req, res) => {
         full_name,
         email,
         created_at`,
-      [fullName, email, passwordHash],
+      [fullName, emailValidation.email, passwordHash],
     );
 
     const user = result.rows[0];
 
-    return res.json({
+    return res.status(201).json({
       success: true,
       message: "Account created successfully.",
       data: user,
@@ -347,6 +433,7 @@ const resetPassword = async (req, res) => {
 };
 
 export {
+  sendRegisterOtp,
   registerUser,
   loginUser,
   requestPasswordReset,
