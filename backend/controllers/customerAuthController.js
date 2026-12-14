@@ -3,6 +3,11 @@ import jwt from "jsonwebtoken";
 import { randomBytes, randomInt, createHash } from "crypto";
 import pool from "../config/db.js";
 import { sendPasswordResetOtp } from "../services/emailService.js";
+import { validateEmailAddress } from "../utils/emailValidator.js";
+import {
+  issueRegistrationOtp,
+  verifyRegistrationOtp,
+} from "../services/registrationOtpService.js";
 
 // Generate a separate JWT for customers
 const generateCustomerToken = (customer) => {
@@ -20,10 +25,84 @@ const generateCustomerToken = (customer) => {
   );
 };
 
+// SEND CUSTOMER REGISTRATION OTP (when email is provided)
+export const sendCustomerRegisterOtp = async (req, res) => {
+  try {
+    let { fullName, email, phone, password } = req.body;
+
+    fullName = fullName?.trim();
+    phone = phone?.trim().replace(/[^\d+]/g, "") || null;
+
+    if (!fullName || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Full name and password are required.",
+      });
+    }
+
+    if (!email || !String(email).trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Email address is required for email verification.",
+      });
+    }
+
+    const emailValidation = await validateEmailAddress(email);
+    if (!emailValidation.valid) {
+      return res.status(400).json({
+        success: false,
+        message: emailValidation.message,
+      });
+    }
+
+    if (phone && !/^\+?\d{7,15}$/.test(phone)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid mobile number.",
+      });
+    }
+
+    if (password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must contain at least 8 characters.",
+      });
+    }
+
+    const existingCustomer = await pool.query(
+      `SELECT customer_id
+       FROM customers
+       WHERE LOWER(email) = $1
+          OR ($2::text IS NOT NULL AND phone = $2)`,
+      [emailValidation.email, phone],
+    );
+
+    if (existingCustomer.rows.length > 0) {
+      return res.status(409).json({
+        success: false,
+        message: "Email or mobile number is already registered.",
+      });
+    }
+
+    const result = await issueRegistrationOtp({
+      email: emailValidation.email,
+      accountType: "customer",
+    });
+
+    return res.status(200).json(result);
+  } catch (error) {
+    console.error("Send Customer Register OTP Error:", error);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Unable to send verification OTP.",
+    });
+  }
+};
+
 // CUSTOMER REGISTRATION
 export const registerCustomer = async (req, res) => {
   try {
-    let { fullName, email, phone, password } = req.body;
+    let { fullName, email, phone, password, otp } = req.body;
 
     fullName = fullName?.trim();
     email = email?.trim().toLowerCase() || null;
@@ -43,11 +122,15 @@ export const registerCustomer = async (req, res) => {
       });
     }
 
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return res.status(400).json({
-        success: false,
-        message: "Please enter a valid email address.",
-      });
+    if (email) {
+      const emailValidation = await validateEmailAddress(email);
+      if (!emailValidation.valid) {
+        return res.status(400).json({
+          success: false,
+          message: emailValidation.message,
+        });
+      }
+      email = emailValidation.email;
     }
 
     if (phone && !/^\+?\d{7,15}$/.test(phone)) {
@@ -77,6 +160,22 @@ export const registerCustomer = async (req, res) => {
         success: false,
         message: "Email or mobile number is already registered.",
       });
+    }
+
+    // Require & verify email OTP whenever an email is provided
+    if (email) {
+      const otpResult = await verifyRegistrationOtp({
+        email,
+        accountType: "customer",
+        otp,
+      });
+
+      if (!otpResult.valid) {
+        return res.status(otpResult.statusCode || 400).json({
+          success: false,
+          message: otpResult.message,
+        });
+      }
     }
 
     const passwordHash = await bcrypt.hash(password, 12);

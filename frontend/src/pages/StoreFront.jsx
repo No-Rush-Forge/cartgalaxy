@@ -16,6 +16,7 @@ import { StoreHours } from "@/components/storefront/StoreHours";
 import { DeliveryPickup } from "@/components/storefront/DeliveryPickup";
 import { PaymentMethods } from "@/components/storefront/PaymentMethods";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
+import { setDocumentFavicon } from "@/utils/favicon";
 
 function StoreFront() {
   const { businessName } = useParams();
@@ -55,11 +56,13 @@ function StoreFront() {
 
     const previousDescription = descriptionMeta.content;
 
-    // Set dynamic storefront title to the store's business name.
+    // Set dynamic storefront title and favicon to the store's business name & logo.
     document.title =
       store.business_name?.trim() ||
       store.seo_title?.trim() ||
       "CartGalaxy";
+
+    setDocumentFavicon(store.logo_url);
 
     // Set dynamic storefront description.
     descriptionMeta.content =
@@ -70,6 +73,7 @@ function StoreFront() {
 
     return () => {
       document.title = previousTitle;
+      setDocumentFavicon("");
 
       if (metaWasCreated) {
         descriptionMeta.remove();

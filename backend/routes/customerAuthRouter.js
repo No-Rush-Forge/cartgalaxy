@@ -1,6 +1,7 @@
 import express from "express";
 
 import {
+  sendCustomerRegisterOtp,
   registerCustomer,
   loginCustomer,
   requestCustomerPasswordResetOtp,
@@ -12,6 +13,9 @@ import {
 import customerAuthMiddleware from "../middleware/customerAuthMiddleware.js";
 
 const router = express.Router();
+
+// Customer registration OTP
+router.post("/send-register-otp", sendCustomerRegisterOtp);
 
 // Customer registration
 router.post("/register", registerCustomer);

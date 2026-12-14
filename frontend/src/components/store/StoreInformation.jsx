@@ -1,6 +1,7 @@
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useContext } from "react";
 import QRCode from "qrcode";
 import toast from "react-hot-toast";
+import { AuthContext } from "@/context/AuthContext";
 import {
   Upload,
   Copy,
@@ -60,6 +61,7 @@ const StoreInformation = ({
     message: "",
   });
 
+  const { setStoreLogoUrl } = useContext(AuthContext);
   const logoInputRef = useRef(null);
   const [logoPreview, setLogoPreview] = useState("");
   const [logoUploading, setLogoUploading] = useState(false);
@@ -127,6 +129,7 @@ const StoreInformation = ({
       }
 
       setLogoPreview(result.data.url);
+      setStoreLogoUrl(result.data.url);
 
       toast.success("Store logo uploaded successfully.");
     } catch (error) {
@@ -583,43 +586,51 @@ const StoreInformation = ({
           </p>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-6 sm:grid-cols-[1fr_auto]">
+          <div className="grid gap-6 sm:grid-cols-[1fr_auto] sm:items-center">
             <div className="min-w-0 space-y-3">
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-ink/10 px-3.5 py-2.5 dark:border-paper/15 sm:flex-nowrap">
-                <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-light dark:text-paper/60">
+              <div className="rounded-xl border border-ink/10 bg-ink/[0.02] px-3.5 py-2.5 dark:border-paper/15 dark:bg-paper/[0.03]">
+                <p className="break-all font-mono text-xs leading-relaxed text-ink-light dark:text-paper/70 sm:truncate">
                   {storeUrl || "Your store URL will appear here."}
-                </span>
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
                 <Button
                   type="button"
                   size="sm"
-                  variant="ghost"
+                  variant="outline"
                   onClick={handleCopy}
                   disabled={!canShareStore}
+                  className="w-full sm:w-auto"
                 >
                   <Copy className="h-3.5 w-3.5" />
                   {copied ? "Copied" : "Copy"}
                 </Button>
+
                 <Button
-  type="button"
-  size="sm"
-  variant="outline"
-  onClick={handleShare}
-  disabled={!canShareStore}
->
-  <Share2 className="h-3.5 w-3.5" />
-  Share
-</Button>
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleShare}
+                  disabled={!canShareStore}
+                  className="w-full sm:w-auto"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  Share
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDownloadQr}
+                  disabled={!canShareStore || !qrCode}
+                  className="col-span-2 w-full sm:col-span-1 sm:w-auto"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download QR
+                </Button>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleDownloadQr}
-                disabled={!canShareStore || !qrCode}
-              >
-                <Download className="h-3.5 w-3.5" />
-                Download QR
-              </Button>
             </div>
             <div className="flex h-36 w-36 items-center justify-center justify-self-center overflow-hidden rounded-2xl border border-ink/15 bg-white p-2 dark:border-paper/15">
               {qrCode ? (
