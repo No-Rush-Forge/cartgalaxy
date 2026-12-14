@@ -72,6 +72,16 @@ export const CustomerAuthProvider = ({ children }) => {
     setCustomer(data.customer);
   };
 
+  // Send customer registration OTP
+  const sendCustomerRegisterOtp = async (formData) => {
+    const response = await axios.post(
+      `${backendUrl}/api/customer-auth/send-register-otp`,
+      formData
+    );
+
+    return response.data;
+  };
+
   // Customer registration
   const registerCustomer = async (formData) => {
     const response = await axios.post(
@@ -131,6 +141,7 @@ export const CustomerAuthProvider = ({ children }) => {
   customer,
   customerToken,
   isCustomerAuthenticated: Boolean(customerToken && customer),
+  sendCustomerRegisterOtp,
   registerCustomer,
   loginCustomer,
   logoutCustomer,

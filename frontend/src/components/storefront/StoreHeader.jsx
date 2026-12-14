@@ -38,8 +38,8 @@ export function StoreHeader({
   return (
     <header
       className={`sticky top-0 z-40 w-full transition-colors ${scrolled
-          ? "border-b border-ink/8 bg-paper dark:border-paper/10 dark:bg-night"
-          : "border-b border-transparent bg-paper dark:bg-night"
+        ? "border-b border-ink/8 bg-paper dark:border-paper/10 dark:bg-night"
+        : "border-b border-transparent bg-paper dark:bg-night"
         }`}
     >
       <div className="container flex h-16 items-center justify-between gap-2 sm:gap-4">
