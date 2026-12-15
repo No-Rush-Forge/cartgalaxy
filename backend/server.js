@@ -18,14 +18,16 @@ import customerOrderRoutes from "./routes/customerOrderRouter.js";
 
 const app = express();
 
-// Test database connection
-try {
-  await pool.query("SELECT NOW()");
-  console.log("✅ Connected to Supabase Database");
-} catch (err) {
-  console.error("❌ Database Connection Failed");
-  console.error(err.message);
-}
+// Warm up database connection without blocking HTTP server startup
+pool
+  .query("SELECT NOW()")
+  .then(() => {
+    console.log("✅ Connected to Supabase Database");
+  })
+  .catch((err) => {
+    console.error("❌ Database Connection Failed");
+    console.error(err.message);
+  });
 
 app.use(cors());
 app.use(express.json());
