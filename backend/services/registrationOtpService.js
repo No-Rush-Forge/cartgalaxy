@@ -1,4 +1,4 @@
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import { randomInt } from "crypto";
 import pool from "../config/db.js";
 import { sendRegistrationOtp } from "./emailService.js";
@@ -35,18 +35,23 @@ export async function issueRegistrationOtp({ email, accountType }) {
 
   await ensureRegistrationOtpTable();
 
-  // Enforce 60-second resend cooldown
-  const recent = await pool.query(
-    `SELECT created_at
-     FROM registration_email_otps
-     WHERE email = $1
-       AND account_type = $2
-       AND is_used = FALSE
-       AND created_at > NOW() - INTERVAL '60 seconds'
-     ORDER BY created_at DESC
-     LIMIT 1`,
-    [cleanEmail, accountType]
-  );
+  const otp = String(randomInt(100000, 1000000));
+
+  // Enforce 60-second resend cooldown while hashing the new OTP in parallel
+  const [recent, otpHash] = await Promise.all([
+    pool.query(
+      `SELECT created_at
+       FROM registration_email_otps
+       WHERE email = $1
+         AND account_type = $2
+         AND is_used = FALSE
+         AND created_at > NOW() - INTERVAL '60 seconds'
+       ORDER BY created_at DESC
+       LIMIT 1`,
+      [cleanEmail, accountType]
+    ),
+    bcrypt.hash(otp, 10),
+  ]);
 
   if (recent.rows.length > 0) {
     const secondsElapsed = Math.floor(
@@ -60,21 +65,16 @@ export async function issueRegistrationOtp({ email, accountType }) {
     throw err;
   }
 
-  // Invalidate previous unused OTPs for this email + accountType
-  await pool.query(
-    `UPDATE registration_email_otps
-     SET is_used = TRUE
-     WHERE email = $1
-       AND account_type = $2
-       AND is_used = FALSE`,
-    [cleanEmail, accountType]
-  );
-
-  const otp = String(randomInt(100000, 1000000));
-  const otpHash = await bcrypt.hash(otp, 10);
-
+  // Invalidate previous unused OTPs and insert the new one in a single round-trip
   const inserted = await pool.query(
-    `INSERT INTO registration_email_otps (email, account_type, otp_hash, expires_at)
+    `WITH invalidated AS (
+       UPDATE registration_email_otps
+       SET is_used = TRUE
+       WHERE email = $1
+         AND account_type = $2
+         AND is_used = FALSE
+     )
+     INSERT INTO registration_email_otps (email, account_type, otp_hash, expires_at)
      VALUES ($1, $2, $3, NOW() + INTERVAL '10 minutes')
      RETURNING otp_id`,
     [cleanEmail, accountType, otpHash]

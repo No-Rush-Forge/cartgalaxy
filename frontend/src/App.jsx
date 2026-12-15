@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Routes, Route } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import GlobalStyle from "./styles/GlobalStyle";
@@ -39,6 +40,16 @@ import CustomerAddress from "./pages/customer/CustomerAddress";
 import NotFound from "./pages/NotFound";
 
 function App() {
+  // Silently wake up the Render backend as soon as the app opens
+  useEffect(() => {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL;
+    if (backendUrl) {
+      fetch(`${backendUrl}/api/health`, { method: "GET", keepalive: true }).catch(
+        () => {}
+      );
+    }
+  }, []);
+
   return (
     <>
       <PageTitleUpdater />
