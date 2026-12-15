@@ -1,49 +1,33 @@
 
-import sharp from "sharp";
 import { randomUUID } from "crypto";
+import { sanitizeAndModerateUpload } from "../services/imageModerationService.js";
 
 const MAX_IMAGE_WIDTH = 1200;
 const MAX_IMAGE_HEIGHT = 1200;
 
-const ALLOWED_FORMATS = ["jpeg", "png", "webp"];
-
-export const processProductImage = async (file) => {
+export const processProductImage = async (file, { userId = null, storeId = null } = {}) => {
   if (!file || !file.buffer) {
-    throw new Error("Image file is missing.");
+    const err = new Error("Image file is missing.");
+    err.statusCode = 400;
+    throw err;
   }
 
-  // Validate the actual image content.
-  const metadata = await sharp(file.buffer).metadata();
-
-  if (!ALLOWED_FORMATS.includes(metadata.format)) {
-    throw new Error("Only JPG, PNG and WEBP images are allowed.");
-  }
-
-  if (!metadata.width || !metadata.height) {
-    throw new Error("Invalid image dimensions.");
-  }
-
-  // Resize and convert the image to WebP.
-  const optimizedBuffer = await sharp(file.buffer)
-    .rotate()
-    .resize({
-      width: MAX_IMAGE_WIDTH,
-      height: MAX_IMAGE_HEIGHT,
-      fit: "inside",
-      withoutEnlargement: true,
-    })
-    .webp({
-      quality: 80,
-      effort: 4,
-    })
-    .toBuffer();
+  const { sanitized, moderation } = await sanitizeAndModerateUpload(file.buffer, {
+    uploadType: "product_image",
+    userId,
+    storeId,
+    maxWidth: MAX_IMAGE_WIDTH,
+    maxHeight: MAX_IMAGE_HEIGHT,
+    toWebp: true,
+  });
 
   return {
-    buffer: optimizedBuffer,
+    buffer: sanitized.buffer,
     filename: `${randomUUID()}.webp`,
-    mimeType: "image/webp",
-    fileSize: optimizedBuffer.length,
-    width: Math.min(metadata.width, MAX_IMAGE_WIDTH),
-    height: Math.min(metadata.height, MAX_IMAGE_HEIGHT),
+    mimeType: sanitized.mimeType,
+    fileSize: sanitized.fileSize,
+    width: sanitized.width,
+    height: sanitized.height,
+    moderation,
   };
 };

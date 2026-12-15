@@ -21,6 +21,7 @@ const ROUTE_TITLES = {
   "/admin/stores": "Admin Stores | CartGalaxy",
   "/admin/subscriptions": "Admin Subscriptions | CartGalaxy",
   "/admin/activity": "Admin Activity | CartGalaxy",
+  "/admin/moderation": "Image Safety Review | CartGalaxy",
   "/admin/settings": "Admin Settings | CartGalaxy",
   "/customer/login": "Customer Login | CartGalaxy",
   "/customer/signup": "Customer Sign Up | CartGalaxy",

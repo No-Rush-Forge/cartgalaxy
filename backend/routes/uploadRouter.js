@@ -5,6 +5,10 @@ import upload from "../middleware/uploadMiddleware.js";
 import authMiddleware from "../middleware/authMiddleware.js";
 import pool from "../config/db.js";
 import supabase from "../config/supabase.js";
+import {
+  sanitizeAndModerateUpload,
+  recordModerationLog,
+} from "../services/imageModerationService.js";
 
 const router = express.Router();
 
@@ -67,32 +71,30 @@ router.post(
         });
       }
 
-      const extensionByMimeType = {
-        "image/jpeg": "jpg",
-        "image/png": "png",
-        "image/webp": "webp",
-      };
+      const uploadType = imageType === "logo" ? "store_logo" : "store_banner";
 
-      const extension = extensionByMimeType[req.file.mimetype];
-
-      if (!extension) {
-        return res.status(400).json({
-          success: false,
-          message: "Only JPG, PNG and WEBP images are allowed.",
-        });
-      }
+      const { sanitized, moderation } = await sanitizeAndModerateUpload(
+        req.file.buffer,
+        {
+          uploadType,
+          userId: req.user.user_id,
+          storeId,
+          maxWidth: imageType === "logo" ? 1024 : 1920,
+          maxHeight: imageType === "logo" ? 1024 : 1080,
+        },
+      );
 
       const bucketName = "profile-pictures";
 
       const folder = imageType === "logo" ? "stores/logos" : "stores/banners";
 
-      const storagePath = `${folder}/${storeId}/${randomUUID()}.${extension}`;
+      const storagePath = `${folder}/${storeId}/${randomUUID()}.${sanitized.extension}`;
 
-      // Upload the image to Supabase Storage.
+      // Upload the sanitized image to Supabase Storage.
       const { error: uploadError } = await supabase.storage
         .from(bucketName)
-        .upload(storagePath, req.file.buffer, {
-          contentType: req.file.mimetype,
+        .upload(storagePath, sanitized.buffer, {
+          contentType: sanitized.mimeType,
           cacheControl: "3600",
           upsert: false,
         });
@@ -147,6 +149,19 @@ if (updateResult.rows.length === 0) {
         .from(bucketName)
         .getPublicUrl(storagePath);
 
+      await recordModerationLog({
+        userId: req.user.user_id,
+        storeId,
+        uploadType,
+        bucketName,
+        storagePath,
+        imageUrl: publicUrlData.publicUrl,
+        status: moderation.status,
+        provider: moderation.provider,
+        category: moderation.category,
+        reason: moderation.reason,
+      });
+
       return res.status(201).json({
         success: true,
         message: "Store image uploaded successfully.",
@@ -157,6 +172,13 @@ if (updateResult.rows.length === 0) {
         },
       });
     } catch (error) {
+      if (error.statusCode) {
+        return res.status(error.statusCode).json({
+          success: false,
+          message: error.message,
+        });
+      }
+
       console.error("Store image upload error:", error);
 
       return res.status(500).json({
