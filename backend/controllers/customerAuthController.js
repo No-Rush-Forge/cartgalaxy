@@ -1,4 +1,4 @@
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { randomBytes, randomInt, createHash } from "crypto";
 import pool from "../config/db.js";
@@ -178,7 +178,7 @@ export const registerCustomer = async (req, res) => {
       }
     }
 
-    const passwordHash = await bcrypt.hash(password, 12);
+    const passwordHash = await bcrypt.hash(password, 10);
 
     const result = await pool.query(
       `INSERT INTO customers
