@@ -30,6 +30,7 @@ import { AdminUsers } from "@/pages/Admin/AdminUsers";
 import { AdminStores } from "@/pages/Admin/AdminStores";
 import { AdminSubscriptions } from "@/pages/Admin/AdminSubscriptions";
 import { AdminActivity } from "@/pages/Admin/AdminActivity";
+import { AdminModeration } from "@/pages/Admin/AdminModeration";
 import { AdminSettings } from "@/pages/Admin/AdminSettings";
 
 import CustomerLogin from "./pages/customer/CustomerLogin";
@@ -83,6 +84,7 @@ function App() {
           <Route path="/admin/stores" element={<AdminRoute><AdminStores /></AdminRoute>} />
           <Route path="/admin/subscriptions" element={<AdminRoute><AdminSubscriptions /></AdminRoute>} />
           <Route path="/admin/activity" element={<AdminRoute><AdminActivity /></AdminRoute>} />
+          <Route path="/admin/moderation" element={<AdminRoute><AdminModeration /></AdminRoute>} />
           <Route path="/admin/settings" element={<AdminRoute><AdminSettings /></AdminRoute>} />
 
           {/* Customer */}

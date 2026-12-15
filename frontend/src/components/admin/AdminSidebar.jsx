@@ -7,6 +7,7 @@ import {
   CreditCard,
   Settings,
   Activity,
+  ShieldCheck,
   LogOut,
   ArrowLeft,
 } from "lucide-react";
@@ -19,6 +20,7 @@ export const ADMIN_NAV_ITEMS = [
   { label: "Stores", icon: Store, href: "/admin/stores" },
   { label: "Subscriptions", icon: CreditCard, href: "/admin/subscriptions" },
   { label: "Activity", icon: Activity, href: "/admin/activity" },
+  { label: "Image Safety", icon: ShieldCheck, href: "/admin/moderation" },
   { label: "Settings", icon: Settings, href: "/admin/settings" },
 ];
 
