@@ -2,6 +2,10 @@ import bcrypt from "bcryptjs";
 import { randomUUID } from "crypto";
 import pool from "../config/db.js";
 import supabase from "../config/supabase.js";
+import {
+  sanitizeAndModerateUpload,
+  recordModerationLog,
+} from "../services/imageModerationService.js";
 
 const BUCKET_NAME = "profile-pictures";
 
@@ -210,21 +214,23 @@ const uploadProfilePicture = async (req, res) => {
 
     const userId = req.user.user_id;
 
-    const extensionMap = {
-      "image/jpeg": "jpg",
-      "image/png": "png",
-      "image/webp": "webp",
-    };
+    const { sanitized, moderation } = await sanitizeAndModerateUpload(
+      req.file.buffer,
+      {
+        uploadType: "profile_picture",
+        userId,
+        maxWidth: 800,
+        maxHeight: 800,
+      },
+    );
 
-    const extension = extensionMap[req.file.mimetype];
+    uploadedPath = `${userId}/${randomUUID()}.${sanitized.extension}`;
 
-    uploadedPath = `${userId}/${randomUUID()}.${extension}`;
-
-    // Upload the new image to Supabase Storage
+    // Upload the sanitized image to Supabase Storage
     const { error: uploadError } = await supabase.storage
       .from(BUCKET_NAME)
-      .upload(uploadedPath, req.file.buffer, {
-        contentType: req.file.mimetype,
+      .upload(uploadedPath, sanitized.buffer, {
+        contentType: sanitized.mimeType,
         upsert: false,
       });
 
@@ -289,6 +295,18 @@ const uploadProfilePicture = async (req, res) => {
 
     const pictureUrl = getProfilePictureUrl(uploadedPath);
 
+    await recordModerationLog({
+      userId,
+      uploadType: "profile_picture",
+      bucketName: BUCKET_NAME,
+      storagePath: uploadedPath,
+      imageUrl: pictureUrl,
+      status: moderation.status,
+      provider: moderation.provider,
+      category: moderation.category,
+      reason: moderation.reason,
+    });
+
     return res.json({
       success: true,
       message: "Profile picture uploaded successfully.",
@@ -296,6 +314,13 @@ const uploadProfilePicture = async (req, res) => {
       profile_picture_url: pictureUrl,
     });
   } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
     console.error("Upload Profile Picture Error:", error);
 
     return res.status(500).json({

@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import pool from "../config/db.js";
 import supabase from "../config/supabase.js";
 import { processProductImage } from "../utils/productImageUtils.js";
+import { recordModerationLog } from "../services/imageModerationService.js";
 
 const BUCKET_NAME = "product-images";
 const MAX_IMAGES_PER_PRODUCT = 3;
@@ -147,12 +148,12 @@ const getProductImages = async (productId) => {
 // --------------------------------------------------
 // Helper: Upload images to Supabase Storage
 // --------------------------------------------------
-const uploadImagesToStorage = async (files, storeId, productId) => {
+const uploadImagesToStorage = async (files, storeId, productId, userId = null) => {
   const uploadedImages = [];
 
   try {
     for (const file of files) {
-      const processed = await processProductImage(file);
+      const processed = await processProductImage(file, { userId, storeId });
 
       const storagePath = `${storeId}/${productId}/${processed.filename}`;
 
@@ -166,6 +167,24 @@ const uploadImagesToStorage = async (files, storeId, productId) => {
       if (error) {
         throw new Error(error.message);
       }
+
+      const { data: publicUrlData } = supabase.storage
+        .from(BUCKET_NAME)
+        .getPublicUrl(storagePath);
+
+      await recordModerationLog({
+        userId,
+        storeId,
+        productId,
+        uploadType: "product_image",
+        bucketName: BUCKET_NAME,
+        storagePath,
+        imageUrl: publicUrlData.publicUrl,
+        status: processed.moderation?.status || "approved",
+        provider: processed.moderation?.provider || "unknown",
+        category: processed.moderation?.category || null,
+        reason: processed.moderation?.reason || null,
+      });
 
       uploadedImages.push({
         storage_provider: "supabase",
@@ -375,6 +394,7 @@ export const createProduct = async (req, res) => {
         files,
         storeId,
         product.product_id,
+        userId,
       );
 
       uploadedImages.push(...images);
@@ -404,6 +424,13 @@ export const createProduct = async (req, res) => {
     }
 
     console.error("Create Product Error:", error);
+
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+    }
 
     if (error.code === "23505") {
       return res.status(409).json({
@@ -1230,7 +1257,7 @@ export const addProductImages = async (req, res) => {
       });
     }
 
-    const images = await uploadImagesToStorage(files, storeId, productId);
+    const images = await uploadImagesToStorage(files, storeId, productId, userId);
 
     uploadedImages.push(...images);
 
@@ -1263,6 +1290,13 @@ export const addProductImages = async (req, res) => {
     }
 
     console.error("Add Product Images Error:", error);
+
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+    }
 
     return res.status(500).json({
       success: false,
