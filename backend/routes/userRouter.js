@@ -3,6 +3,7 @@ import express from "express";
 import {
   getProfile,
   updateProfile,
+  sendPasswordChangeOtp,
   changePassword,
   uploadProfilePicture,
   removeProfilePicture,
@@ -31,6 +32,14 @@ PUT /api/users/profile
 ========================================
 */
 router.put("/profile", authMiddleware, updateProfile);
+
+/*
+========================================
+SEND PASSWORD CHANGE OTP
+POST /api/users/password/send-otp
+========================================
+*/
+router.post("/password/send-otp", authMiddleware, sendPasswordChangeOtp);
 
 /*
 ========================================

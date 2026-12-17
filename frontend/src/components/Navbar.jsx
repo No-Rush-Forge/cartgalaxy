@@ -8,11 +8,11 @@ import { AuthContext } from "../context/AuthContext";
 import { NavLink } from "react-router-dom";
 
 const NAV_LINKS = [
-  { label: "Home", href: "#home" },
-  { label: "Features", href: "#features" },
-  { label: "Pricing", href: "#pricing" },
-  { label: "About", href: "#about" },
-  { label: "Contact", href: "#contact" },
+  { label: "Home", to: "/" },
+  { label: "Features", to: "/features" },
+  { label: "Pricing", to: "/pricing" },
+  { label: "About", to: "/about" },
+  { label: "Contact", to: "/contact" },
 ];
 
 const Navbar = ({ onLogin, onGetStarted }) => {
@@ -53,13 +53,20 @@ const Navbar = ({ onLogin, onGetStarted }) => {
 
         <nav className="hidden items-center gap-8 md:flex">
           {NAV_LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="text-sm font-medium text-ink/70 transition-colors hover:text-ink dark:text-paper/70 dark:hover:text-paper"
+            <NavLink
+              key={link.to}
+              to={link.to}
+              end={link.to === "/"}
+              className={({ isActive }) =>
+                `text-sm font-medium transition-colors ${
+                  isActive
+                    ? "text-teal-600 dark:text-teal-300"
+                    : "text-ink/70 hover:text-ink dark:text-paper/70 dark:hover:text-paper"
+                }`
+              }
             >
               {link.label}
-            </a>
+            </NavLink>
           ))}
         </nav>
 
@@ -151,14 +158,21 @@ const Navbar = ({ onLogin, onGetStarted }) => {
 
               <div className={`${isLoggedIn ? "mt-2" : "mt-8"} flex flex-col gap-1`}>
                 {NAV_LINKS.map((link) => (
-                  <a
-                    key={link.href}
-                    href={link.href}
+                  <NavLink
+                    key={link.to}
+                    to={link.to}
+                    end={link.to === "/"}
                     onClick={() => setOpen(false)}
-                    className="rounded-xl px-3 py-3 font-display text-lg font-medium text-ink hover:bg-ink/5 dark:text-paper dark:hover:bg-paper/10"
+                    className={({ isActive }) =>
+                      `rounded-xl px-3 py-3 font-display text-lg font-medium transition ${
+                        isActive
+                          ? "bg-teal-500/10 text-teal-600 dark:text-teal-300"
+                          : "text-ink hover:bg-ink/5 dark:text-paper dark:hover:bg-paper/10"
+                      }`
+                    }
                   >
                     {link.label}
-                  </a>
+                  </NavLink>
                 ))}
               </div>
 

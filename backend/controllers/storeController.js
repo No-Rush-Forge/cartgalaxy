@@ -1,11 +1,23 @@
 import pool from "../config/db.js";
 import supabase from "../config/supabase.js";
+import { getPlatformSettings } from "../services/platformSettingsService.js";
+import { ensureUserSubscription } from "../services/subscriptionService.js";
 // ==========================================
 // GET PUBLIC STORE
 // GET /api/store/:businessName
 // ==========================================
 export const getStore = async (req, res) => {
   try {
+    const platformSettings = await getPlatformSettings();
+    if (platformSettings.maintenanceMode) {
+      return res.status(503).json({
+        success: false,
+        maintenanceMode: true,
+        message:
+          "Storefronts are temporarily offline for scheduled maintenance. Please check back soon.",
+      });
+    }
+
     const { businessName } = req.params;
 
     const result = await pool.query(
@@ -109,7 +121,7 @@ export const getStoreProducts = async (req, res) => {
     // 1. Verify that the store exists and is published.
     const storeResult = await pool.query(
       `
-      SELECT store_id
+      SELECT store_id, owner_user_id
       FROM public.stores
       WHERE LOWER(TRIM(store_slug)) = LOWER(TRIM($1))
         AND status = 'Published'
@@ -126,8 +138,9 @@ export const getStoreProducts = async (req, res) => {
     }
 
     const storeId = storeResult.rows[0].store_id;
+    const ownerSub = await ensureUserSubscription(storeResult.rows[0].owner_user_id);
 
-    // 2. Retrieve only published products belonging to this store.
+    // 2. Retrieve only published products belonging to this store (capped by active plan limit).
     // Unavailable products remain visible with is_available = false.
     const productResult = await pool.query(
       `
@@ -151,8 +164,9 @@ export const getStoreProducts = async (req, res) => {
       WHERE p.store_id = $1
         AND p.status = 'Published'
       ORDER BY p.created_at DESC
+      LIMIT $2
       `,
-      [storeId],
+      [storeId, ownerSub.effectiveProductLimit],
     );
 
     const products = productResult.rows;
@@ -239,6 +253,15 @@ export const getStoreProducts = async (req, res) => {
 // ==========================================
 export const getMyStores = async (req, res) => {
   try {
+    const platformSettings = await getPlatformSettings();
+    if (!platformSettings.allowNewStores) {
+      return res.status(403).json({
+        success: false,
+        message:
+          "Creating new stores is currently paused by the administrator.",
+      });
+    }
+
     const ownerUserId = req.user.user_id;
 
     const result = await pool.query(
@@ -297,6 +320,15 @@ export const createStore = async (req, res) => {
   const client = await pool.connect();
 
   try {
+    const platformSettings = await getPlatformSettings();
+    if (!platformSettings.allowNewStores) {
+      return res.status(403).json({
+        success: false,
+        message:
+          "Creating new stores is currently paused by the administrator.",
+      });
+    }
+
     const ownerUserId = req.user.user_id;
 
     const {

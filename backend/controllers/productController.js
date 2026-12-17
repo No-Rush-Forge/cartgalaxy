@@ -3,6 +3,7 @@ import pool from "../config/db.js";
 import supabase from "../config/supabase.js";
 import { processProductImage } from "../utils/productImageUtils.js";
 import { recordModerationLog } from "../services/imageModerationService.js";
+import { ensureUserSubscription } from "../services/subscriptionService.js";
 
 const BUCKET_NAME = "product-images";
 const MAX_IMAGES_PER_PRODUCT = 3;
@@ -334,6 +335,26 @@ export const createProduct = async (req, res) => {
       });
     }
 
+    // Enforce effective product limit (10 on Free Forever/Expired, or active plan limit)
+    const subscription = await ensureUserSubscription(userId);
+    const productCountRes = await pool.query(
+      `SELECT COUNT(*)::INTEGER AS total
+       FROM products p
+       INNER JOIN stores s ON s.store_id = p.store_id
+       WHERE s.owner_user_id = $1`,
+      [userId],
+    );
+    const totalProducts = productCountRes.rows[0]?.total || 0;
+    if (totalProducts >= subscription.effectiveProductLimit) {
+      return res.status(403).json({
+        success: false,
+        message:
+          subscription.isFreeForever || subscription.isExpired
+            ? `You have reached the Free Forever limit of ${subscription.effectiveProductLimit} products. Claim the 30-day Free Plan or upgrade in Subscriptions to add more.`
+            : `You have reached your plan limit of ${subscription.effectiveProductLimit} products. Upgrade your plan in Subscriptions to add more.`,
+      });
+    }
+
     const categoryExists = await verifyCategory(category_id, storeId);
 
     if (!categoryExists) {
@@ -473,6 +494,8 @@ export const getProducts = async (req, res) => {
       });
     }
 
+    await ensureUserSubscription(userId);
+
     const pageNumber = Math.max(1, parseInt(page, 10) || 1);
     const limitNumber = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
 
@@ -590,6 +613,8 @@ export const getCategories = async (req, res) => {
       });
     }
 
+    await ensureUserSubscription(userId);
+
     const result = await pool.query(
       `
       SELECT
@@ -636,6 +661,8 @@ export const getManageCategories = async (req, res) => {
         message: "You do not have access to this store.",
       });
     }
+
+    await ensureUserSubscription(userId);
 
     const result = await pool.query(
       `
@@ -694,6 +721,8 @@ export const createCategory = async (req, res) => {
         message: "You do not have access to this store.",
       });
     }
+
+    await ensureUserSubscription(userId);
 
     const categoryName = name.trim();
 
@@ -793,6 +822,8 @@ export const updateCategory = async (req, res) => {
         message: "You do not have access to this store.",
       });
     }
+
+    const subscription = await ensureUserSubscription(userId);
 
     const existingResult = await pool.query(
       `
@@ -930,6 +961,8 @@ export const getProduct = async (req, res) => {
       });
     }
 
+    await ensureUserSubscription(userId);
+
     const result = await pool.query(
       `
       SELECT
@@ -994,6 +1027,8 @@ export const updateProduct = async (req, res) => {
       });
     }
 
+    const subscription = await ensureUserSubscription(userId);
+
     const existingResult = await pool.query(
       `
       SELECT *
@@ -1051,6 +1086,24 @@ export const updateProduct = async (req, res) => {
         success: false,
         message: "Invalid product status.",
       });
+    }
+
+    if (updatedStatus === "Published" && existing.status !== "Published") {
+      const publishedCountRes = await pool.query(
+        `SELECT COUNT(*)::INTEGER AS total
+         FROM products p
+         INNER JOIN stores s ON s.store_id = p.store_id
+         WHERE s.owner_user_id = $1
+           AND p.status = 'Published'`,
+        [userId],
+      );
+      const publishedCount = publishedCountRes.rows[0]?.total || 0;
+      if (publishedCount >= subscription.effectiveProductLimit) {
+        return res.status(403).json({
+          success: false,
+          message: `You can only have up to ${subscription.effectiveProductLimit} published products on your current plan. Upgrade in Subscriptions to publish more.`,
+        });
+      }
     }
 
     const result = await pool.query(
@@ -1129,6 +1182,8 @@ export const deleteProduct = async (req, res) => {
         message: "You do not have access to this store.",
       });
     }
+
+    await ensureUserSubscription(userId);
 
     await client.query("BEGIN");
 
@@ -1220,6 +1275,8 @@ export const addProductImages = async (req, res) => {
         message: "You do not have access to this store.",
       });
     }
+
+    await ensureUserSubscription(userId);
 
     const productResult = await pool.query(
       `
@@ -1323,6 +1380,8 @@ export const deleteProductImage = async (req, res) => {
         message: "You do not have access to this store.",
       });
     }
+
+    await ensureUserSubscription(userId);
 
     const imageResult = await pool.query(
       `
@@ -1456,6 +1515,8 @@ export const setPrimaryProductImage = async (req, res) => {
       });
     }
 
+    await ensureUserSubscription(userId);
+
     const imageResult = await client.query(
       `
       SELECT image_id
@@ -1555,6 +1616,8 @@ export const reorderProductImages = async (req, res) => {
         message: "You do not have access to this store.",
       });
     }
+
+    await ensureUserSubscription(userId);
 
     // Verify product exists and retrieve its images
     const imageResult = await client.query(

@@ -5,6 +5,10 @@ import { setDocumentFavicon } from "@/utils/favicon";
 
 const ROUTE_TITLES = {
   "/": "CartGalaxy | Build Your Online Store in Minutes",
+  "/features": "Features | CartGalaxy",
+  "/pricing": "Pricing | CartGalaxy",
+  "/about": "About | CartGalaxy",
+  "/contact": "Contact | CartGalaxy",
   "/login": "Login | CartGalaxy",
   "/signup": "Sign Up | CartGalaxy",
   "/forgot-password": "Forgot Password | CartGalaxy",
@@ -28,6 +32,9 @@ const ROUTE_TITLES = {
   "/customer/forgot-password": "Customer Password Recovery | CartGalaxy",
   "/customer/orders": "My Orders | CartGalaxy",
   "/customer/address": "Saved Delivery Address | CartGalaxy",
+  "/terms": "Terms of Service | CartGalaxy",
+  "/privacy": "Privacy Policy | CartGalaxy",
+  "/prohibited-items": "Prohibited Items Policy | CartGalaxy",
 };
 
 const MERCHANT_ROUTES = new Set([

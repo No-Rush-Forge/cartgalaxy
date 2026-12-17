@@ -31,6 +31,11 @@ const {domainName} = useContext(AuthContext)
               in your {domainName} dashboard and sent straight to your WhatsApp so you stay in full
               control of every sale.
             </p>
+            <p>
+              Developed by <strong>No Rush Forge</strong>, {domainName} is designed to stay fast,
+              mobile-friendly, and safe for every category of business — with verified email sign-ups,
+              automatic image optimization, and instant storefront publishing.
+            </p>
           </div>
         </div>
       </div>

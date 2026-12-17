@@ -61,9 +61,12 @@ export function AdminModeration() {
         if (data.counts) setCounts(data.counts);
       }
     } catch (error) {
-      toast.error(
-        error.response?.data?.message || "Failed to load image moderation queue."
-      );
+      const msg =
+        error.response?.data?.message ||
+        (error.response?.status
+          ? `Failed to load image moderation queue (HTTP ${error.response.status}).`
+          : error.message || "Failed to load image moderation queue.");
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

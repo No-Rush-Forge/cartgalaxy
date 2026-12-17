@@ -10,6 +10,12 @@ import PublicRoute from "./routes/PublicRoute";
 import AdminRoute from "./routes/AdminRoute";
 
 import LandingPage from "./pages/Home";
+import {
+  FeaturesPage,
+  PricingPage,
+  AboutPage,
+  ContactPage,
+} from "./pages/MarketingPages";
 import { Login } from "./pages/Login";
 import { Signup } from "./pages/Signup";
 import { ForgotPassword } from "./pages/ForgotPassword";
@@ -29,6 +35,7 @@ import { AdminOverview } from "@/pages/Admin/AdminOverview";
 import { AdminUsers } from "@/pages/Admin/AdminUsers";
 import { AdminStores } from "@/pages/Admin/AdminStores";
 import { AdminSubscriptions } from "@/pages/Admin/AdminSubscriptions";
+import { AdminSubscriptionPlans } from "@/pages/Admin/AdminSubscriptionPlans";
 import { AdminActivity } from "@/pages/Admin/AdminActivity";
 import { AdminModeration } from "@/pages/Admin/AdminModeration";
 import { AdminSettings } from "@/pages/Admin/AdminSettings";
@@ -38,6 +45,7 @@ import CustomerSignup from "./pages/customer/CustomerSignup";
 import CustomerForgotPassword from "./pages/customer/CustomerForgotPassword";
 import CustomerOrders from "./pages/customer/CustomerOrders";
 import CustomerAddress from "./pages/customer/CustomerAddress";
+import LegalPolicy from "./pages/LegalPolicy";
 import NotFound from "./pages/NotFound";
 
 function App() {
@@ -61,6 +69,13 @@ function App() {
         <Routes>
           {/* Public & Auth */}
           <Route path="/" element={<LandingPage />} />
+          <Route path="/features" element={<FeaturesPage />} />
+          <Route path="/pricing" element={<PricingPage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+          <Route path="/terms" element={<LegalPolicy type="terms" />} />
+          <Route path="/privacy" element={<LegalPolicy type="privacy" />} />
+          <Route path="/prohibited-items" element={<LegalPolicy type="prohibited" />} />
           <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
           <Route path="/signup" element={<PublicRoute><Signup /></PublicRoute>} />
           <Route path="/forgot-password" element={<PublicRoute><ForgotPassword /></PublicRoute>} />
@@ -83,6 +98,7 @@ function App() {
           <Route path="/admin/users" element={<AdminRoute><AdminUsers /></AdminRoute>} />
           <Route path="/admin/stores" element={<AdminRoute><AdminStores /></AdminRoute>} />
           <Route path="/admin/subscriptions" element={<AdminRoute><AdminSubscriptions /></AdminRoute>} />
+          <Route path="/admin/subscriptions/plans" element={<AdminRoute><AdminSubscriptionPlans /></AdminRoute>} />
           <Route path="/admin/activity" element={<AdminRoute><AdminActivity /></AdminRoute>} />
           <Route path="/admin/moderation" element={<AdminRoute><AdminModeration /></AdminRoute>} />
           <Route path="/admin/settings" element={<AdminRoute><AdminSettings /></AdminRoute>} />

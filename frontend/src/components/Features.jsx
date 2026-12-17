@@ -1,4 +1,14 @@
-import { Store, PackagePlus, Smartphone, MessageCircle, Users, Truck } from "lucide-react";
+import {
+  Store,
+  PackagePlus,
+  Smartphone,
+  MessageCircle,
+  Users,
+  Truck,
+  Palette,
+  ShieldCheck,
+  MapPin,
+} from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { useContext } from "react";
 import { AuthContext } from "../context/AuthContext";
@@ -33,6 +43,21 @@ const FEATURES = [
     icon: Truck,
     title: "Delivery, Pickup & Offline Pay",
     description: "Configure delivery charges, free-delivery thresholds, store pickup, and Cash, UPI, or Bank Transfer options.",
+  },
+  {
+    icon: Palette,
+    title: "Custom Brand Theme & Colors",
+    description: "Pick your preferred accent color and light or dark mode — automatically applied across your dashboard and storefront.",
+  },
+  {
+    icon: MapPin,
+    title: "Customer Accounts & Saved Addresses",
+    description: "Shoppers can sign up with email or mobile, save delivery addresses, and track every order in My Orders.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "OTP Verification & Image Safety",
+    description: "Email OTP verification protects registrations, while automated image optimization and safety checks keep every storefront clean.",
   },
 ];
 
