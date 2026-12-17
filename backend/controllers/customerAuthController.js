@@ -8,6 +8,7 @@ import {
   issueRegistrationOtp,
   verifyRegistrationOtp,
 } from "../services/registrationOtpService.js";
+import { getPlatformSettings } from "../services/platformSettingsService.js";
 
 // Generate a separate JWT for customers
 const generateCustomerToken = (customer) => {
@@ -28,6 +29,15 @@ const generateCustomerToken = (customer) => {
 // SEND CUSTOMER REGISTRATION OTP (when email is provided)
 export const sendCustomerRegisterOtp = async (req, res) => {
   try {
+    const platformSettings = await getPlatformSettings();
+    if (!platformSettings.allowRegistrations) {
+      return res.status(403).json({
+        success: false,
+        message:
+          "New registrations are currently paused by the administrator.",
+      });
+    }
+
     let { fullName, email, phone, password } = req.body;
 
     fullName = fullName?.trim();
@@ -154,6 +164,15 @@ export const registerCustomer = async (req, res) => {
           OR ($2::text IS NOT NULL AND phone = $2)`,
       [email, phone],
     );
+
+    const platformSettings = await getPlatformSettings();
+    if (!platformSettings.allowRegistrations) {
+      return res.status(403).json({
+        success: false,
+        message:
+          "New registrations are currently paused by the administrator.",
+      });
+    }
 
     if (existingCustomer.rows.length > 0) {
       return res.status(409).json({

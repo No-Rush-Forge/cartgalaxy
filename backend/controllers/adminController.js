@@ -5,33 +5,105 @@ import {
   moderateImageBuffer,
   sanitizeAndPrepareImage,
 } from "../services/imageModerationService.js";
+import {
+  ensurePlatformSettingsTable,
+  invalidatePlatformSettingsCache,
+} from "../services/platformSettingsService.js";
+import {
+  createSubscriptionPlan,
+  deleteSubscriptionPlan,
+  ensureSubscriptionTables,
+  getAllSubscriptionPlans,
+  updateSubscriptionPlan,
+} from "../services/subscriptionService.js";
 
 
 const getAdminUsers = async (req, res) => {
   try {
-    const result = await pool.query(`
-      SELECT
-        user_id,
-        full_name,
-        email,
-        phone,
-        country,
-        state,
-        city,
-        business_category,
-        role,
-        is_active,
-        created_at,
-        updated_at,
-        last_login
-      FROM users
-      ORDER BY created_at DESC
-    `);
+    const search = String(req.query.search || "").trim();
+    const role = String(req.query.role || "").trim().toLowerCase();
+    const status = String(req.query.status || "").trim().toLowerCase();
+    const category = String(req.query.category || "").trim();
+
+    const conditions = [];
+    const values = [];
+
+    if (search) {
+      values.push(`%${search}%`);
+      const idx = values.length;
+      conditions.push(
+        `(u.full_name ILIKE $${idx} OR u.email ILIKE $${idx} OR COALESCE(u.phone, '') ILIKE $${idx} OR COALESCE(u.city, '') ILIKE $${idx})`
+      );
+    }
+
+    if (role && role !== "all") {
+      values.push(role);
+      conditions.push(`LOWER(u.role) = $${values.length}`);
+    }
+
+    if (status === "active") {
+      conditions.push(`u.is_active = TRUE`);
+    } else if (status === "suspended" || status === "inactive") {
+      conditions.push(`u.is_active = FALSE`);
+    }
+
+    if (category && category !== "all") {
+      values.push(category);
+      conditions.push(`u.business_category = $${values.length}`);
+    }
+
+    const whereClause =
+      conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+
+    const [result, metaResult] = await Promise.all([
+      pool.query(
+        `
+        SELECT
+          u.user_id,
+          u.full_name,
+          u.email,
+          u.phone,
+          u.country,
+          u.state,
+          u.city,
+          u.business_category,
+          u.role,
+          u.is_active,
+          u.created_at,
+          u.updated_at,
+          u.last_login,
+          (SELECT COUNT(*)::INTEGER FROM stores s WHERE s.owner_user_id = u.user_id) AS store_count
+        FROM users u
+        ${whereClause}
+        ORDER BY u.created_at DESC
+        `,
+        values
+      ),
+      pool.query(`
+        SELECT
+          ARRAY(
+            SELECT DISTINCT business_category
+            FROM users
+            WHERE business_category IS NOT NULL AND TRIM(business_category) <> ''
+            ORDER BY business_category
+          ) AS categories,
+          ARRAY(
+            SELECT DISTINCT LOWER(role)
+            FROM users
+            WHERE role IS NOT NULL
+            ORDER BY LOWER(role)
+          ) AS roles
+      `),
+    ]);
 
     return res.status(200).json({
       success: true,
       message: "Users retrieved successfully.",
       data: result.rows,
+      filters: {
+        categories: metaResult.rows[0]?.categories || [],
+        roles: metaResult.rows[0]?.roles || ["user", "admin"],
+      },
     });
   } catch (error) {
     console.error("Get Admin Users Error:", error);
@@ -114,6 +186,67 @@ const updateUserRole = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to update user role.",
+    });
+  }
+};
+
+const updateUserStatus = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { is_active } = req.body;
+
+    if (typeof is_active !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "is_active must be a boolean.",
+      });
+    }
+
+    if (String(req.user.user_id) === String(userId) && !is_active) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot suspend your own account.",
+      });
+    }
+
+    const result = await pool.query(
+      `
+      UPDATE users
+      SET
+        is_active = $1,
+        updated_at = NOW()
+      WHERE user_id = $2
+      RETURNING
+        user_id,
+        full_name,
+        email,
+        role,
+        is_active,
+        updated_at
+      `,
+      [is_active, userId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: is_active
+        ? "User activated successfully."
+        : "User suspended successfully.",
+      data: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Update User Status Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update user status.",
     });
   }
 };
@@ -398,9 +531,969 @@ const rescanPendingModerationImages = async (req, res) => {
 };
 
 
+const getAdminStores = async (req, res) => {
+  try {
+    const search = String(req.query.search || "").trim();
+    const status = String(req.query.status || "").trim();
+    const category = String(req.query.category || "").trim();
+
+    const conditions = [];
+    const values = [];
+
+    if (search) {
+      values.push(`%${search}%`);
+      const idx = values.length;
+      conditions.push(
+        `(s.business_name ILIKE $${idx} OR COALESCE(s.store_slug, '') ILIKE $${idx} OR COALESCE(u.full_name, '') ILIKE $${idx} OR COALESCE(u.email, '') ILIKE $${idx} OR COALESCE(s.city, '') ILIKE $${idx})`
+      );
+    }
+
+    if (status && status.toLowerCase() !== "all") {
+      values.push(status);
+      conditions.push(`LOWER(s.status) = LOWER($${values.length})`);
+    }
+
+    if (category && category.toLowerCase() !== "all") {
+      values.push(category);
+      conditions.push(`s.business_category = $${values.length}`);
+    }
+
+    const whereClause =
+      conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+
+    const [result, metaResult] = await Promise.all([
+      pool.query(
+        `
+        SELECT
+          s.store_id,
+          s.owner_user_id,
+          s.business_name,
+          s.business_category,
+          s.phone,
+          s.email,
+          s.country,
+          s.state,
+          s.city,
+          s.store_slug,
+          s.status,
+          s.created_at,
+          s.updated_at,
+          u.full_name AS owner_name,
+          u.email AS owner_email,
+          (SELECT COUNT(*)::INTEGER FROM products p WHERE p.store_id = s.store_id) AS product_count,
+          (SELECT COUNT(*)::INTEGER FROM customer_orders o WHERE o.store_id = s.store_id) AS order_count
+        FROM stores s
+        LEFT JOIN users u ON u.user_id = s.owner_user_id
+        ${whereClause}
+        ORDER BY s.created_at DESC
+        `,
+        values
+      ),
+      pool.query(`
+        SELECT
+          ARRAY(
+            SELECT DISTINCT status
+            FROM stores
+            WHERE status IS NOT NULL AND TRIM(status) <> ''
+            ORDER BY status
+          ) AS statuses,
+          ARRAY(
+            SELECT DISTINCT business_category
+            FROM stores
+            WHERE business_category IS NOT NULL AND TRIM(business_category) <> ''
+            ORDER BY business_category
+          ) AS categories
+      `),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      message: "Stores retrieved successfully.",
+      data: result.rows,
+      filters: {
+        statuses: metaResult.rows[0]?.statuses || ["Published", "Draft", "Suspended"],
+        categories: metaResult.rows[0]?.categories || [],
+      },
+    });
+  } catch (error) {
+    console.error("Get Admin Stores Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve stores.",
+    });
+  }
+};
+
+let storeStatusMigrated = false;
+
+async function ensureStoreSuspendedStatus() {
+  if (storeStatusMigrated) return;
+
+  const colRes = await pool.query(
+    `SELECT data_type, udt_name
+     FROM information_schema.columns
+     WHERE table_schema = 'public'
+       AND table_name = 'stores'
+       AND column_name = 'status'
+     LIMIT 1`
+  );
+
+  const col = colRes.rows[0];
+  if (col?.data_type === "USER-DEFINED" && col.udt_name) {
+    await pool.query(
+      `ALTER TYPE "${col.udt_name}" ADD VALUE IF NOT EXISTS 'Suspended'`
+    );
+  } else {
+    await pool.query(`
+      DO $$
+      DECLARE r RECORD;
+      BEGIN
+        FOR r IN
+          SELECT conname
+          FROM pg_constraint
+          WHERE conrelid = 'public.stores'::regclass
+            AND contype = 'c'
+            AND pg_get_constraintdef(oid) ILIKE '%status%'
+        LOOP
+          EXECUTE format('ALTER TABLE public.stores DROP CONSTRAINT %I', r.conname);
+        END LOOP;
+      END $$;
+    `);
+    await pool.query(`
+      ALTER TABLE public.stores
+      ADD CONSTRAINT stores_status_check
+      CHECK (status IN ('Draft', 'Published', 'Suspended'))
+    `);
+  }
+
+  storeStatusMigrated = true;
+}
+
+const updateStoreStatus = async (req, res) => {
+  try {
+    const { storeId } = req.params;
+    const { status } = req.body;
+
+    const allowedStatuses = ["Published", "Draft", "Suspended"];
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid status. Allowed values: Published, Draft, Suspended.",
+      });
+    }
+
+    if (status === "Suspended") {
+      await ensureStoreSuspendedStatus();
+    }
+
+    const result = await pool.query(
+      `
+      UPDATE stores
+      SET
+        status = $1,
+        updated_at = NOW()
+      WHERE store_id = $2
+      RETURNING store_id, business_name, status, updated_at
+      `,
+      [status, storeId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Store not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Store status updated to ${status}.`,
+      data: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Update Store Status Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update store status.",
+    });
+  }
+};
+
+const getAdminActivity = async (req, res) => {
+  try {
+    await ensureModerationTable();
+
+    const typeFilter = String(req.query.type || "all").trim().toLowerCase();
+    const search = String(req.query.search || "").trim();
+    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 150);
+
+    const conditions = [];
+    const values = [];
+
+    if (typeFilter && typeFilter !== "all") {
+      values.push(typeFilter);
+      conditions.push(`type = $${values.length}`);
+    }
+
+    if (search) {
+      values.push(`%${search}%`);
+      const idx = values.length;
+      conditions.push(`(title ILIKE $${idx} OR description ILIKE $${idx})`);
+    }
+
+    const whereClause =
+      conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+
+    values.push(limit);
+
+    const result = await pool.query(
+      `
+      WITH all_events AS (
+        SELECT
+          'user-' || user_id::text AS id,
+          'user' AS type,
+          'New user registered' AS title,
+          full_name || ' (' || email || ')' AS description,
+          created_at
+        FROM users
+
+        UNION ALL
+
+        SELECT
+          'store-' || s.store_id::text AS id,
+          'store' AS type,
+          'Store ' || LOWER(COALESCE(s.status, 'created')) AS title,
+          s.business_name || COALESCE(' · ' || u.full_name, '') AS description,
+          s.created_at
+        FROM stores s
+        LEFT JOIN users u ON u.user_id = s.owner_user_id
+
+        UNION ALL
+
+        SELECT
+          'order-' || o.order_id::text AS id,
+          'order' AS type,
+          'Order ' || COALESCE(o.order_number, o.order_id::text) AS title,
+          COALESCE(o.customer_name, 'Customer') || ' ordered from ' || COALESCE(s.business_name, 'Store') AS description,
+          o.created_at
+        FROM customer_orders o
+        LEFT JOIN stores s ON s.store_id = o.store_id
+
+        UNION ALL
+
+        SELECT
+          'customer-' || customer_id::text AS id,
+          'account' AS type,
+          'New customer signed up' AS title,
+          full_name || COALESCE(' (' || COALESCE(email, phone) || ')', '') AS description,
+          created_at
+        FROM customers
+
+        UNION ALL
+
+        SELECT
+          'mod-' || log_id::text AS id,
+          'moderation' AS type,
+          'Image ' || REPLACE(status, '_', ' ') AS title,
+          REPLACE(upload_type, '_', ' ') || COALESCE(' · ' || reason, '') AS description,
+          created_at
+        FROM image_moderation_logs
+      )
+      SELECT id, type, title, description, created_at
+      FROM all_events
+      ${whereClause}
+      ORDER BY created_at DESC
+      LIMIT $${values.length}
+      `,
+      values
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Platform activity retrieved successfully.",
+      data: result.rows,
+    });
+  } catch (error) {
+    console.error("Get Admin Activity Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve platform activity.",
+    });
+  }
+};
+
+const getAdminSettings = async (req, res) => {
+  try {
+    await ensurePlatformSettingsTable();
+
+    const [settingsResult, adminResult] = await Promise.all([
+      pool.query(`SELECT * FROM platform_settings WHERE setting_id = 1 LIMIT 1`),
+      pool.query(
+        `SELECT user_id, full_name, email, role, created_at, last_login
+         FROM users
+         WHERE user_id = $1
+         LIMIT 1`,
+        [req.user.user_id]
+      ),
+    ]);
+
+    const row = settingsResult.rows[0] || {};
+    const admin = adminResult.rows[0] || {};
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        general: {
+          platformName: row.platform_name || "CartGalaxy",
+          supportEmail: row.support_email || "support@cartgalaxy.app",
+          platformStatus: row.platform_status || "Operational",
+        },
+        platform: {
+          allowRegistrations: row.allow_registrations ?? true,
+          allowNewStores: row.allow_new_stores ?? true,
+          maintenanceMode: row.maintenance_mode ?? false,
+        },
+        account: {
+          userId: admin.user_id || req.user.user_id,
+          role: admin.role || req.user.role || "admin",
+          createdAt: admin.created_at || null,
+          lastLogin: admin.last_login || null,
+        },
+      },
+    });
+  } catch (error) {
+    console.error("Get Admin Settings Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load platform settings.",
+    });
+  }
+};
+
+const updateAdminSettings = async (req, res) => {
+  try {
+    await ensurePlatformSettingsTable();
+
+    const { general, platform } = req.body || {};
+
+    const allowedStatuses = ["Operational", "Degraded", "Under Maintenance"];
+    if (general?.platformStatus && !allowedStatuses.includes(general.platformStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid platform status.",
+      });
+    }
+
+    const existing = await pool.query(
+      `SELECT * FROM platform_settings WHERE setting_id = 1 LIMIT 1`
+    );
+    const current = existing.rows[0] || {};
+
+    const nextPlatformName =
+      general?.platformName !== undefined
+        ? String(general.platformName).trim() || "CartGalaxy"
+        : current.platform_name || "CartGalaxy";
+
+    const nextSupportEmail =
+      general?.supportEmail !== undefined
+        ? String(general.supportEmail).trim() || "support@cartgalaxy.app"
+        : current.support_email || "support@cartgalaxy.app";
+
+    const nextPlatformStatus =
+      general?.platformStatus !== undefined
+        ? general.platformStatus
+        : current.platform_status || "Operational";
+
+    const nextAllowRegistrations =
+      typeof platform?.allowRegistrations === "boolean"
+        ? platform.allowRegistrations
+        : current.allow_registrations ?? true;
+
+    const nextAllowNewStores =
+      typeof platform?.allowNewStores === "boolean"
+        ? platform.allowNewStores
+        : current.allow_new_stores ?? true;
+
+    const nextMaintenanceMode =
+      typeof platform?.maintenanceMode === "boolean"
+        ? platform.maintenanceMode
+        : current.maintenance_mode ?? false;
+
+    const updated = await pool.query(
+      `UPDATE platform_settings
+       SET platform_name = $1,
+           support_email = $2,
+           platform_status = $3,
+           allow_registrations = $4,
+           allow_new_stores = $5,
+           maintenance_mode = $6,
+           updated_by = $7,
+           updated_at = NOW()
+       WHERE setting_id = 1
+       RETURNING *`,
+      [
+        nextPlatformName,
+        nextSupportEmail,
+        nextPlatformStatus,
+        nextAllowRegistrations,
+        nextAllowNewStores,
+        nextMaintenanceMode,
+        String(req.user.user_id),
+      ]
+    );
+
+    const row = updated.rows[0];
+    invalidatePlatformSettingsCache();
+    return res.status(200).json({
+      success: true,
+      message: "Platform settings saved successfully.",
+      data: {
+        general: {
+          platformName: row.platform_name,
+          supportEmail: row.support_email,
+          platformStatus: row.platform_status,
+        },
+        platform: {
+          allowRegistrations: row.allow_registrations,
+          allowNewStores: row.allow_new_stores,
+          maintenanceMode: row.maintenance_mode,
+        },
+      },
+    });
+  } catch (error) {
+    console.error("Update Admin Settings Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to save platform settings.",
+    });
+  }
+};
+
+const getAdminOverview = async (req, res) => {
+  try {
+    await ensureModerationTable();
+
+    const [
+      countsResult,
+      storeBreakdownResult,
+      recentUsersResult,
+      recentActivityResult,
+    ] = await Promise.all([
+      pool.query(`
+        SELECT
+          (SELECT COUNT(*)::INTEGER FROM users) AS total_users,
+          (SELECT COUNT(*)::INTEGER FROM stores) AS total_stores,
+          (SELECT COUNT(*)::INTEGER FROM customer_orders) AS total_orders,
+          (SELECT COUNT(*)::INTEGER FROM customers) AS total_customers,
+          (SELECT COUNT(*)::INTEGER FROM image_moderation_logs WHERE status = 'pending_review') AS pending_moderation
+      `),
+      pool.query(`
+        SELECT
+          COUNT(*) FILTER (WHERE status = 'Published')::INTEGER AS published_stores,
+          COUNT(*) FILTER (WHERE status = 'Draft')::INTEGER AS draft_stores,
+          COUNT(*) FILTER (WHERE status = 'Suspended')::INTEGER AS suspended_stores
+        FROM stores
+      `),
+      pool.query(`
+        SELECT user_id, full_name, email, is_active, created_at
+        FROM users
+        ORDER BY created_at DESC
+        LIMIT 4
+      `),
+      pool.query(`
+        WITH all_events AS (
+          SELECT
+            'user-' || user_id::text AS id,
+            'user' AS type,
+            'New user registered' AS title,
+            full_name || ' (' || email || ')' AS description,
+            created_at
+          FROM users
+
+          UNION ALL
+
+          SELECT
+            'store-' || s.store_id::text AS id,
+            'store' AS type,
+            'Store ' || LOWER(COALESCE(s.status, 'created')) AS title,
+            s.business_name AS description,
+            s.created_at
+          FROM stores s
+
+          UNION ALL
+
+          SELECT
+            'order-' || o.order_id::text AS id,
+            'order' AS type,
+            'Order ' || COALESCE(o.order_number, o.order_id::text) AS title,
+            COALESCE(o.customer_name, 'Customer') || ' ordered from ' || COALESCE(s.business_name, 'Store') AS description,
+            o.created_at
+          FROM customer_orders o
+          LEFT JOIN stores s ON s.store_id = o.store_id
+
+          UNION ALL
+
+          SELECT
+            'mod-' || log_id::text AS id,
+            'moderation' AS type,
+            'Image ' || REPLACE(status, '_', ' ') AS title,
+            REPLACE(upload_type, '_', ' ') || COALESCE(' · ' || reason, '') AS description,
+            created_at
+          FROM image_moderation_logs
+        )
+        SELECT id, type, title, description, created_at
+        FROM all_events
+        ORDER BY created_at DESC
+        LIMIT 6
+      `),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        stats: countsResult.rows[0] || {
+          total_users: 0,
+          total_stores: 0,
+          total_orders: 0,
+          total_customers: 0,
+          pending_moderation: 0,
+        },
+        storeBreakdown: storeBreakdownResult.rows[0] || {
+          published_stores: 0,
+          draft_stores: 0,
+          suspended_stores: 0,
+        },
+        recentUsers: recentUsersResult.rows,
+        recentActivity: recentActivityResult.rows,
+      },
+    });
+  } catch (error) {
+    console.error("Get Admin Overview Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load admin overview.",
+    });
+  }
+};
+
+const getAdminSubscriptions = async (req, res) => {
+  try {
+    await ensureSubscriptionTables();
+    const statusFilter = String(req.query.status || "all").trim();
+
+    const [requestsRes, subsRes, statsRes] = await Promise.all([
+      pool.query(
+        `SELECT
+           r.*,
+           u.full_name AS owner_name,
+           u.email AS owner_email
+         FROM subscription_payment_requests r
+         LEFT JOIN users u ON u.user_id::text = r.user_id
+         WHERE ($1 = 'all' OR r.status = $1)
+           AND r.status <> 'expired'
+         ORDER BY
+           CASE WHEN r.status = 'pending_verification' THEN 0 ELSE 1 END,
+           r.created_at DESC
+         LIMIT 100`,
+        [statusFilter]
+      ),
+      pool.query(
+        `SELECT
+           s.*,
+           u.full_name AS owner_name,
+           u.email AS owner_email
+         FROM user_subscriptions s
+         LEFT JOIN users u ON u.user_id::text = s.user_id
+         ORDER BY s.updated_at DESC
+         LIMIT 100`
+      ),
+      pool.query(`
+        SELECT
+          (SELECT COUNT(*)::INTEGER FROM user_subscriptions WHERE expires_at > NOW() AND amount_inr > 0) AS active_paid,
+          (SELECT COUNT(*)::INTEGER FROM user_subscriptions WHERE expires_at > NOW() AND amount_inr = 0) AS trial_users,
+          (SELECT COUNT(*)::INTEGER FROM user_subscriptions WHERE expires_at <= NOW()) AS expired_users,
+          (SELECT COUNT(*)::INTEGER FROM subscription_payment_requests WHERE status = 'pending_verification') AS pending_verifications,
+          (SELECT COALESCE(SUM(amount_inr), 0)::INTEGER FROM subscription_payment_requests WHERE status = 'approved') AS total_revenue
+      `),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        requests: requestsRes.rows,
+        subscriptions: subsRes.rows,
+        stats: statsRes.rows[0] || {
+          active_paid: 0,
+          trial_users: 0,
+          expired_users: 0,
+          pending_verifications: 0,
+          total_revenue: 0,
+        },
+      },
+    });
+  } catch (error) {
+    console.error("Get Admin Subscriptions Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load subscriptions.",
+    });
+  }
+};
+
+const approveAdminSubscription = async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await ensureSubscriptionTables();
+    const { requestId } = req.params;
+    const { adminNote } = req.body || {};
+
+    await client.query("BEGIN");
+
+    const reqRes = await client.query(
+      `SELECT * FROM subscription_payment_requests WHERE request_id = $1 FOR UPDATE`,
+      [requestId]
+    );
+
+    if (reqRes.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({
+        success: false,
+        message: "Payment request not found.",
+      });
+    }
+
+    const paymentReq = reqRes.rows[0];
+    if (paymentReq.status !== "pending_verification") {
+      await client.query("ROLLBACK");
+      return res.status(400).json({
+        success: false,
+        message: "Only pending verification requests can be approved.",
+      });
+    }
+
+    await client.query(
+      `UPDATE subscription_payment_requests
+       SET status = 'approved',
+           admin_note = $1,
+           reviewed_by = $2,
+           reviewed_at = NOW()
+       WHERE request_id = $3`,
+      [adminNote || "Verified & approved", String(req.user.user_id), requestId]
+    );
+
+    await client.query(
+      `INSERT INTO user_subscriptions (
+         user_id, plan_id, plan_name, amount_inr, product_limit, status, starts_at, expires_at, updated_at
+       )
+       VALUES (
+         $1, $2, $3, $4, $5, 'active', NOW(),
+         (((NOW() AT TIME ZONE 'Asia/Kolkata')::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata') + ($6 || ' days')::INTERVAL,
+         NOW()
+       )
+       ON CONFLICT (user_id) DO UPDATE SET
+         plan_id = EXCLUDED.plan_id,
+         plan_name = EXCLUDED.plan_name,
+         amount_inr = EXCLUDED.amount_inr,
+         product_limit = EXCLUDED.product_limit,
+         status = 'active',
+         starts_at = NOW(),
+         expires_at = CASE
+           WHEN user_subscriptions.expires_at IS NOT NULL
+             AND user_subscriptions.expires_at > NOW()
+             AND user_subscriptions.amount_inr > 0
+             THEN user_subscriptions.expires_at + ($6 || ' days')::INTERVAL
+           ELSE (((NOW() AT TIME ZONE 'Asia/Kolkata')::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata') + ($6 || ' days')::INTERVAL
+         END,
+         updated_at = NOW()`,
+      [
+        paymentReq.user_id,
+        paymentReq.plan_id,
+        paymentReq.plan_name,
+        paymentReq.amount_inr,
+        paymentReq.product_limit,
+        paymentReq.duration_days,
+      ]
+    );
+
+    await client.query("COMMIT");
+
+    return res.status(200).json({
+      success: true,
+      message: "Payment verified and subscription activated.",
+    });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("Approve Admin Subscription Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to approve subscription.",
+    });
+  } finally {
+    client.release();
+  }
+};
+
+const rejectAdminSubscription = async (req, res) => {
+  try {
+    await ensureSubscriptionTables();
+    const { requestId } = req.params;
+    const { adminNote } = req.body || {};
+
+    const result = await pool.query(
+      `UPDATE subscription_payment_requests
+       SET status = 'rejected',
+           admin_note = $1,
+           reviewed_by = $2,
+           reviewed_at = NOW()
+       WHERE request_id = $3 AND status = 'pending_verification'
+       RETURNING *`,
+      [
+        adminNote || "Payment could not be verified in bank records.",
+        String(req.user.user_id),
+        requestId,
+      ]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Pending payment request not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Payment request rejected.",
+      data: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Reject Admin Subscription Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to reject payment request.",
+    });
+  }
+};
+
+const getAdminSubscriptionPlans = async (req, res) => {
+  try {
+    const plans = await getAllSubscriptionPlans();
+    return res.status(200).json({
+      success: true,
+      data: plans,
+    });
+  } catch (error) {
+    console.error("Get Admin Subscription Plans Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load subscription plans.",
+    });
+  }
+};
+
+const createAdminSubscriptionPlan = async (req, res) => {
+  try {
+    const plan = await createSubscriptionPlan(req.body || {});
+    return res.status(201).json({
+      success: true,
+      message: "Subscription plan created successfully.",
+      data: plan,
+    });
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+    }
+    console.error("Create Admin Subscription Plan Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to create subscription plan.",
+    });
+  }
+};
+
+const updateAdminSubscriptionPlan = async (req, res) => {
+  try {
+    const { planId } = req.params;
+    const plan = await updateSubscriptionPlan(planId, req.body || {});
+    return res.status(200).json({
+      success: true,
+      message: "Subscription plan updated successfully.",
+      data: plan,
+    });
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+    }
+    console.error("Update Admin Subscription Plan Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update subscription plan.",
+    });
+  }
+};
+
+const deleteAdminSubscriptionPlan = async (req, res) => {
+  try {
+    const { planId } = req.params;
+    const result = await deleteSubscriptionPlan(planId);
+    return res.status(200).json({
+      success: true,
+      message: "Subscription plan deleted successfully.",
+      data: result,
+    });
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+    }
+    console.error("Delete Admin Subscription Plan Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete subscription plan.",
+    });
+  }
+};
+
+const getExpiringSubscriptions = async (req, res) => {
+  try {
+    await ensureSubscriptionTables();
+
+    const result = await pool.query(
+      `SELECT
+         s.subscription_id,
+         s.user_id,
+         s.plan_id,
+         s.plan_name,
+         s.amount_inr,
+         s.product_limit,
+         s.status,
+         s.expires_at,
+         CEIL(EXTRACT(EPOCH FROM (s.expires_at - NOW())) / 86400.0)::INTEGER AS days_remaining,
+         u.full_name AS owner_name,
+         u.email AS owner_email,
+         u.phone AS owner_phone,
+         st.business_name AS store_name,
+         st.phone AS store_phone,
+         COALESCE(
+           (
+             SELECT json_agg(
+               json_build_object(
+                 'milestone_days', r.milestone_days,
+                 'sent_at', r.sent_at
+               )
+               ORDER BY r.milestone_days DESC
+             )
+             FROM subscription_expiry_reminders r
+             WHERE r.user_id = s.user_id
+               AND r.subscription_expires_at = s.expires_at
+           ),
+           '[]'::json
+         ) AS sent_reminders
+       FROM user_subscriptions s
+       LEFT JOIN users u ON u.user_id::text = s.user_id
+       LEFT JOIN LATERAL (
+         SELECT business_name, phone
+         FROM stores
+         WHERE owner_user_id::text = s.user_id
+         ORDER BY created_at ASC
+         LIMIT 1
+       ) st ON TRUE
+       WHERE s.plan_id <> 'free-forever'
+         AND s.expires_at IS NOT NULL
+         AND s.expires_at <= NOW() + INTERVAL '16 days'
+         AND s.expires_at >= NOW() - INTERVAL '7 days'
+       ORDER BY s.expires_at ASC`
+    );
+
+    return res.status(200).json({
+      success: true,
+      data: result.rows,
+    });
+  } catch (error) {
+    console.error("Get Expiring Subscriptions Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load expiring subscriptions.",
+    });
+  }
+};
+
+const markExpiryReminderSent = async (req, res) => {
+  try {
+    await ensureSubscriptionTables();
+    const { userId } = req.params;
+    const { milestoneDays, expiresAt } = req.body || {};
+
+    const milestone = Number(milestoneDays);
+    if (![15, 10, 7, 3, 1].includes(milestone)) {
+      return res.status(400).json({
+        success: false,
+        message: "Milestone must be one of 15, 10, 7, 3, or 1 days.",
+      });
+    }
+
+    if (!expiresAt) {
+      return res.status(400).json({
+        success: false,
+        message: "Subscription expiry timestamp is required.",
+      });
+    }
+
+    const inserted = await pool.query(
+      `INSERT INTO subscription_expiry_reminders (
+         user_id, subscription_expires_at, milestone_days, channel, sent_by
+       )
+       VALUES ($1, $2::timestamptz, $3, 'whatsapp', $4)
+       ON CONFLICT (user_id, subscription_expires_at, milestone_days)
+       DO UPDATE SET sent_at = NOW(), sent_by = EXCLUDED.sent_by
+       RETURNING *`,
+      [String(userId), expiresAt, milestone, String(req.user.user_id)]
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: `${milestone}-day WhatsApp reminder marked as sent.`,
+      data: inserted.rows[0],
+    });
+  } catch (error) {
+    console.error("Mark Expiry Reminder Sent Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to save reminder status.",
+    });
+  }
+};
+
 export { 
   getAdminUsers,
   updateUserRole,
+  updateUserStatus,
+  getAdminStores,
+  updateStoreStatus,
+  getAdminActivity,
+  getAdminSettings,
+  updateAdminSettings,
+  getAdminOverview,
+  getAdminSubscriptions,
+  approveAdminSubscription,
+  rejectAdminSubscription,
+  getExpiringSubscriptions,
+  markExpiryReminderSent,
+  getAdminSubscriptionPlans,
+  createAdminSubscriptionPlan,
+  updateAdminSubscriptionPlan,
+  deleteAdminSubscriptionPlan,
   getModerationImages,
   approveModerationImage,
   removeModerationImage,

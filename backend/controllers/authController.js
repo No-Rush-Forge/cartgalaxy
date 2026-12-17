@@ -8,9 +8,18 @@ import {
   issueRegistrationOtp,
   verifyRegistrationOtp,
 } from "../services/registrationOtpService.js";
+import { getPlatformSettings } from "../services/platformSettingsService.js";
 
 const sendRegisterOtp = async (req, res) => {
   try {
+    const platformSettings = await getPlatformSettings();
+    if (!platformSettings.allowRegistrations) {
+      return res.status(403).json({
+        success: false,
+        message:
+          "New registrations are currently paused by the administrator.",
+      });
+    }
     const fullName = String(req.body?.fullName || "").trim();
     const password = String(req.body?.password || "");
     const emailValidation = await validateEmailAddress(req.body?.email);
@@ -93,6 +102,15 @@ const registerUser = async (req, res) => {
     }
 
     // Check if email already exists
+    const platformSettings = await getPlatformSettings();
+    if (!platformSettings.allowRegistrations) {
+      return res.status(403).json({
+        success: false,
+        message:
+          "New registrations are currently paused by the administrator.",
+      });
+    }
+
     const existingUser = await pool.query(
       "SELECT user_id FROM users WHERE LOWER(email) = $1",
       [emailValidation.email],
@@ -184,6 +202,13 @@ const loginUser = async (req, res) => {
     }
 
     const user = result.rows[0];
+
+    if (user.is_active === false) {
+      return res.status(403).json({
+        success: false,
+        message: "Your account has been suspended. Please contact support.",
+      });
+    }
 
     // Compare password
     const isMatch = await bcrypt.compare(password, user.password_hash);

@@ -5,11 +5,11 @@ import cartGalaxyFullLogo from "@/assets/cartgalaxy-logo-full.jpg";
 
 
 const QUICK_LINKS = [
-  { label: "Home", href: "#home" },
-  { label: "Features", href: "#features" },
-  { label: "Pricing", href: "#pricing" },
-  { label: "About", href: "#about" },
-  { label: "Contact", href: "#contact" },
+  { label: "Home", to: "/" },
+  { label: "Features", to: "/features" },
+  { label: "Pricing", to: "/pricing" },
+  { label: "About", to: "/about" },
+  { label: "Contact", to: "/contact" },
 ];
 
 const SOCIALS = [
@@ -57,15 +57,48 @@ const Footer = () => {
               </p>
               <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
                 {QUICK_LINKS.map((link) => (
-                  <li key={link.href}>
-                    <a
-                      href={link.href}
+                  <li key={link.to}>
+                    <NavLink
+                      to={link.to}
+                      end={link.to === "/"}
                       className="text-sm text-ink-light transition-colors hover:text-ink dark:text-paper/65 dark:hover:text-paper"
                     >
                       {link.label}
-                    </a>
+                    </NavLink>
                   </li>
                 ))}
+              </ul>
+            </div>
+
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-ink/45 dark:text-paper/45">
+                Legal
+              </p>
+              <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+                <li>
+                  <NavLink
+                    to="/terms"
+                    className="text-sm text-ink-light transition-colors hover:text-ink dark:text-paper/65 dark:hover:text-paper"
+                  >
+                    Terms
+                  </NavLink>
+                </li>
+                <li>
+                  <NavLink
+                    to="/privacy"
+                    className="text-sm text-ink-light transition-colors hover:text-ink dark:text-paper/65 dark:hover:text-paper"
+                  >
+                    Privacy
+                  </NavLink>
+                </li>
+                <li>
+                  <NavLink
+                    to="/prohibited-items"
+                    className="text-sm text-ink-light transition-colors hover:text-ink dark:text-paper/65 dark:hover:text-paper"
+                  >
+                    Prohibited Items
+                  </NavLink>
+                </li>
               </ul>
             </div>
 

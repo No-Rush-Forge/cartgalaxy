@@ -94,6 +94,56 @@ export const AuthContextProvider = ({ children }) => {
     };
   }, [token, backendUrl, applySavedPreferences]);
 
+  // Keep auth state synchronized across all open browser tabs.
+  useEffect(() => {
+    const handleStorageChange = (event) => {
+      if (event.key !== "token" && event.key !== "user" && event.key !== null) {
+        return;
+      }
+
+      const nextToken = localStorage.getItem("token") || "";
+      let nextUser = null;
+      try {
+        const raw = localStorage.getItem("user");
+        nextUser = raw ? JSON.parse(raw) : null;
+      } catch {
+        nextUser = null;
+      }
+
+      if (!nextToken) {
+        if (token) {
+          setToken("");
+          setUser(null);
+          setStoreLogoUrl("");
+          clearTemporaryTheme();
+          toast("You were logged out in another tab.");
+          navigate("/login");
+        }
+        return;
+      }
+
+      if (nextToken !== token) {
+        const prevToken = token;
+        setToken(nextToken);
+        setUser(nextUser);
+        if (prevToken) {
+          toast("Account switched in another tab.");
+          navigate("/dashboard");
+        }
+        return;
+      }
+
+      if (event.key === "user") {
+        setUser(nextUser);
+      }
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+    };
+  }, [token, navigate, clearTemporaryTheme]);
+
   // Login
   const login = async (e) => {
     e.preventDefault();
@@ -401,9 +451,41 @@ GET PROFILE
   ========================================
   */
 
+  const sendPasswordChangeOtp = async (currentPassword, newPassword) => {
+    try {
+      setLoading(true);
+
+      const res = await axios.post(
+        `${backendUrl}/api/users/password/send-otp`,
+        {
+          currentPassword,
+          newPassword,
+        },
+        authConfig(),
+      );
+
+      if (!res.data.success) {
+        toast.error(res.data.message);
+        return false;
+      }
+
+      toast.success(res.data.message || "Verification OTP sent to your email.");
+      return true;
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message ||
+        "Failed to send verification OTP.",
+      );
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const changePassword = async (
     currentPassword,
     newPassword,
+    otp,
   ) => {
     try {
       setLoading(true);
@@ -413,6 +495,7 @@ GET PROFILE
         {
           currentPassword,
           newPassword,
+          otp,
         },
         authConfig(),
       );
@@ -709,6 +792,7 @@ GET PROFILE
 
     getProfile,
     updateProfile,
+    sendPasswordChangeOtp,
     changePassword,
 
     uploadProfilePicture,

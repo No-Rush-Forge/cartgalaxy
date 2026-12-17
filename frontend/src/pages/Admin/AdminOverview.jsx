@@ -1,57 +1,191 @@
-import { Users, Store, CreditCard, IndianRupee } from "lucide-react";
+import { useCallback, useContext, useEffect, useState } from "react";
+import axios from "axios";
+import toast from "react-hot-toast";
+import { Users, Store, ShoppingBag, UserCheck, ShieldAlert } from "lucide-react";
+import { Link } from "react-router-dom";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { AdminActivityList } from "@/components/admin/AdminActivityList";
 import { SummaryCard } from "@/components/SummaryCard";
 import { SectionCard } from "@/components/SectionCard";
 import { StatusBadge } from "@/components/StatusBadge";
-import { mockUsers, mockStores, mockAdminActivity, platformStats } from "@/data/adminData";
+import { AuthContext } from "@/context/AuthContext";
 
 export function AdminOverview() {
-  const recentUsers = [...mockUsers]
-    .sort((a, b) => new Date(b.joined) - new Date(a.joined))
-    .slice(0, 4);
+  const { token, backendUrl } = useContext(AuthContext);
 
-  const activeStores = mockStores.filter((s) => s.status === "Active").length;
-  const suspendedStores = mockStores.filter((s) => s.status === "Suspended").length;
+  const [stats, setStats] = useState({
+    total_users: 0,
+    total_stores: 0,
+    total_orders: 0,
+    total_customers: 0,
+    pending_moderation: 0,
+  });
+  const [storeBreakdown, setStoreBreakdown] = useState({
+    published_stores: 0,
+    draft_stores: 0,
+    suspended_stores: 0,
+  });
+  const [recentUsers, setRecentUsers] = useState([]);
+  const [recentActivity, setRecentActivity] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchOverview = useCallback(async () => {
+    if (!token) return;
+    try {
+      setLoading(true);
+      const { data } = await axios.get(`${backendUrl}/api/admin/overview`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (data.success && data.data) {
+        if (data.data.stats) setStats(data.data.stats);
+        if (data.data.storeBreakdown) {
+          setStoreBreakdown(data.data.storeBreakdown);
+        }
+        setRecentUsers(data.data.recentUsers || []);
+        setRecentActivity(
+          (data.data.recentActivity || []).map((item) => ({
+            ...item,
+            time: item.created_at
+              ? new Date(item.created_at).toLocaleString()
+              : "",
+          }))
+        );
+      }
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Failed to load admin overview."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [backendUrl, token]);
+
+  useEffect(() => {
+    fetchOverview();
+  }, [fetchOverview]);
 
   return (
-    <AdminLayout title="Overview" subtitle="What's happening across CartGalaxy right now.">
+    <AdminLayout
+      title="Overview"
+      subtitle="What's happening across CartGalaxy right now."
+    >
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        <SummaryCard icon={Users} title="Total Users" value={platformStats.totalUsers} />
-        <SummaryCard icon={Store} title="Total Stores" value={platformStats.totalStores} />
-        <SummaryCard icon={CreditCard} title="Active Subscriptions" value={platformStats.activeSubscriptions} tone="gold" />
-        <SummaryCard icon={IndianRupee} title="Platform Revenue" value={platformStats.platformRevenue} />
+        <SummaryCard
+          icon={Users}
+          title="Store Owners"
+          value={loading ? "—" : stats.total_users}
+        />
+        <SummaryCard
+          icon={Store}
+          title="Total Stores"
+          value={loading ? "—" : stats.total_stores}
+        />
+        <SummaryCard
+          icon={ShoppingBag}
+          title="Total Orders"
+          value={loading ? "—" : stats.total_orders}
+          tone="gold"
+        />
+        <SummaryCard
+          icon={UserCheck}
+          title="Customers"
+          value={loading ? "—" : stats.total_customers}
+        />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 lg:col-span-2">
-          <AdminActivityList items={mockAdminActivity} title="Recent Platform Activity" />
+          <AdminActivityList
+            items={recentActivity}
+            title="Recent Platform Activity"
+            emptyMessage={
+              loading
+                ? "Loading recent platform activity..."
+                : "No platform activity recorded yet."
+            }
+          />
         </div>
 
         <div className="space-y-6">
-          <SectionCard title="Recent Users" description="Newest sign-ups across the platform.">
-            <div className="space-y-3">
-              {recentUsers.map((user) => (
-                <div key={user.id} className="flex items-center justify-between gap-3 text-sm">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-ink dark:text-paper">{user.name}</p>
-                    <p className="truncate text-xs text-ink-light dark:text-paper/55">{user.joined}</p>
+          <SectionCard
+            title="Recent Users"
+            description="Newest sign-ups across the platform."
+          >
+            {loading ? (
+              <p className="text-xs text-ink-light dark:text-paper/55">
+                Loading users...
+              </p>
+            ) : recentUsers.length === 0 ? (
+              <p className="text-xs text-ink-light dark:text-paper/55">
+                No users registered yet.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {recentUsers.map((user) => (
+                  <div
+                    key={user.user_id}
+                    className="flex items-center justify-between gap-3 text-sm"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-ink dark:text-paper">
+                        {user.full_name}
+                      </p>
+                      <p className="truncate text-xs text-ink-light dark:text-paper/55">
+                        {user.created_at
+                          ? new Date(user.created_at).toLocaleDateString()
+                          : "—"}
+                      </p>
+                    </div>
+                    <StatusBadge
+                      status={user.is_active ? "Active" : "Suspended"}
+                    />
                   </div>
-                  <StatusBadge status={user.status} />
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </SectionCard>
 
-          <SectionCard title="Store Overview" description="Store status across the platform.">
+          <SectionCard
+            title="Store Overview"
+            description="Store status across the platform."
+          >
             <div className="space-y-2.5">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-ink-light dark:text-paper/60">Active Stores</span>
-                <span className="font-mono font-semibold text-ink dark:text-paper">{activeStores}</span>
+                <span className="text-ink-light dark:text-paper/60">
+                  Published Stores
+                </span>
+                <span className="font-mono font-semibold text-ink dark:text-paper">
+                  {loading ? "—" : storeBreakdown.published_stores}
+                </span>
               </div>
               <div className="flex items-center justify-between text-sm">
-                <span className="text-ink-light dark:text-paper/60">Suspended Stores</span>
-                <span className="font-mono font-semibold text-ink dark:text-paper">{suspendedStores}</span>
+                <span className="text-ink-light dark:text-paper/60">
+                  Draft Stores
+                </span>
+                <span className="font-mono font-semibold text-ink dark:text-paper">
+                  {loading ? "—" : storeBreakdown.draft_stores}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-ink-light dark:text-paper/60">
+                  Suspended Stores
+                </span>
+                <span className="font-mono font-semibold text-ink dark:text-paper">
+                  {loading ? "—" : storeBreakdown.suspended_stores}
+                </span>
+              </div>
+              <div className="flex items-center justify-between border-t border-dashed border-ink/10 pt-2.5 text-sm dark:border-paper/10">
+                <Link
+                  to="/admin/moderation"
+                  className="inline-flex items-center gap-1.5 text-ink-light hover:text-teal-600 dark:text-paper/60 dark:hover:text-teal-200"
+                >
+                  <ShieldAlert className="h-3.5 w-3.5" />
+                  Pending Image Reviews
+                </Link>
+                <span className="font-mono font-semibold text-ink dark:text-paper">
+                  {loading ? "—" : stats.pending_moderation}
+                </span>
               </div>
             </div>
           </SectionCard>
@@ -60,3 +194,5 @@ export function AdminOverview() {
     </AdminLayout>
   );
 }
+
+export default AdminOverview;

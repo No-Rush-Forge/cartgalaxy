@@ -1,31 +1,147 @@
-import { useState } from "react";
-import { Search, Eye, Ban, CheckCircle2 } from "lucide-react";
+import { useCallback, useContext, useEffect, useState } from "react";
+import axios from "axios";
+import toast from "react-hot-toast";
+import {
+  Search,
+  Eye,
+  Ban,
+  CheckCircle2,
+  RefreshCw,
+  X,
+  ExternalLink,
+  Package,
+  ShoppingBag,
+  Mail,
+  Phone,
+  MapPin,
+} from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { AdminTable } from "@/components/admin/AdminTable";
 import { StatusBadge } from "@/components/StatusBadge";
-import { mockStores } from "@/data/adminData";
+import { AuthContext } from "@/context/AuthContext";
 
 const inputClass =
   "w-full rounded-xl border border-ink/10 bg-transparent px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/35 transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-paper/15 dark:text-paper dark:placeholder:text-paper/30";
 
-export function AdminStores() {
-  const [stores, setStores] = useState(mockStores);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All Status");
+const selectClass =
+  "w-full rounded-xl border border-ink/10 bg-paper px-3.5 py-2.5 text-sm text-ink transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-paper/15 dark:bg-night-card dark:text-paper sm:w-auto";
 
-  const filtered = stores.filter((store) => {
-    const term = search.toLowerCase();
-    const matchesSearch = store.name.toLowerCase().includes(term) || store.owner.toLowerCase().includes(term);
-    const matchesStatus = statusFilter === "All Status" || store.status === statusFilter;
-    return matchesSearch && matchesStatus;
+const STORE_STATUS_OPTIONS = ["Published", "Draft", "Suspended"];
+
+const STATUS_SELECT_STYLES = {
+  Published:
+    "border-teal-500/30 bg-teal-500/10 text-teal-700 dark:border-teal-400/30 dark:bg-teal-500/15 dark:text-teal-200",
+  Draft:
+    "border-ink/15 bg-ink/5 text-ink dark:border-paper/20 dark:bg-paper/10 dark:text-paper",
+  Suspended:
+    "border-red-500/30 bg-red-500/10 text-red-600 dark:border-red-400/30 dark:bg-red-500/15 dark:text-red-300",
+};
+
+export function AdminStores() {
+  const { token, backendUrl } = useContext(AuthContext);
+
+  const [stores, setStores] = useState([]);
+  const [filterOptions, setFilterOptions] = useState({
+    statuses: STORE_STATUS_OPTIONS,
+    categories: [],
   });
 
-  const toggleStatus = (id) =>
-    setStores((prev) =>
-      prev.map((store) =>
-        store.id === id ? { ...store, status: store.status === "Active" ? "Suspended" : "Active" } : store
-      )
-    );
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+
+  const [loading, setLoading] = useState(true);
+  const [busyStoreId, setBusyStoreId] = useState(null);
+  const [selectedStore, setSelectedStore] = useState(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const fetchStores = useCallback(async () => {
+    if (!token) return;
+    try {
+      setLoading(true);
+      const { data } = await axios.get(`${backendUrl}/api/admin/stores`, {
+        params: {
+          search: debouncedSearch || undefined,
+          status: statusFilter !== "all" ? statusFilter : undefined,
+          category: categoryFilter !== "all" ? categoryFilter : undefined,
+        },
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (data.success) {
+        setStores(data.data || []);
+        if (data.filters) {
+          const mergedStatuses = Array.from(
+            new Set([...(data.filters.statuses || []), ...STORE_STATUS_OPTIONS])
+          );
+          setFilterOptions({
+            statuses: mergedStatuses,
+            categories: data.filters.categories || [],
+          });
+        }
+      }
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Failed to load platform stores."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [backendUrl, categoryFilter, debouncedSearch, statusFilter, token]);
+
+  useEffect(() => {
+    fetchStores();
+  }, [fetchStores]);
+
+  const handleStatusChange = async (store, nextStatus) => {
+    if (nextStatus === store.status) return;
+    try {
+      setBusyStoreId(store.store_id);
+      const { data } = await axios.patch(
+        `${backendUrl}/api/admin/stores/${store.store_id}/status`,
+        { status: nextStatus },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      if (data.success) {
+        toast.success(data.message || `Store status updated to ${nextStatus}.`);
+        setStores((prev) =>
+          prev.map((s) =>
+            s.store_id === store.store_id ? { ...s, status: nextStatus } : s
+          )
+        );
+        if (selectedStore?.store_id === store.store_id) {
+          setSelectedStore((prev) =>
+            prev ? { ...prev, status: nextStatus } : null
+          );
+        }
+      }
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Failed to update store status."
+      );
+    } finally {
+      setBusyStoreId(null);
+    }
+  };
+
+  const hasActiveFilters =
+    search.trim() !== "" ||
+    statusFilter !== "all" ||
+    categoryFilter !== "all";
+
+  const clearFilters = () => {
+    setSearch("");
+    setStatusFilter("all");
+    setCategoryFilter("all");
+  };
 
   return (
     <AdminLayout title="Stores" subtitle="Every store registered on CartGalaxy.">
@@ -35,61 +151,306 @@ export function AdminStores() {
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/35 dark:text-paper/35" />
             <input
               className={`${inputClass} pl-10`}
-              placeholder="Search by store or owner"
+              placeholder="Search by store, slug, owner, or city"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <select className={`${inputClass} w-full sm:w-auto`} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-            {["All Status", "Active", "Suspended"].map((status) => (
+
+          <select
+            className={selectClass}
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="all">All Statuses</option>
+            {filterOptions.statuses.map((status) => (
               <option key={status} value={status}>
                 {status}
               </option>
             ))}
           </select>
+
+          {filterOptions.categories.length > 0 && (
+            <select
+              className={selectClass}
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+            >
+              <option value="all">All Categories</option>
+              {filterOptions.categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <button
+            type="button"
+            onClick={fetchStores}
+            disabled={loading}
+            aria-label="Refresh stores"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-ink/10 px-3 py-2.5 text-xs font-semibold text-ink/70 transition hover:bg-ink/5 disabled:opacity-50 dark:border-paper/15 dark:text-paper/75 dark:hover:bg-paper/10"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+            />
+            Refresh
+          </button>
+        </div>
+
+        <div className="mt-3 flex min-h-[24px] items-center justify-between border-t border-dashed border-ink/8 pt-2.5 text-xs dark:border-paper/10">
+          <span className="text-ink-light dark:text-paper/55">
+            {loading ? "Loading..." : `${stores.length} store(s) found`}
+          </span>
+          <button
+            type="button"
+            onClick={clearFilters}
+            disabled={!hasActiveFilters}
+            className={`inline-flex items-center gap-1 font-semibold text-teal-600 transition hover:text-teal-700 dark:text-teal-300 dark:hover:text-teal-200 ${
+              hasActiveFilters
+                ? "opacity-100"
+                : "pointer-events-none opacity-0"
+            }`}
+          >
+            <X className="h-3.5 w-3.5" />
+            Clear filters
+          </button>
         </div>
       </div>
 
       <AdminTable
-        columns={["Store Name", "Owner", "Status", "Subscription", "Created", "Actions"]}
-        isEmpty={filtered.length === 0}
-        emptyMessage="No stores match your search."
+        columns={[
+          "Store Name",
+          "Owner",
+          "Products",
+          "Orders",
+          "Status",
+          "Created",
+          "Actions",
+        ]}
+        isEmpty={!loading && stores.length === 0}
+        emptyMessage={
+          loading ? "Loading stores..." : "No stores match your filters."
+        }
       >
-        {filtered.map((store) => (
-          <tr key={store.id} className="transition-colors hover:bg-ink/[0.02] dark:hover:bg-paper/[0.03]">
-            <td className="whitespace-nowrap px-5 py-3.5 font-medium text-ink dark:text-paper">{store.name}</td>
-            <td className="whitespace-nowrap px-5 py-3.5 text-ink-light dark:text-paper/60">{store.owner}</td>
-            <td className="whitespace-nowrap px-5 py-3.5">
-              <StatusBadge status={store.status} />
-            </td>
-            <td className="whitespace-nowrap px-5 py-3.5 text-ink-light dark:text-paper/60">{store.subscription}</td>
-            <td className="whitespace-nowrap px-5 py-3.5 text-ink-light dark:text-paper/60">{store.created}</td>
-            <td className="whitespace-nowrap px-5 py-3.5">
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  aria-label={`View ${store.name}`}
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-ink/50 transition hover:bg-ink/5 hover:text-ink dark:text-paper/50 dark:hover:bg-paper/10 dark:hover:text-paper"
-                >
-                  <Eye className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toggleStatus(store.id)}
-                  aria-label={store.status === "Active" ? `Suspend ${store.name}` : `Activate ${store.name}`}
-                  className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
-                    store.status === "Active"
-                      ? "text-ink/50 hover:bg-red-50 hover:text-red-600 dark:text-paper/50 dark:hover:bg-red-500/10"
-                      : "text-ink/50 hover:bg-teal-50 hover:text-teal-600 dark:text-paper/50 dark:hover:bg-teal-500/10"
-                  }`}
-                >
-                  {store.status === "Active" ? <Ban className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
-                </button>
-              </div>
+        {loading ? (
+          <tr>
+            <td
+              colSpan={7}
+              className="px-5 py-10 text-center text-sm text-ink-light dark:text-paper/55"
+            >
+              Loading stores...
             </td>
           </tr>
-        ))}
+        ) : (
+          stores.map((store) => {
+            const isBusy = busyStoreId === store.store_id;
+            const isSuspended = store.status === "Suspended";
+
+            return (
+              <tr
+                key={store.store_id}
+                className="transition-colors hover:bg-ink/[0.02] dark:hover:bg-paper/[0.03]"
+              >
+                <td className="max-w-[155px] px-3 py-3">
+                  <p className="truncate font-medium text-ink dark:text-paper">
+                    {store.business_name}
+                  </p>
+                  {store.store_slug && (
+                    <p className="truncate text-xs text-ink-light dark:text-paper/50">
+                      /{store.store_slug}
+                    </p>
+                  )}
+                </td>
+                <td className="max-w-[165px] px-3 py-3">
+                  <p className="truncate text-ink dark:text-paper">
+                    {store.owner_name || "—"}
+                  </p>
+                  {store.owner_email && (
+                    <p className="truncate text-xs text-ink-light dark:text-paper/50">
+                      {store.owner_email}
+                    </p>
+                  )}
+                </td>
+                <td className="whitespace-nowrap px-3 py-3 text-ink-light dark:text-paper/60">
+                  {store.product_count ?? 0}
+                </td>
+                <td className="whitespace-nowrap px-3 py-3 text-ink-light dark:text-paper/60">
+                  {store.order_count ?? 0}
+                </td>
+                <td className="whitespace-nowrap px-3 py-3">
+                  <select
+                    disabled={isBusy}
+                    value={store.status}
+                    onChange={(e) => handleStatusChange(store, e.target.value)}
+                    aria-label={`Change status for ${store.business_name}`}
+                    className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition focus:outline-none disabled:opacity-50 ${
+                      STATUS_SELECT_STYLES[store.status] ||
+                      "border-ink/10 bg-paper text-ink dark:border-paper/15 dark:bg-night-card dark:text-paper"
+                    }`}
+                  >
+                    {STORE_STATUS_OPTIONS.map((opt) => (
+                      <option
+                        key={opt}
+                        value={opt}
+                        className="bg-paper text-ink dark:bg-night-card dark:text-paper"
+                      >
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td className="whitespace-nowrap px-3 py-3 text-ink-light dark:text-paper/60">
+                  {store.created_at
+                    ? new Date(store.created_at).toLocaleDateString()
+                    : "—"}
+                </td>
+                <td className="whitespace-nowrap px-3 py-3">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedStore(store)}
+                      aria-label={`View ${store.business_name}`}
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-ink/50 transition hover:bg-ink/5 hover:text-ink dark:text-paper/50 dark:hover:bg-paper/10 dark:hover:text-paper"
+                    >
+                      <Eye className="h-4 w-4" />
+                    </button>
+
+                    {store.store_slug && store.status === "Published" ? (
+                      <a
+                        href={`/store/${encodeURIComponent(store.store_slug)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Open ${store.business_name} storefront`}
+                        className="flex h-7 w-7 items-center justify-center rounded-full text-ink/50 transition hover:bg-ink/5 hover:text-ink dark:text-paper/50 dark:hover:bg-paper/10 dark:hover:text-paper"
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                      </a>
+                    ) : (
+                      <span className="h-7 w-7 shrink-0" aria-hidden="true" />
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() =>
+                        handleStatusChange(
+                          store,
+                          isSuspended ? "Published" : "Suspended"
+                        )
+                      }
+                      aria-label={
+                        isSuspended
+                          ? `Publish ${store.business_name}`
+                          : `Suspend ${store.business_name}`
+                      }
+                      className={`flex h-7 w-7 items-center justify-center rounded-full transition disabled:opacity-40 ${
+                        isSuspended
+                          ? "text-ink/50 hover:bg-teal-50 hover:text-teal-600 dark:text-paper/50 dark:hover:bg-teal-500/10"
+                          : "text-ink/50 hover:bg-red-50 hover:text-red-600 dark:text-paper/50 dark:hover:bg-red-500/10"
+                      }`}
+                    >
+                      {isSuspended ? (
+                        <CheckCircle2 className="h-4 w-4" />
+                      ) : (
+                        <Ban className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            );
+          })
+        )}
       </AdminTable>
+
+      {selectedStore && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl border border-ink/10 bg-paper p-6 shadow-xl dark:border-paper/15 dark:bg-night-card">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="font-display text-xl font-semibold text-ink dark:text-paper">
+                  {selectedStore.business_name}
+                </h2>
+                <p className="mt-0.5 text-xs text-ink-light dark:text-paper/60">
+                  {selectedStore.business_category || "Uncategorized"} ·{" "}
+                  {selectedStore.status}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedStore(null)}
+                className="rounded-lg p-1.5 text-ink/50 hover:bg-ink/5 hover:text-ink dark:text-paper/50 dark:hover:bg-paper/10 dark:hover:text-paper"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-3 text-sm text-ink-light dark:text-paper/75">
+              <div className="flex items-center gap-2.5">
+                <Mail className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
+                <span className="truncate">
+                  {selectedStore.email || selectedStore.owner_email || "No email"}
+                </span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Phone className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
+                <span>{selectedStore.phone || "No phone number"}</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <MapPin className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
+                <span>
+                  {[selectedStore.city, selectedStore.state, selectedStore.country]
+                    .filter(Boolean)
+                    .join(", ") || "Location not set"}
+                </span>
+              </div>
+              <div className="flex items-center gap-4 pt-1">
+                <span className="inline-flex items-center gap-1.5">
+                  <Package className="h-4 w-4 text-teal-600 dark:text-teal-300" />
+                  {selectedStore.product_count ?? 0} product(s)
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <ShoppingBag className="h-4 w-4 text-teal-600 dark:text-teal-300" />
+                  {selectedStore.order_count ?? 0} order(s)
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-ink/10 pt-4 dark:border-paper/10">
+              <select
+                disabled={busyStoreId === selectedStore.store_id}
+                value={selectedStore.status}
+                onChange={(e) =>
+                  handleStatusChange(selectedStore, e.target.value)
+                }
+                className={selectClass}
+              >
+                {STORE_STATUS_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    Status: {opt}
+                  </option>
+                ))}
+              </select>
+
+              {selectedStore.store_slug && selectedStore.status === "Published" && (
+                <a
+                  href={`/store/${encodeURIComponent(selectedStore.store_slug)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-teal-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-600"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Open Storefront
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </AdminLayout>
   );
 }
+
+export default AdminStores;

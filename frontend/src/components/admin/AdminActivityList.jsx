@@ -1,4 +1,12 @@
-import { UserPlus, Store, CreditCard, ShoppingBag, UserCog, CircleDot } from "lucide-react";
+import {
+  UserPlus,
+  Store,
+  CreditCard,
+  ShoppingBag,
+  UserCog,
+  ShieldCheck,
+  CircleDot,
+} from "lucide-react";
 import { Card } from "@/components/ui/card";
 
 const ICONS = {
@@ -7,13 +15,23 @@ const ICONS = {
   subscription: CreditCard,
   order: ShoppingBag,
   account: UserCog,
+  moderation: ShieldCheck,
 };
 
-export function AdminActivityList({ items, title = "Recent Activity" }) {
+export function AdminActivityList({
+  items = [],
+  title = "Recent Activity",
+  emptyMessage = "No platform activity recorded yet.",
+}) {
   return (
     <Card className="p-6">
       <h3 className="font-display text-lg font-semibold text-ink dark:text-paper">{title}</h3>
-      <ol className="mt-5">
+      {items.length === 0 ? (
+        <p className="mt-5 text-sm text-ink-light dark:text-paper/55">
+          {emptyMessage}
+        </p>
+      ) : (
+        <ol className="mt-5">
         {items.map((item, i) => {
           const Icon = ICONS[item.type] || CircleDot;
           const isLast = i === items.length - 1;
@@ -33,7 +51,8 @@ export function AdminActivityList({ items, title = "Recent Activity" }) {
             </li>
           );
         })}
-      </ol>
+        </ol>
+      )}
     </Card>
   );
 }

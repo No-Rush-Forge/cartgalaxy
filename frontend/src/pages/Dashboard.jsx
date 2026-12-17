@@ -7,6 +7,7 @@ import {
   CreditCard,
   User,
   LogOut,
+  AlertTriangle,
 } from "lucide-react";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { DashboardHeader } from "@/components/userDashboard/DashboardHeader";
@@ -21,24 +22,6 @@ import Sidebar from "../components/SideBar";
 import { MobileNavbar } from "../components/MobileNavbar";
 import cartGalaxyLogo from "@/assets/cartgalaxy-logo.jpg";
 import { useNavigate } from "react-router-dom";
-
-const MOCK_SUBSCRIPTION = {
-  plan: "FREE",
-  storesAllowed: 1,
-  productsAllowed: 100,
-  status: "Active",
-};
-
-// Set MOCK_STORE to `null` below to preview the "no store yet" empty state.
-const MOCK_STORE = {
-  name: "Meera Electronics",
-  url: "meera-electronics",
-  status: "Live",
-  logoInitials: "MH",
-  productsCount: 24,
-  ordersCount: 132,
-  visitorsCount: "2.4k",
-};
 
 const NAV_ITEMS = [
   { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard", active: true },
@@ -112,6 +95,7 @@ const Dashboard = () => {
   const [storeLoading, setStoreLoading] = useState(true);
   const [profile, setProfile] = useState(null);
   const [profileLoading, setProfileLoading] = useState(true);
+  const [subscription, setSubscription] = useState(null);
 
   const hasStore = Boolean(store);
 
@@ -261,6 +245,38 @@ useEffect(() => {
   };
 }, [backendUrl, token]);
 
+  useEffect(() => {
+    let isMounted = true;
+    if (!backendUrl || !token) return undefined;
+
+    axios
+      .get(`${backendUrl.replace(/\/$/, "")}/api/subscriptions/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then(({ data }) => {
+        if (isMounted && data?.success && data?.data?.subscription) {
+          setSubscription(data.data.subscription);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, [backendUrl, token]);
+
+  const daysUntilExpiry =
+    subscription?.expires_at && !subscription?.isFreeForever
+      ? Math.ceil(
+          (new Date(subscription.expires_at).getTime() - Date.now()) /
+            (1000 * 60 * 60 * 24)
+        )
+      : null;
+  const showExpiryAlert =
+    subscription &&
+    !subscription.isFreeForever &&
+    (subscription.isExpired || (daysUntilExpiry !== null && daysUntilExpiry <= 15));
+
   return (
     <div className="min-h-screen bg-paper text-ink dark:bg-night dark:text-paper">
       <MobileNavbar onMenuClick={() => setMobileNavOpen(true)} />
@@ -283,9 +299,45 @@ useEffect(() => {
             <div className="sticky top-[63px] z-20 -mx-4 border-b border-ink/8 bg-paper px-4 pb-4 pt-4 dark:border-paper/10 dark:bg-night sm:-mx-8 sm:px-8 sm:pt-6 lg:top-0 lg:-mx-10 lg:px-10">
               <DashboardHeader
                 userName={user?.full_name}
-                plan={MOCK_SUBSCRIPTION.plan}
+                plan={subscription?.plan_name || "Free Forever"}
+                expiresAt={subscription?.expires_at || null}
+                isFreeForever={subscription ? Boolean(subscription.isFreeForever) : true}
+                isExpired={Boolean(subscription?.isExpired)}
+                onPlanClick={() => navigate("/subscription")}
               />
             </div>
+
+            {showExpiryAlert && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-900 dark:text-amber-200">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
+                  <span>
+                    {subscription.isExpired ? (
+                      <>
+                        <strong>Your {subscription.plan_name} plan has expired.</strong>{" "}
+                        Your storefront is now on the 10-product Free Forever tier (no auto-deduction). Renew manually whenever you&apos;re ready to restore your full catalog.
+                      </>
+                    ) : (
+                      <>
+                        <strong>Renewal reminder:</strong> Your{" "}
+                        <strong>{subscription.plan_name}</strong> plan expires in{" "}
+                        <strong>
+                          {daysUntilExpiry <= 0 ? "less than 1 day" : `${daysUntilExpiry} day${daysUntilExpiry === 1 ? "" : "s"}`}
+                        </strong>{" "}
+                        ({new Date(subscription.expires_at).toLocaleDateString()}). No money is ever deducted automatically — renew manually before expiry to keep all products live.
+                      </>
+                    )}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate("/subscription")}
+                  className="rounded-xl bg-teal-500 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-teal-600"
+                >
+                  Renew Plan
+                </button>
+              </div>
+            )}
 
             <div className="grid gap-6 lg:grid-cols-3">
               <div className="space-y-6 lg:col-span-2">
@@ -319,8 +371,18 @@ useEffect(() => {
   />
 )}
                 <SubscriptionCard
-                  subscription={MOCK_SUBSCRIPTION}
-                  onViewPlans={() => console.log("View plans")}
+                  subscription={{
+                    plan: subscription?.isExpired
+                      ? "Free Forever (Expired)"
+                      : subscription?.plan_name || "Free Forever",
+                    storesAllowed: 1,
+                    productsAllowed:
+                      subscription?.effectiveProductLimit ??
+                      subscription?.product_limit ??
+                      10,
+                    status: subscription?.effectiveStatus || "Active",
+                  }}
+                  onViewPlans={() => navigate("/subscription")}
                 />
               </div>
             </div>

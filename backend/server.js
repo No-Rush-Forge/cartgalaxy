@@ -15,8 +15,10 @@ import customerAuthRoutes from "./routes/customerAuthRouter.js";
 import cartRoutes from "./routes/cartRouter.js";
 import orderRoutes from "./routes/orderRouter.js";
 import customerOrderRoutes from "./routes/customerOrderRouter.js";
+import subscriptionRoutes from "./routes/subscriptionRouter.js";
 
 const app = express();
+app.set("trust proxy", 1);
 
 // Warm up database connection without blocking HTTP server startup
 pool
@@ -68,6 +70,9 @@ app.use("/api/upload", uploadRouter);
 
 // Product routes
 app.use("/api/products", productRoutes);
+
+// Subscription routes
+app.use("/api/subscriptions", subscriptionRoutes);
 
 // Global error handler
 app.use((err, req, res, next) => {

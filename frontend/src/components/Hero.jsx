@@ -63,18 +63,18 @@ const Hero = ({ onGetStarted, onLearnMore }) => {
           </h1>
 
           <p className="mt-6 max-w-md text-balance text-lg leading-relaxed text-ink-light dark:text-paper/70">
-            {domainName} turns your shop into a shareable online store — upload
-            products, share your store link or QR code, and receive orders
-            directly in your {domainName} dashboard and on WhatsApp.
+            Skip expensive website agencies and messy DM orders. {domainName} gives
+            students, homemakers, working professionals, and local shops a real
+            online store in minutes — starting at <strong>₹0 forever</strong>.
           </p>
 
           <div className="mt-9 flex flex-wrap items-center gap-4">
             <Button size="lg" onClick={onGetStarted} className="group">
-              Get Started
+              Start Free Forever
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </Button>
             <Button size="lg" variant="outline" onClick={onLearnMore}>
-              Learn More
+              See How It Works
             </Button>
           </div>
 
@@ -88,7 +88,7 @@ const Hero = ({ onGetStarted, onLearnMore }) => {
                 />
               ))}
             </div>
-            <p>Trusted by neighbourhood shops going online, every day.</p>
+            <p>10 products free forever · Paid plans from ₹99/mo · No auto-deduction.</p>
           </div>
         </div>
 
