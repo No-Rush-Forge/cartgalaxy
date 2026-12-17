@@ -1,0 +1,54 @@
+tablename,indexname,indexdef
+categories,categories_id_store_unique,"CREATE UNIQUE INDEX categories_id_store_unique ON public.categories USING btree (category_id, store_id)"
+categories,categories_pkey,CREATE UNIQUE INDEX categories_pkey ON public.categories USING btree (category_id)
+categories,categories_store_name_unique,"CREATE UNIQUE INDEX categories_store_name_unique ON public.categories USING btree (store_id, name)"
+categories,categories_store_slug_unique,"CREATE UNIQUE INDEX categories_store_slug_unique ON public.categories USING btree (store_id, slug)"
+customer_cart_items,customer_cart_items_pkey,CREATE UNIQUE INDEX customer_cart_items_pkey ON public.customer_cart_items USING btree (cart_item_id)
+customer_cart_items,idx_customer_cart_items_cart,CREATE INDEX idx_customer_cart_items_cart ON public.customer_cart_items USING btree (cart_id)
+customer_cart_items,idx_customer_cart_items_product,CREATE INDEX idx_customer_cart_items_product ON public.customer_cart_items USING btree (product_id)
+customer_cart_items,unique_cart_product,"CREATE UNIQUE INDEX unique_cart_product ON public.customer_cart_items USING btree (cart_id, product_id)"
+customer_carts,customer_carts_pkey,CREATE UNIQUE INDEX customer_carts_pkey ON public.customer_carts USING btree (cart_id)
+customer_carts,idx_customer_carts_customer,CREATE INDEX idx_customer_carts_customer ON public.customer_carts USING btree (customer_id)
+customer_carts,idx_customer_carts_store,CREATE INDEX idx_customer_carts_store ON public.customer_carts USING btree (store_id)
+customer_carts,unique_customer_store_cart,"CREATE UNIQUE INDEX unique_customer_store_cart ON public.customer_carts USING btree (customer_id, store_id)"
+customer_order_items,customer_order_items_pkey,CREATE UNIQUE INDEX customer_order_items_pkey ON public.customer_order_items USING btree (order_item_id)
+customer_order_items,idx_customer_order_items_order,CREATE INDEX idx_customer_order_items_order ON public.customer_order_items USING btree (order_id)
+customer_order_items,idx_customer_order_items_product,CREATE INDEX idx_customer_order_items_product ON public.customer_order_items USING btree (product_id)
+customer_orders,customer_orders_order_number_key,CREATE UNIQUE INDEX customer_orders_order_number_key ON public.customer_orders USING btree (order_number)
+customer_orders,customer_orders_pkey,CREATE UNIQUE INDEX customer_orders_pkey ON public.customer_orders USING btree (order_id)
+customer_orders,idx_customer_orders_created,CREATE INDEX idx_customer_orders_created ON public.customer_orders USING btree (created_at DESC)
+customer_orders,idx_customer_orders_customer,CREATE INDEX idx_customer_orders_customer ON public.customer_orders USING btree (customer_id)
+customer_orders,idx_customer_orders_status,CREATE INDEX idx_customer_orders_status ON public.customer_orders USING btree (status)
+customer_orders,idx_customer_orders_store,CREATE INDEX idx_customer_orders_store ON public.customer_orders USING btree (store_id)
+customer_password_reset_otps,customer_password_reset_otps_pkey,CREATE UNIQUE INDEX customer_password_reset_otps_pkey ON public.customer_password_reset_otps USING btree (reset_id)
+customer_password_reset_otps,idx_customer_reset_customer,CREATE INDEX idx_customer_reset_customer ON public.customer_password_reset_otps USING btree (customer_id)
+customer_password_reset_otps,idx_customer_reset_expiry,CREATE INDEX idx_customer_reset_expiry ON public.customer_password_reset_otps USING btree (expires_at)
+customers,customers_email_unique,CREATE UNIQUE INDEX customers_email_unique ON public.customers USING btree (email)
+customers,customers_phone_unique,CREATE UNIQUE INDEX customers_phone_unique ON public.customers USING btree (phone)
+customers,customers_pkey,CREATE UNIQUE INDEX customers_pkey ON public.customers USING btree (customer_id)
+customers,idx_customers_email,CREATE INDEX idx_customers_email ON public.customers USING btree (lower((email)::text))
+customers,idx_customers_phone,CREATE INDEX idx_customers_phone ON public.customers USING btree (phone)
+image_moderation_logs,idx_image_moderation_status_created,"CREATE INDEX idx_image_moderation_status_created ON public.image_moderation_logs USING btree (status, created_at DESC)"
+image_moderation_logs,image_moderation_logs_pkey,CREATE UNIQUE INDEX image_moderation_logs_pkey ON public.image_moderation_logs USING btree (log_id)
+product_images,idx_product_images_primary,CREATE UNIQUE INDEX idx_product_images_primary ON public.product_images USING btree (product_id) WHERE (is_primary = true)
+product_images,idx_product_images_product_order,"CREATE INDEX idx_product_images_product_order ON public.product_images USING btree (product_id, display_order)"
+product_images,product_images_pkey,CREATE UNIQUE INDEX product_images_pkey ON public.product_images USING btree (image_id)
+product_images,product_images_storage_unique,"CREATE UNIQUE INDEX product_images_storage_unique ON public.product_images USING btree (bucket_name, storage_path)"
+products,idx_products_store_category,"CREATE INDEX idx_products_store_category ON public.products USING btree (store_id, category_id)"
+products,idx_products_store_created,"CREATE INDEX idx_products_store_created ON public.products USING btree (store_id, created_at DESC)"
+products,idx_products_store_sku,"CREATE UNIQUE INDEX idx_products_store_sku ON public.products USING btree (store_id, sku) WHERE (sku IS NOT NULL)"
+products,products_id_store_unique,"CREATE UNIQUE INDEX products_id_store_unique ON public.products USING btree (product_id, store_id)"
+products,products_pkey,CREATE UNIQUE INDEX products_pkey ON public.products USING btree (product_id)
+products,products_store_slug_unique,"CREATE UNIQUE INDEX products_store_slug_unique ON public.products USING btree (store_id, slug)"
+store_settings,store_settings_pkey,CREATE UNIQUE INDEX store_settings_pkey ON public.store_settings USING btree (store_id)
+stores,idx_stores_owner_user_id,CREATE INDEX idx_stores_owner_user_id ON public.stores USING btree (owner_user_id)
+stores,stores_pkey,CREATE UNIQUE INDEX stores_pkey ON public.stores USING btree (store_id)
+stores,stores_store_slug_key,CREATE UNIQUE INDEX stores_store_slug_key ON public.stores USING btree (store_slug)
+stores,stores_store_slug_normalized_key,CREATE UNIQUE INDEX stores_store_slug_normalized_key ON public.stores USING btree (lower(TRIM(BOTH FROM store_slug)))
+user_password_reset_tokens,idx_user_password_reset_expiry,CREATE INDEX idx_user_password_reset_expiry ON public.user_password_reset_tokens USING btree (expires_at)
+user_password_reset_tokens,idx_user_password_reset_user,CREATE INDEX idx_user_password_reset_user ON public.user_password_reset_tokens USING btree (user_id)
+user_password_reset_tokens,user_password_reset_tokens_pkey,CREATE UNIQUE INDEX user_password_reset_tokens_pkey ON public.user_password_reset_tokens USING btree (reset_id)
+user_password_reset_tokens,user_password_reset_tokens_token_hash_key,CREATE UNIQUE INDEX user_password_reset_tokens_token_hash_key ON public.user_password_reset_tokens USING btree (token_hash)
+user_preferences,user_preferences_pkey,CREATE UNIQUE INDEX user_preferences_pkey ON public.user_preferences USING btree (user_id)
+users,users_email_key,CREATE UNIQUE INDEX users_email_key ON public.users USING btree (email)
+users,users_pkey,CREATE UNIQUE INDEX users_pkey ON public.users USING btree (user_id)

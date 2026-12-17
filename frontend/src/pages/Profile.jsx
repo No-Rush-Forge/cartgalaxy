@@ -17,10 +17,10 @@ const labelClass =
   "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50";
 
 const ACCENT_COLORS = [
-  { name: "Blue", value: "#3B82F6" },
-  { name: "Purple", value: "#8B5CF6" },
-  { name: "Orange", value: "#F97316" },
-  { name: "Green", value: "#22C55E" },
+  { name: "Pink", value: "#EC4899" },
+  { name: "Green", value: "#059669" },
+  { name: "Violet", value: "#7C3AED" },
+  { name: "Slate", value: "#64748B" },
 ];
 
 function Field({ label, className = "", children }) {
@@ -37,6 +37,7 @@ export function Profile() {
     user,
     getProfile,
     updateProfile,
+    sendPasswordChangeOtp,
     changePassword,
     uploadProfilePicture,
     removeProfilePicture,
@@ -69,6 +70,17 @@ export function Profile() {
     next: "",
     confirm: "",
   });
+  const [passwordOtpStep, setPasswordOtpStep] = useState(false);
+  const [passwordOtp, setPasswordOtp] = useState("");
+  const [passwordOtpCooldown, setPasswordOtpCooldown] = useState(0);
+
+  useEffect(() => {
+    if (passwordOtpCooldown <= 0) return undefined;
+    const timer = setInterval(() => {
+      setPasswordOtpCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [passwordOtpCooldown]);
 
 
   // Profile picture states
@@ -194,10 +206,29 @@ export function Profile() {
       return;
     }
 
-    // Call backend API
+    if (!passwordOtpStep) {
+      const sent = await sendPasswordChangeOtp(
+        passwords.current,
+        passwords.next
+      );
+      if (sent) {
+        setPasswordOtpStep(true);
+        setPasswordOtp("");
+        setPasswordOtpCooldown(60);
+      }
+      return;
+    }
+
+    if (!/^\d{6}$/.test(passwordOtp.trim())) {
+      toast.error("Please enter the 6-digit verification code sent to your email.");
+      return;
+    }
+
+    // Call backend API with OTP
     const success = await changePassword(
       passwords.current,
-      passwords.next
+      passwords.next,
+      passwordOtp.trim()
     );
 
     // Clear fields only after successful update
@@ -207,6 +238,17 @@ export function Profile() {
         next: "",
         confirm: "",
       });
+      setPasswordOtpStep(false);
+      setPasswordOtp("");
+      setPasswordOtpCooldown(0);
+    }
+  };
+
+  const handleResendPasswordOtp = async () => {
+    if (passwordOtpCooldown > 0 || loading) return;
+    const sent = await sendPasswordChangeOtp(passwords.current, passwords.next);
+    if (sent) {
+      setPasswordOtpCooldown(60);
     }
   };
 
@@ -507,9 +549,30 @@ export function Profile() {
               title="Security"
               description="Update your password regularly to keep your account secure."
               footer={
-                <Button onClick={handleUpdatePassword} disabled={loading}>
-                  {loading ? "Updating..." : "Update Password"}
-                </Button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button onClick={handleUpdatePassword} disabled={loading}>
+                    {loading
+                      ? passwordOtpStep
+                        ? "Verifying..."
+                        : "Sending OTP..."
+                      : passwordOtpStep
+                        ? "Verify & Update Password"
+                        : "Update Password"}
+                  </Button>
+                  {passwordOtpStep && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={loading}
+                      onClick={() => {
+                        setPasswordOtpStep(false);
+                        setPasswordOtp("");
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  )}
+                </div>
               }
             >
               <div className="grid gap-5 sm:grid-cols-2">
@@ -517,6 +580,7 @@ export function Profile() {
                   <input
                     type="password"
                     className={inputClass}
+                    disabled={passwordOtpStep}
                     value={passwords.current}
                     onChange={(e) =>
                       setPasswords((prev) => ({
@@ -530,6 +594,7 @@ export function Profile() {
                   <input
                     type="password"
                     className={inputClass}
+                    disabled={passwordOtpStep}
                     value={passwords.next}
                     onChange={(e) =>
                       setPasswords((prev) => ({
@@ -543,6 +608,7 @@ export function Profile() {
                   <input
                     type="password"
                     className={inputClass}
+                    disabled={passwordOtpStep}
                     value={passwords.confirm}
                     onChange={(e) =>
                       setPasswords((prev) => ({
@@ -552,6 +618,40 @@ export function Profile() {
                     }
                   />
                 </Field>
+
+                {passwordOtpStep && (
+                  <div className="sm:col-span-2 rounded-2xl border border-teal-500/25 bg-teal-500/5 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-ink dark:text-paper">
+                        Enter the 6-digit verification code sent to{" "}
+                        <span className="text-teal-600 dark:text-teal-300">
+                          {personalInfo.email || user?.email}
+                        </span>
+                      </p>
+                      <button
+                        type="button"
+                        disabled={passwordOtpCooldown > 0 || loading}
+                        onClick={handleResendPasswordOtp}
+                        className="text-xs font-semibold text-teal-600 transition hover:underline disabled:opacity-50 dark:text-teal-300"
+                      >
+                        {passwordOtpCooldown > 0
+                          ? `Resend in ${passwordOtpCooldown}s`
+                          : "Resend OTP"}
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={passwordOtp}
+                      onChange={(e) =>
+                        setPasswordOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                      }
+                      placeholder="6-digit OTP"
+                      className={`${inputClass} mt-2.5 font-mono tracking-widest`}
+                    />
+                  </div>
+                )}
               </div>
             </SectionCard>
 

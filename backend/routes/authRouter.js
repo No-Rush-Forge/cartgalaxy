@@ -9,22 +9,27 @@ import {
 } from "../controllers/authController.js";
 
 import authMiddleware from "../middleware/authMiddleware.js";
+import {
+  loginRateLimiter,
+  registerRateLimiter,
+  otpAndResetRateLimiter,
+} from "../middleware/rateLimitMiddleware.js";
 
 const router = express.Router();
 
 // Send registration OTP
-router.post("/send-register-otp", sendRegisterOtp);
+router.post("/send-register-otp", otpAndResetRateLimiter, sendRegisterOtp);
 
 // Register
-router.post("/register", registerUser);
+router.post("/register", registerRateLimiter, registerUser);
 
 // Login
-router.post("/login", loginUser);
+router.post("/login", loginRateLimiter, loginUser);
 
 // Store Owner Forgot Password
-router.post("/forgot-password", requestPasswordReset);
+router.post("/forgot-password", otpAndResetRateLimiter, requestPasswordReset);
 
 // Store Owner Reset Password
-router.post("/reset-password", resetPassword);
+router.post("/reset-password", otpAndResetRateLimiter, resetPassword);
 
 export default router;

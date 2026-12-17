@@ -442,11 +442,11 @@ function ProductModal({
                           )}
 
                           {index === 0 ? (
-                            <span className="absolute bottom-1 left-1 rounded-md bg-teal-600 px-2 py-1 text-[10px] font-semibold text-white">
+                            <span className="absolute left-1.5 top-1.5 rounded-md bg-teal-600/75 px-2 py-0.5 text-[10px] font-semibold text-white/90 backdrop-blur-[2px]">
                               Primary
                             </span>
                           ) : (
-                            <span className="absolute bottom-1 left-1 rounded-md bg-black/70 px-2 py-1 text-[10px] font-semibold text-white">
+                            <span className="absolute left-1.5 top-1.5 rounded-md bg-black/45 px-2 py-0.5 text-[10px] font-semibold text-white/85 backdrop-blur-[2px]">
                               Image {index + 1}
                             </span>
                           )}

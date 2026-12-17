@@ -6,6 +6,10 @@ import {
   sanitizeAndModerateUpload,
   recordModerationLog,
 } from "../services/imageModerationService.js";
+import {
+  issueRegistrationOtp,
+  verifyRegistrationOtp,
+} from "../services/registrationOtpService.js";
 
 const BUCKET_NAME = "profile-pictures";
 
@@ -508,12 +512,12 @@ const deleteAccount = async (req, res) => {
 
 /*
 ========================================
-CHANGE PASSWORD
+SEND PASSWORD CHANGE EMAIL OTP
 ========================================
 */
-const changePassword = async (req, res) => {
+const sendPasswordChangeOtp = async (req, res) => {
   try {
-    const { currentPassword, newPassword } = req.body;
+    const { currentPassword, newPassword } = req.body || {};
 
     if (!currentPassword || !newPassword) {
       return res.status(400).json({
@@ -529,9 +533,91 @@ const changePassword = async (req, res) => {
       });
     }
 
+    if (currentPassword === newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be different from your current password.",
+      });
+    }
+
+    const result = await pool.query(
+      `SELECT email, password_hash
+       FROM users
+       WHERE user_id = $1`,
+      [req.user.user_id],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    const user = result.rows[0];
+    const isMatch = await bcrypt.compare(currentPassword, user.password_hash);
+
+    if (!isMatch) {
+      return res.status(401).json({
+        success: false,
+        message: "Current password is incorrect.",
+      });
+    }
+
+    const otpResult = await issueRegistrationOtp({
+      email: user.email,
+      accountType: "password_change",
+    });
+
+    return res.status(200).json(otpResult);
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+    }
+    console.error("Send Password Change OTP Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to send verification OTP.",
+    });
+  }
+};
+
+/*
+========================================
+CHANGE PASSWORD
+========================================
+*/
+const changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword, otp } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Current password and new password are required.",
+      });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be at least 6 characters.",
+      });
+    }
+
+    if (!otp || !/^\d{6}$/.test(String(otp).trim())) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid 6-digit email verification OTP.",
+      });
+    }
+
     const result = await pool.query(
       `
-      SELECT password_hash
+      SELECT email, password_hash
       FROM users
       WHERE user_id = $1
       `,
@@ -548,6 +634,26 @@ const changePassword = async (req, res) => {
     const user = result.rows[0];
 
     const isMatch = await bcrypt.compare(currentPassword, user.password_hash);
+
+    if (!isMatch) {
+      return res.status(401).json({
+        success: false,
+        message: "Current password is incorrect.",
+      });
+    }
+
+    const otpCheck = await verifyRegistrationOtp({
+      email: user.email,
+      accountType: "password_change",
+      otp,
+    });
+
+    if (!otpCheck.valid) {
+      return res.status(otpCheck.statusCode || 400).json({
+        success: false,
+        message: otpCheck.message,
+      });
+    }
 
     if (!isMatch) {
       return res.status(401).json({
@@ -583,9 +689,47 @@ const changePassword = async (req, res) => {
   }
 };
 
+let accentConstraintReady = false;
+
+async function ensureAccentColorConstraint() {
+  if (accentConstraintReady) return;
+
+  const constraintsRes = await pool.query(`
+    SELECT c.conname
+    FROM pg_constraint c
+    JOIN pg_class t ON t.oid = c.conrelid
+    JOIN pg_namespace n ON n.oid = t.relnamespace
+    WHERE n.nspname = 'public'
+      AND t.relname = 'user_preferences'
+      AND c.contype = 'c'
+      AND pg_get_constraintdef(c.oid) ILIKE '%accent_color%'
+  `);
+
+  for (const row of constraintsRes.rows) {
+    const safeName = String(row.conname).replace(/"/g, '""');
+    await pool.query(
+      `ALTER TABLE public.user_preferences DROP CONSTRAINT IF EXISTS "${safeName}"`
+    );
+  }
+
+  await pool.query(`
+    ALTER TABLE public.user_preferences
+      ADD CONSTRAINT user_preferences_accent_color_check
+      CHECK (accent_color IN ('Pink', 'Green', 'Violet', 'Slate', 'Blue', 'Purple', 'Orange'))
+  `);
+
+  await pool.query(`
+    ALTER TABLE public.user_preferences
+      ALTER COLUMN accent_color SET DEFAULT 'Violet'
+  `);
+
+  accentConstraintReady = true;
+}
+
 // Get user preferences
 export const getUserPreferences = async (req, res) => {
   try {
+    await ensureAccentColorConstraint();
     const userId = req.user.user_id;
 
     const result = await pool.query(
@@ -639,6 +783,7 @@ export const getUserPreferences = async (req, res) => {
 // Update user preferences
 export const updateUserPreferences = async (req, res) => {
   try {
+    await ensureAccentColorConstraint();
     const userId = req.user.user_id;
 
     const {
@@ -683,7 +828,7 @@ export const updateUserPreferences = async (req, res) => {
       [
         userId,
         theme_mode ?? "system",
-        accent_color ?? "Blue",
+        accent_color ?? "Violet",
         language ?? "English",
         email_notifications ?? true,
         push_notifications ?? true,
@@ -709,6 +854,7 @@ export const updateUserPreferences = async (req, res) => {
 export {
   getProfile,
   updateProfile,
+  sendPasswordChangeOtp,
   changePassword,
   uploadProfilePicture,
   removeProfilePicture,

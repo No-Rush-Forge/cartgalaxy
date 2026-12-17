@@ -1,0 +1,79 @@
+table_name,constraint_name,constraint_type,definition
+categories,categories_id_store_unique,UNIQUE,"UNIQUE (category_id, store_id)"
+categories,categories_pkey,PRIMARY KEY,PRIMARY KEY (category_id)
+categories,categories_store_id_fkey,FOREIGN KEY,FOREIGN KEY (store_id) REFERENCES stores(store_id) ON DELETE CASCADE
+categories,categories_store_name_unique,UNIQUE,"UNIQUE (store_id, name)"
+categories,categories_store_slug_unique,UNIQUE,"UNIQUE (store_id, slug)"
+customer_cart_items,customer_cart_items_cart_id_fkey,FOREIGN KEY,FOREIGN KEY (cart_id) REFERENCES customer_carts(cart_id) ON DELETE CASCADE
+customer_cart_items,customer_cart_items_pkey,PRIMARY KEY,PRIMARY KEY (cart_item_id)
+customer_cart_items,customer_cart_items_product_id_fkey,FOREIGN KEY,FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE CASCADE
+customer_cart_items,customer_cart_items_quantity_check,CHECK,CHECK ((quantity > 0))
+customer_cart_items,unique_cart_product,UNIQUE,"UNIQUE (cart_id, product_id)"
+customer_carts,customer_carts_customer_id_fkey,FOREIGN KEY,FOREIGN KEY (customer_id) REFERENCES customers(customer_id) ON DELETE CASCADE
+customer_carts,customer_carts_pkey,PRIMARY KEY,PRIMARY KEY (cart_id)
+customer_carts,customer_carts_store_id_fkey,FOREIGN KEY,FOREIGN KEY (store_id) REFERENCES stores(store_id) ON DELETE CASCADE
+customer_carts,unique_customer_store_cart,UNIQUE,"UNIQUE (customer_id, store_id)"
+customer_order_items,customer_order_items_line_total_check,CHECK,CHECK ((line_total >= (0)::numeric))
+customer_order_items,customer_order_items_order_id_fkey,FOREIGN KEY,FOREIGN KEY (order_id) REFERENCES customer_orders(order_id) ON DELETE CASCADE
+customer_order_items,customer_order_items_pkey,PRIMARY KEY,PRIMARY KEY (order_item_id)
+customer_order_items,customer_order_items_product_id_fkey,FOREIGN KEY,FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE SET NULL
+customer_order_items,customer_order_items_quantity_check,CHECK,CHECK ((quantity > 0))
+customer_order_items,customer_order_items_unit_price_check,CHECK,CHECK ((unit_price >= (0)::numeric))
+customer_orders,customer_orders_customer_id_fkey,FOREIGN KEY,FOREIGN KEY (customer_id) REFERENCES customers(customer_id) ON DELETE RESTRICT
+customer_orders,customer_orders_delivery_charge_check,CHECK,CHECK ((delivery_charge >= (0)::numeric))
+customer_orders,customer_orders_fulfillment_type_check,CHECK,"CHECK (((fulfillment_type)::text = ANY ((ARRAY['delivery'::character varying, 'pickup'::character varying])::text[])))"
+customer_orders,customer_orders_order_number_key,UNIQUE,UNIQUE (order_number)
+customer_orders,customer_orders_payment_status_check,CHECK,"CHECK (((payment_status)::text = ANY ((ARRAY['pending'::character varying, 'paid'::character varying, 'failed'::character varying, 'refunded'::character varying])::text[])))"
+customer_orders,customer_orders_pkey,PRIMARY KEY,PRIMARY KEY (order_id)
+customer_orders,customer_orders_status_check,CHECK,"CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'confirmed'::character varying, 'delivered'::character varying, 'cancelled'::character varying])::text[])))"
+customer_orders,customer_orders_store_id_fkey,FOREIGN KEY,FOREIGN KEY (store_id) REFERENCES stores(store_id) ON DELETE RESTRICT
+customer_orders,customer_orders_subtotal_check,CHECK,CHECK ((subtotal >= (0)::numeric))
+customer_orders,customer_orders_total_amount_check,CHECK,CHECK ((total_amount >= (0)::numeric))
+customer_password_reset_otps,customer_password_reset_otps_attempts_check,CHECK,CHECK ((attempts >= 0))
+customer_password_reset_otps,customer_password_reset_otps_customer_id_fkey,FOREIGN KEY,FOREIGN KEY (customer_id) REFERENCES customers(customer_id) ON DELETE CASCADE
+customer_password_reset_otps,customer_password_reset_otps_pkey,PRIMARY KEY,PRIMARY KEY (reset_id)
+customers,customers_email_or_phone_required,CHECK,"CHECK (((NULLIF(TRIM(BOTH FROM email), ''::text) IS NOT NULL) OR (NULLIF(TRIM(BOTH FROM phone), ''::text) IS NOT NULL)))"
+customers,customers_email_unique,UNIQUE,UNIQUE (email)
+customers,customers_phone_unique,UNIQUE,UNIQUE (phone)
+customers,customers_pkey,PRIMARY KEY,PRIMARY KEY (customer_id)
+image_moderation_logs,image_moderation_logs_pkey,PRIMARY KEY,PRIMARY KEY (log_id)
+platform_settings,platform_settings_pkey,PRIMARY KEY,PRIMARY KEY (setting_id)
+product_images,product_images_dimensions_check,CHECK,CHECK ((((width IS NULL) OR (width > 0)) AND ((height IS NULL) OR (height > 0))))
+product_images,product_images_display_order_check,CHECK,CHECK ((display_order >= 0))
+product_images,product_images_file_size_check,CHECK,CHECK ((file_size > 0))
+product_images,product_images_pkey,PRIMARY KEY,PRIMARY KEY (image_id)
+product_images,product_images_product_store_fkey,FOREIGN KEY,"FOREIGN KEY (product_id, store_id) REFERENCES products(product_id, store_id) ON DELETE CASCADE"
+product_images,product_images_storage_unique,UNIQUE,"UNIQUE (bucket_name, storage_path)"
+products,products_category_store_fkey,FOREIGN KEY,"FOREIGN KEY (category_id, store_id) REFERENCES categories(category_id, store_id) ON DELETE SET NULL (category_id)"
+products,products_id_store_unique,UNIQUE,"UNIQUE (product_id, store_id)"
+products,products_pkey,PRIMARY KEY,PRIMARY KEY (product_id)
+products,products_price_check,CHECK,CHECK ((price >= (0)::numeric))
+products,products_status_check,CHECK,"CHECK (((status)::text = ANY ((ARRAY['Draft'::character varying, 'Published'::character varying, 'Archived'::character varying])::text[])))"
+products,products_store_id_fkey,FOREIGN KEY,FOREIGN KEY (store_id) REFERENCES stores(store_id) ON DELETE CASCADE
+products,products_store_slug_unique,UNIQUE,"UNIQUE (store_id, slug)"
+registration_email_otps,registration_email_otps_pkey,PRIMARY KEY,PRIMARY KEY (otp_id)
+store_settings,store_settings_delivery_charge_check,CHECK,CHECK ((delivery_charge >= (0)::numeric))
+store_settings,store_settings_pkey,PRIMARY KEY,PRIMARY KEY (store_id)
+store_settings,store_settings_store_id_fkey,FOREIGN KEY,FOREIGN KEY (store_id) REFERENCES stores(store_id) ON DELETE CASCADE
+stores,store_slug_format,CHECK,CHECK (((store_slug)::text ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text))
+stores,stores_owner_user_id_fkey,FOREIGN KEY,FOREIGN KEY (owner_user_id) REFERENCES users(user_id) ON DELETE CASCADE
+stores,stores_pkey,PRIMARY KEY,PRIMARY KEY (store_id)
+stores,stores_status_check,CHECK,"CHECK (((status)::text = ANY ((ARRAY['Draft'::character varying, 'Published'::character varying, 'Suspended'::character varying])::text[])))"
+stores,stores_store_slug_key,UNIQUE,UNIQUE (store_slug)
+subscription_expiry_reminders,subscription_expiry_reminders_pkey,PRIMARY KEY,PRIMARY KEY (reminder_id)
+subscription_expiry_reminders,subscription_expiry_reminders_user_id_subscription_expires__key,UNIQUE,"UNIQUE (user_id, subscription_expires_at, milestone_days)"
+subscription_payment_requests,subscription_payment_requests_pkey,PRIMARY KEY,PRIMARY KEY (request_id)
+subscription_payment_requests,subscription_payment_requests_reference_code_key,UNIQUE,UNIQUE (reference_code)
+subscription_plans,subscription_plans_pkey,PRIMARY KEY,PRIMARY KEY (plan_id)
+user_password_reset_tokens,user_password_reset_tokens_pkey,PRIMARY KEY,PRIMARY KEY (reset_id)
+user_password_reset_tokens,user_password_reset_tokens_token_hash_key,UNIQUE,UNIQUE (token_hash)
+user_password_reset_tokens,user_password_reset_tokens_user_id_fkey,FOREIGN KEY,FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+user_preferences,chk_language,CHECK,"CHECK (((language)::text = ANY ((ARRAY['English'::character varying, 'Tamil'::character varying, 'Hindi'::character varying])::text[])))"
+user_preferences,chk_theme_mode,CHECK,"CHECK (((theme_mode)::text = ANY ((ARRAY['light'::character varying, 'dark'::character varying, 'system'::character varying])::text[])))"
+user_preferences,fk_user_preferences_user,FOREIGN KEY,FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+user_preferences,user_preferences_accent_color_check,CHECK,"CHECK (((accent_color)::text = ANY ((ARRAY['Pink'::character varying, 'Green'::character varying, 'Violet'::character varying, 'Slate'::character varying, 'Blue'::character varying, 'Purple'::character varying, 'Orange'::character varying])::text[])))"
+user_preferences,user_preferences_pkey,PRIMARY KEY,PRIMARY KEY (user_id)
+user_subscriptions,user_subscriptions_pkey,PRIMARY KEY,PRIMARY KEY (subscription_id)
+user_subscriptions,user_subscriptions_user_id_key,UNIQUE,UNIQUE (user_id)
+users,users_email_key,UNIQUE,UNIQUE (email)
+users,users_pkey,PRIMARY KEY,PRIMARY KEY (user_id)

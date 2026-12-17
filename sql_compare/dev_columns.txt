@@ -1,0 +1,253 @@
+table_name,ordinal_position,column_name,data_type,udt_name,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default
+categories,1,category_id,uuid,uuid,null,null,null,NO,gen_random_uuid()
+categories,2,store_id,uuid,uuid,null,null,null,NO,null
+categories,3,name,character varying,varchar,100,null,null,NO,null
+categories,4,slug,character varying,varchar,120,null,null,NO,null
+categories,5,description,text,text,null,null,null,YES,null
+categories,6,is_active,boolean,bool,null,null,null,NO,true
+categories,7,created_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+categories,8,updated_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+customer_cart_items,1,cart_item_id,uuid,uuid,null,null,null,NO,gen_random_uuid()
+customer_cart_items,2,cart_id,uuid,uuid,null,null,null,NO,null
+customer_cart_items,3,product_id,uuid,uuid,null,null,null,NO,null
+customer_cart_items,4,quantity,integer,int4,null,32,0,NO,1
+customer_cart_items,5,created_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+customer_cart_items,6,updated_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+customer_carts,1,cart_id,uuid,uuid,null,null,null,NO,gen_random_uuid()
+customer_carts,2,customer_id,uuid,uuid,null,null,null,NO,null
+customer_carts,3,store_id,uuid,uuid,null,null,null,NO,null
+customer_carts,4,created_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+customer_carts,5,updated_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+customer_order_items,1,order_item_id,uuid,uuid,null,null,null,NO,gen_random_uuid()
+customer_order_items,2,order_id,uuid,uuid,null,null,null,NO,null
+customer_order_items,3,product_id,uuid,uuid,null,null,null,YES,null
+customer_order_items,4,product_name,character varying,varchar,255,null,null,NO,null
+customer_order_items,5,product_sku,character varying,varchar,100,null,null,YES,null
+customer_order_items,6,unit_price,numeric,numeric,null,12,2,NO,null
+customer_order_items,7,quantity,integer,int4,null,32,0,NO,null
+customer_order_items,8,line_total,numeric,numeric,null,12,2,NO,null
+customer_order_items,9,created_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+customer_orders,1,order_id,uuid,uuid,null,null,null,NO,gen_random_uuid()
+customer_orders,2,order_number,character varying,varchar,30,null,null,NO,null
+customer_orders,3,customer_id,uuid,uuid,null,null,null,NO,null
+customer_orders,4,store_id,uuid,uuid,null,null,null,NO,null
+customer_orders,5,customer_name,character varying,varchar,150,null,null,NO,null
+customer_orders,6,customer_email,character varying,varchar,255,null,null,YES,null
+customer_orders,7,customer_phone,character varying,varchar,30,null,null,NO,null
+customer_orders,8,fulfillment_type,character varying,varchar,20,null,null,NO,null
+customer_orders,9,delivery_address,text,text,null,null,null,YES,null
+customer_orders,10,delivery_city,character varying,varchar,100,null,null,YES,null
+customer_orders,11,delivery_state,character varying,varchar,100,null,null,YES,null
+customer_orders,12,delivery_postal_code,character varying,varchar,20,null,null,YES,null
+customer_orders,13,delivery_country,character varying,varchar,100,null,null,YES,null
+customer_orders,14,payment_method,character varying,varchar,50,null,null,NO,null
+customer_orders,15,payment_status,character varying,varchar,20,null,null,NO,'pending'::character varying
+customer_orders,16,subtotal,numeric,numeric,null,12,2,NO,0
+customer_orders,17,delivery_charge,numeric,numeric,null,12,2,NO,0
+customer_orders,18,total_amount,numeric,numeric,null,12,2,NO,0
+customer_orders,19,currency,character varying,varchar,10,null,null,NO,'INR'::character varying
+customer_orders,20,status,character varying,varchar,20,null,null,NO,'pending'::character varying
+customer_orders,21,customer_notes,text,text,null,null,null,YES,null
+customer_orders,22,created_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+customer_orders,23,updated_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+customer_orders,24,whatsapp_notification_status,character varying,varchar,20,null,null,NO,'pending'::character varying
+customer_orders,25,whatsapp_notification_confirmed_at,timestamp with time zone,timestamptz,null,null,null,YES,null
+customer_password_reset_otps,1,reset_id,bigint,int8,null,64,0,NO,nextval('customer_password_reset_otps_reset_id_seq'::regclass)
+customer_password_reset_otps,2,customer_id,uuid,uuid,null,null,null,NO,null
+customer_password_reset_otps,3,otp_hash,text,text,null,null,null,NO,null
+customer_password_reset_otps,4,expires_at,timestamp with time zone,timestamptz,null,null,null,NO,null
+customer_password_reset_otps,5,attempts,integer,int4,null,32,0,NO,0
+customer_password_reset_otps,6,is_used,boolean,bool,null,null,null,NO,false
+customer_password_reset_otps,7,created_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+customer_password_reset_otps,8,reset_token_hash,text,text,null,null,null,YES,null
+customer_password_reset_otps,9,reset_token_expires_at,timestamp with time zone,timestamptz,null,null,null,YES,null
+customers,1,customer_id,uuid,uuid,null,null,null,NO,gen_random_uuid()
+customers,2,full_name,character varying,varchar,150,null,null,NO,null
+customers,3,email,character varying,varchar,255,null,null,YES,null
+customers,4,phone,character varying,varchar,20,null,null,YES,null
+customers,5,password_hash,text,text,null,null,null,NO,null
+customers,6,is_active,boolean,bool,null,null,null,NO,true
+customers,7,created_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+customers,8,updated_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+customers,9,last_login,timestamp with time zone,timestamptz,null,null,null,YES,null
+customers,10,delivery_address,text,text,null,null,null,YES,null
+customers,11,delivery_city,character varying,varchar,100,null,null,YES,null
+customers,12,delivery_state,character varying,varchar,100,null,null,YES,null
+customers,13,delivery_postal_code,character varying,varchar,20,null,null,YES,null
+customers,14,delivery_country,character varying,varchar,100,null,null,YES,null
+image_moderation_logs,1,log_id,integer,int4,null,32,0,NO,nextval('image_moderation_logs_log_id_seq'::regclass)
+image_moderation_logs,2,user_id,text,text,null,null,null,YES,null
+image_moderation_logs,3,store_id,text,text,null,null,null,YES,null
+image_moderation_logs,4,product_id,text,text,null,null,null,YES,null
+image_moderation_logs,5,upload_type,character varying,varchar,40,null,null,NO,null
+image_moderation_logs,6,bucket_name,character varying,varchar,100,null,null,YES,null
+image_moderation_logs,7,storage_path,text,text,null,null,null,YES,null
+image_moderation_logs,8,image_url,text,text,null,null,null,YES,null
+image_moderation_logs,9,status,character varying,varchar,30,null,null,NO,null
+image_moderation_logs,10,provider,character varying,varchar,40,null,null,YES,null
+image_moderation_logs,11,category,character varying,varchar,60,null,null,YES,null
+image_moderation_logs,12,reason,text,text,null,null,null,YES,null
+image_moderation_logs,13,reviewed_by,text,text,null,null,null,YES,null
+image_moderation_logs,14,reviewed_at,timestamp with time zone,timestamptz,null,null,null,YES,null
+image_moderation_logs,15,created_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+platform_settings,1,setting_id,integer,int4,null,32,0,NO,1
+platform_settings,2,platform_name,character varying,varchar,120,null,null,NO,'CartGalaxy'::character varying
+platform_settings,3,support_email,character varying,varchar,255,null,null,NO,'support@cartgalaxy.app'::character varying
+platform_settings,4,platform_status,character varying,varchar,40,null,null,NO,'Operational'::character varying
+platform_settings,5,allow_registrations,boolean,bool,null,null,null,NO,true
+platform_settings,6,allow_new_stores,boolean,bool,null,null,null,NO,true
+platform_settings,7,maintenance_mode,boolean,bool,null,null,null,NO,false
+platform_settings,8,updated_by,text,text,null,null,null,YES,null
+platform_settings,9,updated_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+product_images,1,image_id,uuid,uuid,null,null,null,NO,gen_random_uuid()
+product_images,2,product_id,uuid,uuid,null,null,null,NO,null
+product_images,3,store_id,uuid,uuid,null,null,null,NO,null
+product_images,4,storage_provider,character varying,varchar,30,null,null,NO,'supabase'::character varying
+product_images,5,bucket_name,character varying,varchar,100,null,null,NO,'product-images'::character varying
+product_images,6,storage_path,text,text,null,null,null,NO,null
+product_images,7,original_filename,character varying,varchar,255,null,null,YES,null
+product_images,8,mime_type,character varying,varchar,50,null,null,NO,null
+product_images,9,file_size,bigint,int8,null,64,0,NO,null
+product_images,10,width,integer,int4,null,32,0,YES,null
+product_images,11,height,integer,int4,null,32,0,YES,null
+product_images,12,display_order,integer,int4,null,32,0,NO,0
+product_images,13,is_primary,boolean,bool,null,null,null,NO,false
+product_images,14,created_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+products,1,product_id,uuid,uuid,null,null,null,NO,gen_random_uuid()
+products,2,store_id,uuid,uuid,null,null,null,NO,null
+products,3,category_id,uuid,uuid,null,null,null,YES,null
+products,4,name,character varying,varchar,200,null,null,NO,null
+products,5,slug,character varying,varchar,220,null,null,NO,null
+products,6,description,text,text,null,null,null,YES,null
+products,7,sku,character varying,varchar,100,null,null,YES,null
+products,8,price,numeric,numeric,null,12,2,NO,0
+products,9,is_available,boolean,bool,null,null,null,NO,true
+products,10,status,character varying,varchar,20,null,null,NO,'Draft'::character varying
+products,11,created_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+products,12,updated_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+registration_email_otps,1,otp_id,integer,int4,null,32,0,NO,nextval('registration_email_otps_otp_id_seq'::regclass)
+registration_email_otps,2,email,character varying,varchar,255,null,null,NO,null
+registration_email_otps,3,account_type,character varying,varchar,30,null,null,NO,null
+registration_email_otps,4,otp_hash,character varying,varchar,255,null,null,NO,null
+registration_email_otps,5,attempts,integer,int4,null,32,0,NO,0
+registration_email_otps,6,is_used,boolean,bool,null,null,null,NO,false
+registration_email_otps,7,expires_at,timestamp with time zone,timestamptz,null,null,null,NO,null
+registration_email_otps,8,created_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+store_settings,1,store_id,uuid,uuid,null,null,null,NO,null
+store_settings,2,is_open,boolean,bool,null,null,null,NO,true
+store_settings,3,banner_title,character varying,varchar,200,null,null,YES,null
+store_settings,4,banner_subtitle,character varying,varchar,300,null,null,YES,null
+store_settings,5,banner_image_path,text,text,null,null,null,YES,null
+store_settings,6,opening_hours,jsonb,jsonb,null,null,null,NO,'{}'::jsonb
+store_settings,7,delivery_enabled,boolean,bool,null,null,null,NO,false
+store_settings,8,pickup_enabled,boolean,bool,null,null,null,NO,true
+store_settings,9,delivery_charge,numeric,numeric,null,10,2,NO,0
+store_settings,10,delivery_notes,text,text,null,null,null,YES,null
+store_settings,11,currency,character varying,varchar,3,null,null,NO,'INR'::character varying
+store_settings,12,payment_methods,ARRAY,_text,null,null,null,NO,'{}'::text[]
+store_settings,13,contact_links,jsonb,jsonb,null,null,null,NO,'{}'::jsonb
+store_settings,14,seo_title,character varying,varchar,200,null,null,YES,null
+store_settings,15,seo_description,character varying,varchar,300,null,null,YES,null
+store_settings,16,updated_at,timestamp without time zone,timestamp,null,null,null,YES,CURRENT_TIMESTAMP
+store_settings,17,free_delivery_threshold,numeric,numeric,null,12,2,YES,NULL::numeric
+stores,1,store_id,uuid,uuid,null,null,null,NO,gen_random_uuid()
+stores,2,owner_user_id,uuid,uuid,null,null,null,NO,null
+stores,3,business_name,character varying,varchar,150,null,null,NO,null
+stores,4,business_category,character varying,varchar,100,null,null,YES,null
+stores,5,phone,character varying,varchar,30,null,null,YES,null
+stores,6,email,character varying,varchar,150,null,null,YES,null
+stores,7,short_description,character varying,varchar,300,null,null,YES,null
+stores,8,about,text,text,null,null,null,YES,null
+stores,9,address,text,text,null,null,null,YES,null
+stores,10,country,character varying,varchar,100,null,null,YES,null
+stores,11,state,character varying,varchar,100,null,null,YES,null
+stores,12,city,character varying,varchar,100,null,null,YES,null
+stores,13,postal_code,character varying,varchar,20,null,null,YES,null
+stores,14,store_slug,character varying,varchar,100,null,null,NO,null
+stores,15,logo_path,text,text,null,null,null,YES,null
+stores,16,status,character varying,varchar,20,null,null,NO,'Draft'::character varying
+stores,17,created_at,timestamp without time zone,timestamp,null,null,null,YES,CURRENT_TIMESTAMP
+stores,18,updated_at,timestamp without time zone,timestamp,null,null,null,YES,CURRENT_TIMESTAMP
+stores,19,whatsapp_number,character varying,varchar,20,null,null,YES,null
+subscription_expiry_reminders,1,reminder_id,integer,int4,null,32,0,NO,nextval('subscription_expiry_reminders_reminder_id_seq'::regclass)
+subscription_expiry_reminders,2,user_id,text,text,null,null,null,NO,null
+subscription_expiry_reminders,3,subscription_expires_at,timestamp with time zone,timestamptz,null,null,null,NO,null
+subscription_expiry_reminders,4,milestone_days,integer,int4,null,32,0,NO,null
+subscription_expiry_reminders,5,channel,character varying,varchar,30,null,null,NO,'whatsapp'::character varying
+subscription_expiry_reminders,6,sent_by,text,text,null,null,null,YES,null
+subscription_expiry_reminders,7,sent_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+subscription_payment_requests,1,request_id,integer,int4,null,32,0,NO,nextval('subscription_payment_requests_request_id_seq'::regclass)
+subscription_payment_requests,2,reference_code,character varying,varchar,40,null,null,NO,null
+subscription_payment_requests,3,user_id,text,text,null,null,null,NO,null
+subscription_payment_requests,4,plan_id,character varying,varchar,40,null,null,NO,null
+subscription_payment_requests,5,plan_name,character varying,varchar,80,null,null,NO,null
+subscription_payment_requests,6,amount_inr,integer,int4,null,32,0,NO,null
+subscription_payment_requests,7,product_limit,integer,int4,null,32,0,NO,null
+subscription_payment_requests,8,duration_days,integer,int4,null,32,0,NO,null
+subscription_payment_requests,9,upi_id,character varying,varchar,120,null,null,NO,null
+subscription_payment_requests,10,payee_name,character varying,varchar,120,null,null,NO,null
+subscription_payment_requests,11,upi_uri,text,text,null,null,null,NO,null
+subscription_payment_requests,12,integrity_hash,character varying,varchar,128,null,null,NO,null
+subscription_payment_requests,13,utr_number,character varying,varchar,40,null,null,YES,null
+subscription_payment_requests,14,status,character varying,varchar,30,null,null,NO,'awaiting_utr'::character varying
+subscription_payment_requests,15,admin_note,text,text,null,null,null,YES,null
+subscription_payment_requests,16,reviewed_by,text,text,null,null,null,YES,null
+subscription_payment_requests,17,reviewed_at,timestamp with time zone,timestamptz,null,null,null,YES,null
+subscription_payment_requests,18,expires_at,timestamp with time zone,timestamptz,null,null,null,NO,null
+subscription_payment_requests,19,created_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+subscription_plans,1,plan_id,character varying,varchar,40,null,null,NO,null
+subscription_plans,2,name,character varying,varchar,80,null,null,NO,null
+subscription_plans,3,amount_inr,integer,int4,null,32,0,NO,0
+subscription_plans,4,duration_days,integer,int4,null,32,0,NO,30
+subscription_plans,5,product_limit,integer,int4,null,32,0,NO,50
+subscription_plans,6,period_label,character varying,varchar,60,null,null,NO,'/ month'::character varying
+subscription_plans,7,description,text,text,null,null,null,NO,''::text
+subscription_plans,8,features,jsonb,jsonb,null,null,null,NO,'[]'::jsonb
+subscription_plans,9,is_free,boolean,bool,null,null,null,NO,false
+subscription_plans,10,highlighted,boolean,bool,null,null,null,NO,false
+subscription_plans,11,is_active,boolean,bool,null,null,null,NO,true
+subscription_plans,12,sort_order,integer,int4,null,32,0,NO,0
+subscription_plans,13,created_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+subscription_plans,14,updated_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+user_password_reset_tokens,1,reset_id,bigint,int8,null,64,0,NO,nextval('user_password_reset_tokens_reset_id_seq'::regclass)
+user_password_reset_tokens,2,user_id,uuid,uuid,null,null,null,NO,null
+user_password_reset_tokens,3,token_hash,text,text,null,null,null,NO,null
+user_password_reset_tokens,4,expires_at,timestamp with time zone,timestamptz,null,null,null,NO,null
+user_password_reset_tokens,5,is_used,boolean,bool,null,null,null,NO,false
+user_password_reset_tokens,6,created_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+user_preferences,1,user_id,uuid,uuid,null,null,null,NO,null
+user_preferences,2,theme_mode,character varying,varchar,10,null,null,NO,'system'::character varying
+user_preferences,3,accent_color,character varying,varchar,20,null,null,NO,'Violet'::character varying
+user_preferences,4,language,character varying,varchar,20,null,null,NO,'English'::character varying
+user_preferences,5,email_notifications,boolean,bool,null,null,null,NO,true
+user_preferences,6,push_notifications,boolean,bool,null,null,null,NO,true
+user_preferences,7,marketing_notifications,boolean,bool,null,null,null,NO,false
+user_preferences,8,updated_at,timestamp without time zone,timestamp,null,null,null,YES,now()
+user_subscriptions,1,subscription_id,integer,int4,null,32,0,NO,nextval('user_subscriptions_subscription_id_seq'::regclass)
+user_subscriptions,2,user_id,text,text,null,null,null,NO,null
+user_subscriptions,3,plan_id,character varying,varchar,40,null,null,NO,null
+user_subscriptions,4,plan_name,character varying,varchar,80,null,null,NO,null
+user_subscriptions,5,amount_inr,integer,int4,null,32,0,NO,0
+user_subscriptions,6,product_limit,integer,int4,null,32,0,NO,50
+user_subscriptions,7,status,character varying,varchar,30,null,null,NO,'active'::character varying
+user_subscriptions,8,starts_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+user_subscriptions,9,expires_at,timestamp with time zone,timestamptz,null,null,null,YES,null
+user_subscriptions,10,updated_at,timestamp with time zone,timestamptz,null,null,null,NO,now()
+user_subscriptions,11,has_claimed_free_trial,boolean,bool,null,null,null,NO,false
+users,1,user_id,uuid,uuid,null,null,null,NO,gen_random_uuid()
+users,2,full_name,character varying,varchar,100,null,null,NO,null
+users,3,email,character varying,varchar,255,null,null,NO,null
+users,4,password_hash,text,text,null,null,null,NO,null
+users,5,phone,character varying,varchar,20,null,null,YES,null
+users,6,country,character varying,varchar,100,null,null,YES,null
+users,7,state,character varying,varchar,100,null,null,YES,null
+users,8,city,character varying,varchar,100,null,null,YES,null
+users,9,business_category,character varying,varchar,100,null,null,YES,null
+users,10,is_active,boolean,bool,null,null,null,NO,true
+users,11,created_at,timestamp without time zone,timestamp,null,null,null,YES,now()
+users,12,updated_at,timestamp without time zone,timestamp,null,null,null,YES,now()
+users,13,last_login,timestamp without time zone,timestamp,null,null,null,YES,null
+users,14,role,character varying,varchar,20,null,null,NO,'user'::character varying
+users,15,date_of_birth,date,date,null,null,null,YES,null
+users,16,gender,character varying,varchar,50,null,null,YES,null
+users,17,profile_picture_path,text,text,null,null,null,YES,null

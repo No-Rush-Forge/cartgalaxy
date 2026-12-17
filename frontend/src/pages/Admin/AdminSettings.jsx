@@ -1,12 +1,16 @@
-import { useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
+import axios from "axios";
+import toast from "react-hot-toast";
 import { ShieldCheck } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { SectionCard } from "@/components/SectionCard";
 import { Button } from "@/components/ui/button";
-// import { currentUser } from "@/data/userData";
+import { AuthContext } from "@/context/AuthContext";
 
 const inputClass =
   "w-full rounded-xl border border-ink/10 bg-transparent px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/35 transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-paper/15 dark:text-paper dark:placeholder:text-paper/30";
+const selectClass =
+  "w-full rounded-xl border border-ink/10 bg-paper px-3.5 py-2.5 text-sm text-ink transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-paper/15 dark:bg-night-card dark:text-paper";
 const labelClass =
   "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50";
 
@@ -40,7 +44,7 @@ function Toggle({ checked, onChange, label, description }) {
         }`}
       >
         <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 ${
+          className={`absolute left-0 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 ${
             checked ? "translate-x-[22px]" : "translate-x-0.5"
           }`}
         />
@@ -49,7 +53,17 @@ function Toggle({ checked, onChange, label, description }) {
   );
 }
 
+const STATUS_DESCRIPTIONS = {
+  Operational: "All services are running normally.",
+  Degraded:
+    "Core site is online, but some features (e.g., emails or uploads) may be slower.",
+  "Under Maintenance":
+    "Platform or storefronts are temporarily offline for maintenance.",
+};
+
 export function AdminSettings() {
+  const { token, backendUrl } = useContext(AuthContext);
+
   const [general, setGeneral] = useState({
     platformName: "CartGalaxy",
     supportEmail: "support@cartgalaxy.app",
@@ -62,6 +76,82 @@ export function AdminSettings() {
     maintenanceMode: false,
   });
 
+  const [account, setAccount] = useState({
+    userId: "",
+    role: "",
+    createdAt: null,
+    lastLogin: null,
+  });
+
+  const [loading, setLoading] = useState(true);
+  const [savingSection, setSavingSection] = useState(null);
+
+  const fetchSettings = useCallback(async () => {
+    if (!token) return;
+    try {
+      setLoading(true);
+      const { data } = await axios.get(`${backendUrl}/api/admin/settings`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (data.success && data.data) {
+        if (data.data.general) setGeneral(data.data.general);
+        if (data.data.platform) setPlatform(data.data.platform);
+        if (data.data.account) setAccount(data.data.account);
+      }
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Failed to load platform settings."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [backendUrl, token]);
+
+  useEffect(() => {
+    fetchSettings();
+  }, [fetchSettings]);
+
+  const handleSaveGeneral = async () => {
+    try {
+      setSavingSection("general");
+      const { data } = await axios.put(
+        `${backendUrl}/api/admin/settings`,
+        { general },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (data.success) {
+        toast.success(data.message || "General settings saved.");
+      }
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Failed to save general settings."
+      );
+    } finally {
+      setSavingSection(null);
+    }
+  };
+
+  const handleSavePlatform = async () => {
+    try {
+      setSavingSection("platform");
+      const { data } = await axios.put(
+        `${backendUrl}/api/admin/settings`,
+        { platform },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (data.success) {
+        toast.success(data.message || "Platform controls saved.");
+      }
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Failed to save platform controls."
+      );
+    } finally {
+      setSavingSection(null);
+    }
+  };
+
   return (
     <AdminLayout
       title="Platform Settings"
@@ -70,8 +160,11 @@ export function AdminSettings() {
       <SectionCard
         title="General"
         footer={
-          <Button onClick={() => console.log("Save general settings", general)}>
-            Save Changes
+          <Button
+            disabled={loading || savingSection === "general"}
+            onClick={handleSaveGeneral}
+          >
+            {savingSection === "general" ? "Saving..." : "Save Changes"}
           </Button>
         }
       >
@@ -101,9 +194,9 @@ export function AdminSettings() {
               }
             />
           </Field>
-          <Field label="Platform Status" className="sm:col-span-2 max-w-xs">
+          <Field label="Platform Status" className="max-w-sm sm:col-span-2">
             <select
-              className={inputClass}
+              className={selectClass}
               value={general.platformStatus}
               onChange={(e) =>
                 setGeneral((prev) => ({
@@ -117,9 +210,12 @@ export function AdminSettings() {
                   <option key={status} value={status}>
                     {status}
                   </option>
-                ),
+                )
               )}
             </select>
+            <p className="mt-1.5 text-xs text-ink-light dark:text-paper/55">
+              {STATUS_DESCRIPTIONS[general.platformStatus]}
+            </p>
           </Field>
         </div>
       </SectionCard>
@@ -130,17 +226,27 @@ export function AdminSettings() {
       >
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
           {[
-            { label: "User ID", value: "" },
-            { label: "Role", value: "" },
-            { label: "Created Date", value: "" },
-            { label: "Last Login", value: "" },
+            { label: "User ID", value: account.userId || "—" },
+            { label: "Role", value: account.role || "—" },
+            {
+              label: "Created Date",
+              value: account.createdAt
+                ? new Date(account.createdAt).toLocaleString()
+                : "—",
+            },
+            {
+              label: "Last Login",
+              value: account.lastLogin
+                ? new Date(account.lastLogin).toLocaleString()
+                : "—",
+            },
           ].map((row) => (
             <div
               key={row.label}
               className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-ink/10 px-4 py-2.5 text-sm dark:border-paper/15"
             >
               <dt className="text-ink-light dark:text-paper/60">{row.label}</dt>
-              <dd className="font-mono text-xs text-ink dark:text-paper">
+              <dd className="break-all font-mono text-xs text-ink dark:text-paper">
                 {row.value}
               </dd>
             </div>
@@ -148,14 +254,8 @@ export function AdminSettings() {
         </dl>
         <div className="flex items-center gap-3 rounded-xl bg-teal-50 px-4 py-3.5 text-sm text-teal-700 dark:bg-teal-500/10 dark:text-teal-100">
           <ShieldCheck className="h-4 w-4 shrink-0" />
-          <span>This is the only active session for your account.</span>
+          <span>Your admin session is authenticated via JWT.</span>
         </div>
-        <Button
-          variant="outline"
-          onClick={() => console.log("Log out other sessions")}
-        >
-          Log Out Other Sessions
-        </Button>
       </SectionCard>
 
       <SectionCard
@@ -163,9 +263,10 @@ export function AdminSettings() {
         description="Control what's currently possible on CartGalaxy."
         footer={
           <Button
-            onClick={() => console.log("Save platform settings", platform)}
+            disabled={loading || savingSection === "platform"}
+            onClick={handleSavePlatform}
           >
-            Save Changes
+            {savingSection === "platform" ? "Saving..." : "Save Changes"}
           </Button>
         }
       >
@@ -197,3 +298,5 @@ export function AdminSettings() {
     </AdminLayout>
   );
 }
+
+export default AdminSettings;

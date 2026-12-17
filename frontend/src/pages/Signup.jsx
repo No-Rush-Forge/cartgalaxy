@@ -190,7 +190,23 @@ export function Signup() {
         )}
       </Card>
 
-      <p className="mt-5 text-center text-sm text-ink-light dark:text-paper/65">
+      <p className="mt-4 text-center text-xs leading-relaxed text-ink-light dark:text-paper/55">
+        By creating an account, you agree to our{" "}
+        <a href="/terms" className="underline hover:text-ink dark:hover:text-paper">
+          Terms of Service
+        </a>
+        ,{" "}
+        <a href="/privacy" className="underline hover:text-ink dark:hover:text-paper">
+          Privacy Policy
+        </a>
+        , and{" "}
+        <a href="/prohibited-items" className="underline hover:text-ink dark:hover:text-paper">
+          Prohibited Items Policy
+        </a>
+        .
+      </p>
+
+      <p className="mt-4 text-center text-sm text-ink-light dark:text-paper/65">
         Already have an account?{" "}
         <button
           className="font-semibold text-teal-600 hover:underline dark:text-teal-100"

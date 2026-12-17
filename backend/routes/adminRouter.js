@@ -6,6 +6,22 @@ import adminMiddleware from "../middleware/adminMiddleware.js";
 import {
   getAdminUsers,
   updateUserRole,
+  updateUserStatus,
+  getAdminStores,
+  updateStoreStatus,
+  getAdminActivity,
+  getAdminSettings,
+  updateAdminSettings,
+  getAdminOverview,
+  getAdminSubscriptions,
+  approveAdminSubscription,
+  rejectAdminSubscription,
+  getExpiringSubscriptions,
+  markExpiryReminderSent,
+  getAdminSubscriptionPlans,
+  createAdminSubscriptionPlan,
+  updateAdminSubscriptionPlan,
+  deleteAdminSubscriptionPlan,
   getModerationImages,
   approveModerationImage,
   removeModerationImage,
@@ -13,6 +29,9 @@ import {
 } from "../controllers/adminController.js";
 
 const router = express.Router();
+
+// Admin Overview
+router.get("/overview", authMiddleware, adminMiddleware, getAdminOverview);
 
 // Test Admin Route
 router.get("/users", authMiddleware, adminMiddleware, getAdminUsers);
@@ -23,6 +42,43 @@ router.patch(
   adminMiddleware,
   updateUserRole,
 );
+
+router.patch(
+  "/users/:userId/status",
+  authMiddleware,
+  adminMiddleware,
+  updateUserStatus,
+);
+
+// Admin Stores
+router.get("/stores", authMiddleware, adminMiddleware, getAdminStores);
+
+router.patch(
+  "/stores/:storeId/status",
+  authMiddleware,
+  adminMiddleware,
+  updateStoreStatus,
+);
+
+// Admin Activity
+router.get("/activity", authMiddleware, adminMiddleware, getAdminActivity);
+
+// Admin Platform Settings
+router.get("/settings", authMiddleware, adminMiddleware, getAdminSettings);
+router.put("/settings", authMiddleware, adminMiddleware, updateAdminSettings);
+
+// Admin Subscriptions
+router.get("/subscriptions", authMiddleware, adminMiddleware, getAdminSubscriptions);
+router.get("/subscriptions/expiring", authMiddleware, adminMiddleware, getExpiringSubscriptions);
+router.post("/subscriptions/expiring/:userId/mark-sent", authMiddleware, adminMiddleware, markExpiryReminderSent);
+router.post("/subscriptions/:requestId/approve", authMiddleware, adminMiddleware, approveAdminSubscription);
+router.post("/subscriptions/:requestId/reject", authMiddleware, adminMiddleware, rejectAdminSubscription);
+
+// Admin Subscription Plans CRUD
+router.get("/subscription-plans", authMiddleware, adminMiddleware, getAdminSubscriptionPlans);
+router.post("/subscription-plans", authMiddleware, adminMiddleware, createAdminSubscriptionPlan);
+router.put("/subscription-plans/:planId", authMiddleware, adminMiddleware, updateAdminSubscriptionPlan);
+router.delete("/subscription-plans/:planId", authMiddleware, adminMiddleware, deleteAdminSubscriptionPlan);
 
 // Image Moderation Review Queue
 router.get(
