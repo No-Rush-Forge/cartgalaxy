@@ -30,7 +30,7 @@ const INITIAL_SETTINGS = {
   freeDeliveryThreshold: "",
   deliveryNotes: "Free delivery on orders above ₹999.",
   currency: "INR",
-  paymentMethods: { cash: true, upi: true, bankTransfer: false },
+  paymentMethods: { cash: true, upi: true, bankTransfer: false, cod: false },
   contact: { whatsapp: "", instagram: "", facebook: "", website: "", youtube: "" },
   seoTitle: "",
   seoDescription: "",
@@ -128,6 +128,7 @@ deliveryNotes:
         cash: savedPaymentMethods.includes("cash"),
         upi: savedPaymentMethods.includes("upi"),
         bankTransfer: savedPaymentMethods.includes("bankTransfer"),
+        cod: savedPaymentMethods.includes("cod"),
       },
 
       contact: {
@@ -338,6 +339,10 @@ deliveryNotes:
         />
       </SettingsCard>
 
+      <div className="flex justify-end">
+        <Button onClick={() => onSave?.(settings)}>Save Hero &amp; About</Button>
+      </div>
+
       {/* Business Hours */}
       <SettingsCard title="Business Hours">
         <div className="space-y-2.5">
@@ -397,6 +402,10 @@ deliveryNotes:
           })}
         </div>
       </SettingsCard>
+
+      <div className="flex justify-end">
+        <Button onClick={() => onSave?.(settings)}>Save Business Hours</Button>
+      </div>
 
       {/* Delivery */}
       <SettingsCard title="Delivery">
@@ -469,6 +478,7 @@ deliveryNotes:
             { key: "cash", label: "Cash" },
             { key: "upi", label: "UPI" },
             { key: "bankTransfer", label: "Bank Transfer" },
+            { key: "cod", label: "COD (Cash on Delivery)" },
           ].map((method) => (
             <label key={method.key} className="flex items-center gap-2.5 text-sm font-medium text-ink dark:text-paper">
               <input
@@ -482,6 +492,12 @@ deliveryNotes:
           ))}
         </div>
       </SettingsCard>
+
+      <div className="flex justify-end">
+        <Button onClick={() => onSave?.(settings)}>
+          Save Delivery, Currency &amp; Payments
+        </Button>
+      </div>
 
       {/* Contact Links */}
       <SettingsCard title="Contact Links">
@@ -543,7 +559,9 @@ deliveryNotes:
         </Field>
       </SettingsCard>
 
-      <Button onClick={() => onSave?.(settings)}>Save Settings</Button>
+      <div className="flex justify-end">
+        <Button onClick={() => onSave?.(settings)}>Save Contact &amp; SEO</Button>
+      </div>
     </div>
   );
 }

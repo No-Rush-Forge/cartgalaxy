@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Routes, Route } from "react-router-dom";
-import { Toaster } from "react-hot-toast";
+import { Toaster, toast, useToasterStore } from "react-hot-toast";
 import GlobalStyle from "./styles/GlobalStyle";
 import { CustomerAuthProvider } from "./context/CustomerAuthContext";
 import { PageTitleUpdater } from "./routes/PageTitleUpdater";
@@ -48,6 +48,51 @@ import CustomerAddress from "./pages/customer/CustomerAddress";
 import LegalPolicy from "./pages/LegalPolicy";
 import NotFound from "./pages/NotFound";
 
+const MAX_VISIBLE_TOASTS = 3;
+const DEFAULT_TOAST_DURATION = 3500;
+
+function AppToaster() {
+  const { toasts } = useToasterStore();
+
+  // Cap concurrent toasts so they never pile up on mobile
+  useEffect(() => {
+    const visible = toasts.filter((t) => t.visible);
+    if (visible.length > MAX_VISIBLE_TOASTS) {
+      visible
+        .slice(MAX_VISIBLE_TOASTS)
+        .forEach((t) => toast.dismiss(t.id));
+    }
+  }, [toasts]);
+
+  // Safety auto-dismiss in case mobile touch triggers mouseenter pause
+  useEffect(() => {
+    const timers = toasts
+      .filter(
+        (t) =>
+          t.visible &&
+          t.type !== "loading" &&
+          t.duration !== Infinity
+      )
+      .map((t) => {
+        const limit = (t.duration || DEFAULT_TOAST_DURATION) + 800;
+        const elapsed = Date.now() - t.createdAt;
+        const remaining = Math.max(0, limit - elapsed);
+        return setTimeout(() => toast.dismiss(t.id), remaining);
+      });
+
+    return () => timers.forEach(clearTimeout);
+  }, [toasts]);
+
+  return (
+    <Toaster
+      position="top-right"
+      toastOptions={{
+        duration: DEFAULT_TOAST_DURATION,
+      }}
+    />
+  );
+}
+
 function App() {
   // Silently wake up the Render backend as soon as the app opens
   useEffect(() => {
@@ -62,7 +107,7 @@ function App() {
   return (
     <>
       <PageTitleUpdater />
-      <Toaster position="top-right" />
+      <AppToaster />
       <GlobalStyle />
 
       <CustomerAuthProvider>

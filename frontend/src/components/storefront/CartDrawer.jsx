@@ -1,4 +1,4 @@
-import { Minus, Plus, ShoppingCart, Trash2, Package } from "lucide-react";
+import { AlertTriangle, Minus, Plus, ShoppingCart, Trash2, Package, X } from "lucide-react";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { CATEGORY_ICONS } from "@/components/storefront/ProductCard";
@@ -7,6 +7,8 @@ export function CartDrawer({
   open,
   onOpenChange,
   items,
+  removedItems = [],
+  onDismissRemoved,
   onIncrease,
   onDecrease,
   onRemove,
@@ -14,6 +16,7 @@ export function CartDrawer({
   pricing,
   currency = "INR",
 }) {
+  const hasUnavailableItems = items.some((item) => item.is_available === false);
     const subtotal = Number(pricing?.subtotal || 0);
   const finalDeliveryCharge = Number(pricing?.delivery_charge || 0);
   const total = Number(pricing?.total || 0);
@@ -32,6 +35,29 @@ const formatPrice = (amount) =>
       <SheetContent>
         <h2 className="font-display text-lg font-semibold text-ink dark:text-paper">Your Cart</h2>
 
+        {removedItems.length > 0 && (
+          <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">Removed from your cart</p>
+              <p className="mt-0.5 leading-relaxed">
+                No longer sold by this store:{" "}
+                <strong>{removedItems.map((i) => i.name).join(", ")}</strong>
+              </p>
+            </div>
+            {onDismissRemoved && (
+              <button
+                type="button"
+                aria-label="Dismiss notice"
+                onClick={onDismissRemoved}
+                className="rounded p-0.5 text-amber-700 hover:bg-amber-500/15 dark:text-amber-200"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+
         {items.length === 0 ? (
           <div className="mt-10 flex flex-1 flex-col items-center justify-center gap-3 text-center">
             <ShoppingCart className="h-8 w-8 text-ink/25 dark:text-paper/25" strokeWidth={1.5} />
@@ -41,29 +67,43 @@ const formatPrice = (amount) =>
           <div className="mt-6 flex-1 space-y-4 overflow-y-auto">
             {items.map((item) => {
               const Icon = CATEGORY_ICONS[item.category] || Package;
+              const isUnavailable = item.is_available === false;
               return (
-                <div key={item.id} className="flex gap-3 border-b border-dashed border-ink/10 pb-4 dark:border-paper/10">
+                <div
+                  key={item.id}
+                  className={`flex gap-3 border-b border-dashed border-ink/10 pb-4 dark:border-paper/10 ${
+                    isUnavailable ? "opacity-75" : ""
+                  }`}
+                >
                   <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-400 dark:bg-teal-500/10 dark:text-teal-100/50">
                     <Icon className="h-5 w-5" strokeWidth={1.5} />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-ink dark:text-paper">{item.name}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-medium text-ink dark:text-paper">{item.name}</p>
+                      {isUnavailable && (
+                        <span className="shrink-0 rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-semibold text-red-600 dark:text-red-400">
+                          Unavailable
+                        </span>
+                      )}
+                    </div>
                     <div className="mt-1 flex items-center justify-between gap-2">
   <p className="font-mono text-sm text-ink-light dark:text-paper/60">
     {formatPrice(Number(item.price || 0))} × {item.quantity}
   </p>
 
   <p className="font-mono text-sm font-semibold text-ink dark:text-paper">
-    {formatPrice(Number(item.line_total || 0))}
+    {isUnavailable ? "—" : formatPrice(Number(item.line_total || 0))}
   </p>
 </div>
                     <div className="mt-2 flex items-center justify-between">
                       <div className="flex items-center gap-1 rounded-lg border border-ink/10 dark:border-paper/15">
                         <button
                           type="button"
+                          disabled={isUnavailable}
                           aria-label={`Decrease ${item.name} quantity`}
                           onClick={() => onDecrease(item.id)}
-                          className="flex h-7 w-7 items-center justify-center text-ink/70 transition hover:bg-ink/5 dark:text-paper/70 dark:hover:bg-paper/10"
+                          className="flex h-7 w-7 items-center justify-center text-ink/70 transition hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-40 dark:text-paper/70 dark:hover:bg-paper/10"
                         >
                           <Minus className="h-3 w-3" />
                         </button>
@@ -72,9 +112,10 @@ const formatPrice = (amount) =>
                         </span>
                         <button
                           type="button"
+                          disabled={isUnavailable}
                           aria-label={`Increase ${item.name} quantity`}
                           onClick={() => onIncrease(item.id)}
-                          className="flex h-7 w-7 items-center justify-center text-ink/70 transition hover:bg-ink/5 dark:text-paper/70 dark:hover:bg-paper/10"
+                          className="flex h-7 w-7 items-center justify-center text-ink/70 transition hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-40 dark:text-paper/70 dark:hover:bg-paper/10"
                         >
                           <Plus className="h-3 w-3" />
                         </button>
@@ -137,7 +178,17 @@ const formatPrice = (amount) =>
     </div>
   </div>
 
-  <Button className="w-full" onClick={onCheckout}>
+  {hasUnavailableItems && (
+    <p className="rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-700 dark:text-red-300">
+      Remove unavailable items to proceed to checkout.
+    </p>
+  )}
+
+  <Button
+    className="w-full disabled:cursor-not-allowed disabled:opacity-55"
+    disabled={hasUnavailableItems}
+    onClick={onCheckout}
+  >
     Checkout
   </Button>
 </div>

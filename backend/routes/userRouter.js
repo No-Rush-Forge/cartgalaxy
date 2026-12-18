@@ -10,6 +10,9 @@ import {
   getUserPreferences,
   updateUserPreferences,
   deleteAccount,
+  getPushVapidPublicKey,
+  subscribePushNotifications,
+  unsubscribePushNotifications,
 } from "../controllers/userController.js";
 
 import authMiddleware from "../middleware/authMiddleware.js";
@@ -55,6 +58,11 @@ router.delete("/account", authMiddleware, deleteAccount);
 // User preferences
 router.get("/preferences", authMiddleware, getUserPreferences);
 router.put("/preferences", authMiddleware, updateUserPreferences);
+
+// Web Push Notifications
+router.get("/push/vapid-public-key", authMiddleware, getPushVapidPublicKey);
+router.post("/push/subscribe", authMiddleware, subscribePushNotifications);
+router.delete("/push/subscribe", authMiddleware, unsubscribePushNotifications);
 
 /*
 ========================================

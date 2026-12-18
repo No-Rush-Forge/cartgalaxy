@@ -1,5 +1,5 @@
 import { useState, useContext, useEffect, useRef } from "react";
-import { Upload, Trash2, LogOut, UserX } from "lucide-react";
+import { Upload, Trash2, UserX } from "lucide-react";
 import { Sheet, SheetContent } from "../components/ui/sheet";
 import Sidebar from "../components/SideBar";
 import { MobileNavbar } from "../components/MobileNavbar";
@@ -7,6 +7,11 @@ import { SectionCard } from "../components/SectionCard";
 import { Button } from "../components/ui/button";
 import Toggle from "../components/ui/Toggle";
 import { ImageUploadHelp } from "../components/ImageUploadHelp";
+import {
+  disableBrowserPush,
+  enableBrowserPush,
+  isPushSupported,
+} from "../utils/pushNotifications";
 import { useTheme } from "../hooks/useTheme";
 import { AuthContext } from "../context/AuthContext";
 import toast from "react-hot-toast";
@@ -17,9 +22,9 @@ const labelClass =
   "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50";
 
 const ACCENT_COLORS = [
+  { name: "Violet", value: "#7C3AED" },
   { name: "Pink", value: "#EC4899" },
   { name: "Green", value: "#059669" },
-  { name: "Violet", value: "#7C3AED" },
   { name: "Slate", value: "#64748B" },
 ];
 
@@ -35,6 +40,8 @@ function Field({ label, className = "", children }) {
 export function Profile() {
   const {
     user,
+    token,
+    backendUrl,
     getProfile,
     updateProfile,
     sendPasswordChangeOtp,
@@ -44,7 +51,6 @@ export function Profile() {
     getUserPreferences,
     updateUserPreferences,
     deleteAccount,
-    logout,
     loading,
   } = useContext(AuthContext);
 
@@ -253,11 +259,8 @@ export function Profile() {
   };
 
   const [language, setLanguage] = useState("English");
-  const [notifications, setNotifications] = useState({
-    email: true,
-    push: true,
-    marketing: false,
-  });
+  const [pushNotifications, setPushNotifications] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
 
   useEffect(() => {
@@ -293,18 +296,14 @@ export function Profile() {
         setThemeMode(preferences.theme_mode || "system");
 
         setAccentColor(
-          preferences.accent_color || "Blue"
+          preferences.accent_color || "Violet"
         );
 
         setLanguage(
           preferences.language || "English"
         );
 
-        setNotifications({
-          email: preferences.email_notifications ?? true,
-          push: preferences.push_notifications ?? true,
-          marketing: preferences.marketing_notifications ?? false,
-        });
+        setPushNotifications(Boolean(preferences.push_notifications));
       }
 
       setPreferencesLoaded(true);
@@ -327,9 +326,7 @@ export function Profile() {
         accent_color: accentColor,
         language: language,
 
-        email_notifications: notifications.email,
-        push_notifications: notifications.push,
-        marketing_notifications: notifications.marketing,
+        push_notifications: pushNotifications,
       });
     };
 
@@ -339,8 +336,41 @@ export function Profile() {
     themeMode,
     accentColor,
     language,
-    notifications,
+    pushNotifications,
   ]);
+
+  const handleTogglePush = async (nextVal) => {
+    if (pushBusy) return;
+
+    if (nextVal) {
+      if (!isPushSupported()) {
+        toast.error("Push notifications are not supported on this browser.");
+        return;
+      }
+      try {
+        setPushBusy(true);
+        await enableBrowserPush({ backendUrl, token });
+        setPushNotifications(true);
+        toast.success("Push notifications enabled on this device.");
+      } catch (err) {
+        setPushNotifications(false);
+        toast.error(err?.response?.data?.message || err?.message || "Unable to enable push notifications.");
+      } finally {
+        setPushBusy(false);
+      }
+    } else {
+      try {
+        setPushBusy(true);
+        await disableBrowserPush({ backendUrl, token });
+        setPushNotifications(false);
+        toast.success("Push notifications disabled.");
+      } catch (err) {
+        toast.error(err?.response?.data?.message || "Unable to disable push notifications.");
+      } finally {
+        setPushBusy(false);
+      }
+    }
+  };
 
   const handleSaveProfile = async () => {
     await updateProfile({
@@ -844,28 +874,10 @@ export function Profile() {
             {/* Notifications */}
             <SectionCard title="Notifications">
               <Toggle
-                checked={notifications.email}
-                onChange={(val) =>
-                  setNotifications((prev) => ({ ...prev, email: val }))
-                }
-                label="Email Notifications"
-                description="Order updates and account alerts."
-              />
-              <Toggle
-                checked={notifications.push}
-                onChange={(val) =>
-                  setNotifications((prev) => ({ ...prev, push: val }))
-                }
+                checked={pushNotifications}
+                onChange={handleTogglePush}
                 label="Push Notifications"
-                description="Real-time alerts on your device."
-              />
-              <Toggle
-                checked={notifications.marketing}
-                onChange={(val) =>
-                  setNotifications((prev) => ({ ...prev, marketing: val }))
-                }
-                label="Marketing Emails"
-                description="Tips, offers, and product news."
+                description="Real-time alerts on your device for new orders and subscription updates."
               />
             </SectionCard>
 
@@ -875,9 +887,6 @@ export function Profile() {
               description="These actions are permanent — proceed with care."
             >
               <div className="flex flex-wrap gap-3">
-                <Button variant="outline" onClick={logout}>
-                  <LogOut className="h-4 w-4" /> Logout
-                </Button>
                 <Button
                   variant="outline"
                   className="border-red-300 text-red-600 hover:border-red-400 hover:bg-red-50 hover:text-red-700 dark:border-red-500/30 dark:text-red-400 dark:hover:bg-red-500/10"

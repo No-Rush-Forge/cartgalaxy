@@ -17,6 +17,7 @@ import { DeliveryPickup } from "@/components/storefront/DeliveryPickup";
 import { PaymentMethods } from "@/components/storefront/PaymentMethods";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { setDocumentFavicon } from "@/utils/favicon";
+import { applyRouteSeo, setJsonLd } from "@/utils/seo";
 
 function StoreFront() {
   const { businessName } = useParams();
@@ -36,52 +37,104 @@ function StoreFront() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState("");
+  const [removedCartItems, setRemovedCartItems] = useState([]);
 
   useEffect(() => {
     if (!store) return;
 
-    const previousTitle = document.title;
-
-    let descriptionMeta = document.querySelector(
-      'meta[name="description"]'
-    );
-
-    const metaWasCreated = !descriptionMeta;
-
-    if (!descriptionMeta) {
-      descriptionMeta = document.createElement("meta");
-      descriptionMeta.setAttribute("name", "description");
-      document.head.appendChild(descriptionMeta);
-    }
-
-    const previousDescription = descriptionMeta.content;
-
-    // Set dynamic storefront title and favicon to the store's business name & logo.
-    document.title =
-      store.business_name?.trim() ||
+    const seoTitle =
       store.seo_title?.trim() ||
-      "CartGalaxy";
+      `${store.business_name?.trim() || "Store"} | Shop Online on CartGalaxy`;
+
+    const seoDescription =
+      store.seo_description?.trim() ||
+      store.short_description?.trim() ||
+      store.about?.trim() ||
+      `Browse products and order online from ${store.business_name} on CartGalaxy.`;
+
+    const seoKeywords = [
+      store.business_name,
+      store.business_category,
+      store.city,
+      store.state,
+      "buy online",
+      "WhatsApp order",
+      "CartGalaxy",
+    ]
+      .filter(Boolean)
+      .join(", ");
+
+    const canonicalUrl = `${window.location.origin}/store/${encodeURIComponent(
+      store.store_slug || businessName
+    )}`;
+
+    const storeImage = store.banner_image_url || store.logo_url || "";
+
+    const storeJsonLd = {
+      "@context": "https://schema.org",
+      "@type": "Store",
+      name: store.business_name,
+      description: seoDescription,
+      url: canonicalUrl,
+      ...(storeImage ? { image: storeImage } : {}),
+      ...(store.phone ? { telephone: store.phone } : {}),
+      ...(store.email ? { email: store.email } : {}),
+      ...(store.city || store.address
+        ? {
+            address: {
+              "@type": "PostalAddress",
+              ...(store.address ? { streetAddress: store.address } : {}),
+              ...(store.city ? { addressLocality: store.city } : {}),
+              ...(store.state ? { addressRegion: store.state } : {}),
+              ...(store.postal_code ? { postalCode: store.postal_code } : {}),
+              ...(store.country ? { addressCountry: store.country } : {}),
+            },
+          }
+        : {}),
+      ...(products.length > 0
+        ? {
+            hasOfferCatalog: {
+              "@type": "OfferCatalog",
+              name: `${store.business_name} Products`,
+              itemListElement: products.slice(0, 20).map((item, idx) => ({
+                "@type": "Offer",
+                position: idx + 1,
+                price: Number(item.price || 0),
+                priceCurrency: store.currency || "INR",
+                availability:
+                  item.isAvailable !== false
+                    ? "https://schema.org/InStock"
+                    : "https://schema.org/OutOfStock",
+                itemOffered: {
+                  "@type": "Product",
+                  name: item.name,
+                  ...(item.description ? { description: item.description } : {}),
+                  ...(item.images?.[0] ? { image: item.images[0] } : {}),
+                },
+              })),
+            },
+          }
+        : {}),
+    };
+
+    applyRouteSeo({
+      title: seoTitle,
+      description: seoDescription,
+      keywords: seoKeywords,
+      canonicalUrl,
+      image: storeImage || undefined,
+      type: "website",
+      noIndex: false,
+      jsonLd: storeJsonLd,
+    });
 
     setDocumentFavicon(store.logo_url);
 
-    // Set dynamic storefront description.
-    descriptionMeta.content =
-      store.seo_description?.trim() ||
-      store.about ||
-      store.short_description ||
-      `Visit ${store.business_name} online on CartGalaxy.`;
-
     return () => {
-      document.title = previousTitle;
       setDocumentFavicon("");
-
-      if (metaWasCreated) {
-        descriptionMeta.remove();
-      } else {
-        descriptionMeta.content = previousDescription;
-      }
+      setJsonLd("cartgalaxy-route-jsonld", null);
     };
-  }, [store]);
+  }, [store, products, businessName]);
 
   useEffect(() => {
     const fetchStoreData = async () => {
@@ -122,6 +175,7 @@ function StoreFront() {
             price: Number(product.price) || 0,
             originalPrice: null,
             description: product.description || "",
+            isAvailable: product.is_available !== false,
             images: (product.images || [])
               .sort((a, b) => a.display_order - b.display_order)
               .map((image) => image.image_url)
@@ -187,6 +241,18 @@ function StoreFront() {
         if (response.data.success) {
           setCartItems(response.data.items || []);
           setCartPricing(response.data.pricing || null);
+          if (
+            Array.isArray(response.data.removed_deleted_items) &&
+            response.data.removed_deleted_items.length > 0
+          ) {
+            setRemovedCartItems(response.data.removed_deleted_items);
+            const names = response.data.removed_deleted_items
+              .map((i) => i.name)
+              .join(", ");
+            toast(
+              `Removed from cart (no longer sold): ${names}`
+            );
+          }
         }
       } catch (error) {
         console.error(
@@ -258,6 +324,11 @@ function StoreFront() {
 
 
   const addToCart = async (product, quantity = 1) => {
+    if (product?.isAvailable === false) {
+      toast.error("This product is currently unavailable for purchase.");
+      return;
+    }
+
     // Require customer login before adding products.
     if (!isCustomerAuthenticated) {
       navigate("/customer/login", {
@@ -460,6 +531,13 @@ function StoreFront() {
 
     if (!cartItems || cartItems.length === 0) {
       toast.error("Your cart is empty.");
+      return;
+    }
+
+    if (cartItems.some((item) => item.is_available === false)) {
+      toast.error(
+        "Please remove unavailable items from your cart before checking out."
+      );
       return;
     }
 
@@ -765,6 +843,8 @@ function StoreFront() {
         open={cartOpen}
         onOpenChange={setCartOpen}
         items={cartItems}
+        removedItems={removedCartItems}
+        onDismissRemoved={() => setRemovedCartItems([])}
         onIncrease={increaseQuantity}
         onDecrease={decreaseQuantity}
         onRemove={removeItem}

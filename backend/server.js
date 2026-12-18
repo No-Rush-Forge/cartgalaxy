@@ -42,6 +42,73 @@ app.get("/api/health", (req, res) => {
   });
 });
 
+// Dynamic SEO Sitemap (includes all Published storefronts)
+app.get("/sitemap.xml", async (req, res) => {
+  try {
+    const baseUrl = String(
+      process.env.FRONTEND_URL || "https://cartgalaxy.app"
+    ).replace(/\/+$/, "");
+
+    const staticRoutes = [
+      { path: "/", changefreq: "weekly", priority: "1.0" },
+      { path: "/features", changefreq: "monthly", priority: "0.9" },
+      { path: "/pricing", changefreq: "weekly", priority: "0.9" },
+      { path: "/about", changefreq: "monthly", priority: "0.7" },
+      { path: "/contact", changefreq: "monthly", priority: "0.7" },
+      { path: "/terms", changefreq: "yearly", priority: "0.3" },
+      { path: "/privacy", changefreq: "yearly", priority: "0.3" },
+      { path: "/prohibited-items", changefreq: "yearly", priority: "0.3" },
+    ];
+
+    const storesRes = await pool.query(
+      `SELECT store_slug, updated_at
+       FROM public.stores
+       WHERE status = 'Published'
+         AND store_slug IS NOT NULL
+       ORDER BY updated_at DESC`
+    );
+
+    const escapeXml = (str) =>
+      String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&apos;");
+
+    const urlsXml = [
+      ...staticRoutes.map(
+        (r) => `  <url>
+    <loc>${escapeXml(`${baseUrl}${r.path}`)}</loc>
+    <changefreq>${r.changefreq}</changefreq>
+    <priority>${r.priority}</priority>
+  </url>`
+      ),
+      ...storesRes.rows.map((s) => {
+        const lastmod = s.updated_at
+          ? `\n    <lastmod>${new Date(s.updated_at).toISOString().split("T")[0]}</lastmod>`
+          : "";
+        return `  <url>
+    <loc>${escapeXml(`${baseUrl}/store/${encodeURIComponent(s.store_slug)}`)}</loc>${lastmod}
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>`;
+      }),
+    ].join("\n");
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urlsXml}
+</urlset>`;
+
+    res.header("Content-Type", "application/xml");
+    return res.status(200).send(xml);
+  } catch (error) {
+    console.error("Sitemap Generation Error:", error);
+    return res.status(500).send("Unable to generate sitemap.");
+  }
+});
+
 // Auth routes
 app.use("/api/auth", authRoutes);
 

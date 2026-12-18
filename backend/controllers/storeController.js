@@ -271,7 +271,10 @@ export const getMyStores = async (req, res) => {
         ss.is_open,
         ss.banner_title,
         ss.banner_subtitle,
-        ss.currency
+        ss.currency,
+        (SELECT COUNT(*)::INTEGER FROM public.products p WHERE p.store_id = s.store_id) AS products_count,
+        (SELECT COUNT(*)::INTEGER FROM public.customer_orders o WHERE o.store_id = s.store_id) AS orders_count,
+        (SELECT COUNT(DISTINCT o.customer_id)::INTEGER FROM public.customer_orders o WHERE o.store_id = s.store_id) AS customers_count
       FROM public.stores s
       LEFT JOIN public.store_settings ss
         ON ss.store_id = s.store_id
@@ -675,7 +678,7 @@ if (
   });
 }
 
-    const allowedPaymentMethods = ["cash", "upi", "bankTransfer"];
+    const allowedPaymentMethods = ["cash", "upi", "bankTransfer", "cod"];
 
     if (
       !Array.isArray(paymentMethods) ||

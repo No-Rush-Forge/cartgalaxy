@@ -1,0 +1,9 @@
+{
+  "name": "CartGalaxy",
+  "short_name": "CartGalaxy",
+  "description": "Free online storefront builder for small businesses.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0F1613",
+  "theme_color": "#7C3AED"
+}

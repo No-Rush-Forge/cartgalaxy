@@ -39,6 +39,12 @@ router.put(
   productController.updateCategory,
 );
 
+router.delete(
+  "/:storeId/categories/:categoryId",
+  authMiddleware,
+  productController.deleteCategory,
+);
+
 // ==========================================
 // 2. CREATE PRODUCT WITH MAXIMUM 3 IMAGES
 // ==========================================

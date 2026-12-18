@@ -1,14 +1,8 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
-import { Search, Mail, MessageCircle, Eye, X } from "lucide-react";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/ui/card";
+import { Search, MessageCircle, Eye, X } from "lucide-react";
+import { Card } from "@/components/ui/card";
 
 const STATUS_STYLES = {
   pending:
@@ -175,9 +169,15 @@ export function OrdersManager({ backendUrl, token }) {
 
   return (
     <>
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="min-w-0 space-y-4 lg:col-span-2">
-          <Card className="p-4">
+      <div className="space-y-4">
+        <div className="flex items-start gap-2.5 rounded-2xl border border-teal-500/20 bg-teal-500/10 px-4 py-3 text-xs text-teal-800 dark:text-teal-200 sm:items-center sm:text-sm">
+          <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300 sm:mt-0" />
+          <span>
+            Order details can be received on <strong>WhatsApp</strong> separately, and all orders placed on your store are available right here.
+          </span>
+        </div>
+
+        <Card className="p-4">
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative min-w-[200px] flex-1">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/35 dark:text-paper/35" />
@@ -333,49 +333,6 @@ export function OrdersManager({ backendUrl, token }) {
               </table>
             </div>
           </Card>
-        </div>
-
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle>Receiving Orders</CardTitle>
-            <CardDescription>
-              Orders placed by customers through your public store page
-              appear here.
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent className="space-y-3">
-            <div className="flex items-center gap-3 rounded-xl border border-dashed border-ink/10 px-4 py-3 opacity-70 dark:border-paper/15">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-green-50 text-green-600 dark:bg-green-500/10 dark:text-green-400">
-                <MessageCircle className="h-4 w-4" strokeWidth={2.1} />
-              </span>
-
-              <div>
-                <p className="text-sm font-semibold text-ink dark:text-paper">
-                  WhatsApp
-                </p>
-                <p className="text-xs text-ink-light dark:text-paper/55">
-                  WhatsApp notifications are handled separately.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 rounded-xl border border-ink/10 px-4 py-3 dark:border-paper/15">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink/5 text-ink/40 dark:bg-paper/10 dark:text-paper/40">
-                <Mail className="h-4 w-4" strokeWidth={2.1} />
-              </span>
-
-              <div>
-                <p className="text-sm font-semibold text-ink dark:text-paper">
-                  Email
-                </p>
-                <p className="text-xs text-ink-light dark:text-paper/55">
-                  Coming Soon
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
       </div>
 
       {(detailsLoading || selectedOrder) && (
