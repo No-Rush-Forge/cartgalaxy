@@ -1,5 +1,6 @@
 import { randomBytes } from "crypto";
 import pool from "../config/db.js";
+import { sendPushToUser } from "../services/pushNotificationService.js";
 
 // =====================================================
 // COMMON HELPERS
@@ -120,6 +121,7 @@ export const placeOrder = async (req, res) => {
     const storeResult = await client.query(
       `SELECT
           s.store_id,
+          s.owner_user_id,
           s.business_name,
           s.status,
           COALESCE(ss.delivery_enabled, FALSE) AS delivery_enabled,
@@ -221,17 +223,17 @@ COALESCE(ss.currency, 'INR') AS currency,
       `SELECT
           ci.product_id,
           ci.quantity,
-          p.name,
+          COALESCE(p.name, ci.product_name, 'Deleted product') AS name,
           p.sku,
           p.price,
           p.is_available,
           p.status,
           p.store_id AS product_store_id
        FROM customer_cart_items ci
-       INNER JOIN products p
+       LEFT JOIN products p
           ON p.product_id = ci.product_id
        WHERE ci.cart_id = $1
-       FOR UPDATE OF ci, p`,
+       FOR UPDATE OF ci`,
       [cartId],
     );
 
@@ -244,6 +246,24 @@ COALESCE(ss.currency, 'INR') AS currency,
       return res.status(400).json({
         success: false,
         message: "Your cart is empty.",
+      });
+    }
+
+    const invalidItems = cartItems.filter(
+      (item) =>
+        !item.product_id ||
+        item.status !== "Published" ||
+        item.is_available !== true,
+    );
+
+    if (invalidItems.length > 0) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
+      const names = invalidItems.map((i) => i.name).join(", ");
+      return res.status(409).json({
+        success: false,
+        message: `Some items in your cart are unavailable or no longer sold (${names}). Please remove them from your cart before placing the order.`,
       });
     }
 
@@ -443,6 +463,15 @@ const totalCents = subtotalCents + deliveryChargeCents;
 
     await client.query("COMMIT");
     transactionStarted = false;
+
+    if (store.owner_user_id) {
+      sendPushToUser(store.owner_user_id, {
+        title: `New Order ${order.order_number}`,
+        body: `${order.customer_name || "Customer"} placed an order (${order.currency || "INR"} ${order.total_amount}) on ${store.business_name}.`,
+        url: "/orders",
+        tag: `order-${order.order_number}`,
+      });
+    }
 
     return res.status(201).json({
       success: true,

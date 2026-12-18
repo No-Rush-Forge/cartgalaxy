@@ -34,12 +34,12 @@ export function QuickActions({ hasStore }) {
 ];
 
   return (
-    <Card className="p-4 sm:p-6">
+    <Card className="flex flex-col p-4 sm:p-6">
       <h3 className="font-display text-lg font-semibold text-ink dark:text-paper">
         Quick Actions
       </h3>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+      <div className="mt-5 grid flex-1 gap-3 sm:grid-cols-2">
         {actions.map((action) => {
           const Icon = action.icon;
 
@@ -49,7 +49,7 @@ export function QuickActions({ hasStore }) {
               type="button"
               disabled={action.disabled}
               onClick={() => navigate(action.href)}
-              className={`group flex items-center gap-3 rounded-2xl border border-ink/8 px-4 py-3.5 text-left transition-all duration-200 dark:border-paper/10 ${
+              className={`group flex items-center gap-3 rounded-2xl border border-ink/8 px-4 py-5 text-left transition-all duration-200 dark:border-paper/10 ${
                 action.disabled
                   ? "cursor-not-allowed opacity-40"
                   : "hover:-translate-y-0.5 hover:border-teal-500/30 hover:shadow-md hover:shadow-teal-900/5"

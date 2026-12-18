@@ -9,6 +9,7 @@ export function showLogoutConfirmToast({
   id = "confirm-logout",
   title = "Log out of your account?",
   warning,
+  confirmLabel = "Log out",
   onConfirm,
 }) {
   toast.custom(
@@ -18,6 +19,7 @@ export function showLogoutConfirmToast({
           createPortal(
             <div
               aria-hidden="true"
+              data-confirm-toast="true"
               onClick={() => toast.remove(t.id)}
               className="fixed inset-0 z-[9998] bg-ink/25 backdrop-blur-[3px] dark:bg-black/45"
             />,
@@ -26,6 +28,7 @@ export function showLogoutConfirmToast({
         <div
           role="alertdialog"
           aria-modal="true"
+          data-confirm-toast="true"
           className="pointer-events-auto relative z-[9999] w-[90vw] max-w-xs rounded-2xl border border-amber-500/30 bg-paper p-3.5 shadow-2xl ring-1 ring-ink/5 dark:border-amber-400/25 dark:bg-night-card dark:ring-paper/10"
         >
           <div className="flex items-start gap-2.5">
@@ -57,7 +60,7 @@ export function showLogoutConfirmToast({
                   }}
                   className="rounded-lg bg-red-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-red-700"
                 >
-                  Log out
+                  {confirmLabel}
                 </button>
               </div>
             </div>
@@ -72,3 +75,5 @@ export function showLogoutConfirmToast({
     }
   );
 }
+
+export const showConfirmToast = showLogoutConfirmToast;

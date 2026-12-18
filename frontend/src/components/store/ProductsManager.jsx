@@ -14,6 +14,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import Toggle from "@/components/ui/Toggle";
 import { ImageUploadHelp } from "@/components/ImageUploadHelp";
+import { showConfirmToast } from "@/utils/confirmLogoutToast";
 import axios from "axios";
 import toast from "react-hot-toast";
 
@@ -681,7 +682,25 @@ function CategoryManagementModal({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0" />
 
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[85dvh] w-[92vw] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl border border-ink/8 bg-paper p-4 shadow-2xl dark:border-paper/10 dark:bg-night-card sm:p-6">
+        <Dialog.Content
+          onPointerDownOutside={(e) => {
+            if (
+              e.target?.closest?.("[data-confirm-toast='true']") ||
+              document.querySelector("[data-confirm-toast='true']")
+            ) {
+              e.preventDefault();
+            }
+          }}
+          onInteractOutside={(e) => {
+            if (
+              e.target?.closest?.("[data-confirm-toast='true']") ||
+              document.querySelector("[data-confirm-toast='true']")
+            ) {
+              e.preventDefault();
+            }
+          }}
+          className="fixed left-1/2 top-1/2 z-50 max-h-[85dvh] w-[92vw] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl border border-ink/8 bg-paper p-4 shadow-2xl dark:border-paper/10 dark:bg-night-card sm:p-6"
+        >
           <div className="flex items-center justify-between gap-3">
             <div>
               <Dialog.Title className="font-display text-lg font-semibold text-ink dark:text-paper">
@@ -761,17 +780,15 @@ function CategoryManagementModal({
                       </div>
 
                       <div className="flex shrink-0 items-center gap-2">
-                        {category.is_active && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="hover:border-red-400/40 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
-                            onClick={() => onDelete(category)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Delete
-                          </Button>
-                        )}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="hover:border-red-400/40 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
+                          onClick={() => onDelete?.(category)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete
+                        </Button>
 
                         <Button
                           variant="outline"
@@ -996,59 +1013,68 @@ export function ProductsManager({ storeId, backendUrl, token }) {
 
 
 
-  const handleSoftDeleteCategory = async (categoryToDeactivate) => {
+  const handleSoftDeleteCategory = async (categoryToDelete) => {
     if (!storeId || !backendUrl || !token) {
       toast.error("Store information is missing.");
       return;
     }
 
-    const confirmed = window.confirm(
-      `Are you sure you want to deactivate "${categoryToDeactivate.name}"?`,
-    );
+    const assignedCount = products.filter(
+      (p) => p.category_id === categoryToDelete.category_id,
+    ).length;
 
-    if (!confirmed) return;
-
-    try {
-      const response = await fetch(
-        `${backendUrl}/api/products/${storeId}/categories/${categoryToDeactivate.category_id}`,
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            name: categoryToDeactivate.name,
-            description: categoryToDeactivate.description || "",
-            is_active: false,
-          }),
-        },
-      );
-
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error(
-          data.message || "Failed to deactivate category.",
-        );
-      }
-
-      if (category === categoryToDeactivate.category_id) {
-        setCategory("All");
-      }
-
-      toast.success("Category deactivated successfully.");
-
-      await Promise.all([
-        fetchManagedCategories(),
-        fetchCategories(),
-      ]);
-    } catch (error) {
-      console.error("Category deactivation error:", error);
+    if (assignedCount > 0) {
       toast.error(
-        error.message || "Failed to deactivate category.",
+        `Cannot delete "${categoryToDelete.name}" because ${assignedCount} product(s) are assigned to it. Reassign or remove those products first.`,
       );
+      return;
     }
+
+    showConfirmToast({
+      id: `confirm-delete-category-${categoryToDelete.category_id}`,
+      title: `Delete "${categoryToDelete.name}"?`,
+      warning:
+        "This will permanently delete this category from your store. This action cannot be undone.",
+      confirmLabel: "Delete",
+      onConfirm: async () => {
+        try {
+          const response = await fetch(
+            `${backendUrl}/api/products/${storeId}/categories/${categoryToDelete.category_id}`,
+            {
+              method: "DELETE",
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+            },
+          );
+
+          const data = await response.json();
+
+          if (!response.ok || !data.success) {
+            throw new Error(
+              data.message || "Failed to delete category.",
+            );
+          }
+
+          if (category === categoryToDelete.category_id) {
+            setCategory("All");
+          }
+
+          toast.success(data.message || "Category deleted successfully.");
+
+          await Promise.all([
+            fetchManagedCategories(),
+            fetchCategories(),
+            fetchProducts(),
+          ]);
+        } catch (error) {
+          console.error("Category deletion error:", error);
+          toast.error(
+            error.message || "Failed to delete category.",
+          );
+        }
+      },
+    });
   };
 
 

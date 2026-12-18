@@ -10,6 +10,11 @@ import {
   issueRegistrationOtp,
   verifyRegistrationOtp,
 } from "../services/registrationOtpService.js";
+import {
+  getVapidPublicKey,
+  removeUserPushSubscription,
+  saveUserPushSubscription,
+} from "../services/pushNotificationService.js";
 
 const BUCKET_NAME = "profile-pictures";
 
@@ -412,6 +417,9 @@ const removeProfilePicture = async (req, res) => {
 
 
 const deleteAccount = async (req, res) => {
+  const client = await pool.connect();
+  let transactionStarted = false;
+
   try {
     const userId = req.user.user_id;
     const { currentPassword } = req.body;
@@ -424,15 +432,22 @@ const deleteAccount = async (req, res) => {
       });
     }
 
+    await client.query("BEGIN");
+    transactionStarted = true;
+
     // 2. Get the user's password hash and profile picture path
-    const userResult = await pool.query(
+    const userResult = await client.query(
       `SELECT password_hash, profile_picture_path
        FROM public.users
-       WHERE user_id = $1`,
+       WHERE user_id = $1
+         AND is_active = TRUE
+       FOR UPDATE`,
       [userId]
     );
 
     if (userResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
       return res.status(404).json({
         success: false,
         message: "User account not found.",
@@ -448,64 +463,161 @@ const deleteAccount = async (req, res) => {
     );
 
     if (!isPasswordValid) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
       return res.status(401).json({
         success: false,
         message: "Incorrect current password.",
       });
     }
 
-    // 4. Delete the user from PostgreSQL
-    const deleteResult = await pool.query(
-      `DELETE FROM public.users
-       WHERE user_id = $1
-       RETURNING user_id`,
+    // 4. Collect all storage paths to delete (avatar, store logos, store banners, product images)
+    const storageByBucket = new Map();
+    const queueStoragePath = (bucket, storagePath) => {
+      if (!storagePath) return;
+      const targetBucket = bucket || BUCKET_NAME;
+      if (!storageByBucket.has(targetBucket)) {
+        storageByBucket.set(targetBucket, new Set());
+      }
+      storageByBucket.get(targetBucket).add(storagePath);
+    };
+
+    if (user.profile_picture_path) {
+      queueStoragePath(BUCKET_NAME, user.profile_picture_path);
+    }
+
+    const storeMediaRes = await client.query(
+      `SELECT s.store_id, s.logo_path, ss.banner_image_path
+       FROM public.stores s
+       LEFT JOIN public.store_settings ss ON ss.store_id = s.store_id
+       WHERE s.owner_user_id = $1`,
       [userId]
     );
 
-    if (deleteResult.rowCount === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "User account could not be found.",
-      });
-    }
-
-    // 5. Delete profile picture from Supabase Storage
-    const profilePicturePath = user.profile_picture_path;
-
-    if (profilePicturePath) {
-      // Only allow deletion inside this user's own folder
-      if (profilePicturePath.startsWith(`${userId}/`)) {
-        const { error: storageError } = await supabase.storage
-          .from(BUCKET_NAME)
-          .remove([profilePicturePath]);
-
-        if (storageError) {
-          console.error(
-            "Account deleted, but profile picture cleanup failed:",
-            storageError
-          );
-        }
-      } else {
-        console.error(
-          "Account deleted, but profile picture path was outside the user's folder:",
-          profilePicturePath
-        );
+    for (const row of storeMediaRes.rows) {
+      if (row.logo_path) queueStoragePath("profile-pictures", row.logo_path);
+      if (row.banner_image_path) {
+        queueStoragePath("profile-pictures", row.banner_image_path);
       }
     }
 
-    // 6. Send successful response
+    const productImagesRes = await client.query(
+      `SELECT pi.bucket_name, pi.storage_path
+       FROM public.product_images pi
+       INNER JOIN public.stores s ON s.store_id = pi.store_id
+       WHERE s.owner_user_id = $1`,
+      [userId]
+    );
+
+    for (const img of productImagesRes.rows) {
+      queueStoragePath(img.bucket_name || "product-images", img.storage_path);
+    }
+
+    // 5. Delete product_images metadata & unpublish products (preserving order items/history)
+    await client.query(
+      `DELETE FROM public.product_images pi
+       USING public.stores s
+       WHERE pi.store_id = s.store_id
+         AND s.owner_user_id = $1`,
+      [userId]
+    );
+
+    await client.query(
+      `UPDATE public.products p
+       SET status = 'Draft',
+           is_available = FALSE,
+           updated_at = NOW()
+       FROM public.stores s
+       WHERE p.store_id = s.store_id
+         AND s.owner_user_id = $1`,
+      [userId]
+    );
+
+    // 6. Suspend stores, clear logo/banner paths, and free up store_slug
+    await client.query(
+      `UPDATE public.store_settings ss
+       SET banner_image_path = NULL,
+           is_open = FALSE,
+           updated_at = NOW()
+       FROM public.stores s
+       WHERE ss.store_id = s.store_id
+         AND s.owner_user_id = $1`,
+      [userId]
+    );
+
+    await client.query(
+      `UPDATE public.stores
+       SET status = 'Suspended',
+           logo_path = NULL,
+           store_slug = LEFT(store_slug, 60) || '-del-' || SUBSTRING(REPLACE(store_id::text, '-', ''), 1, 8),
+           updated_at = NOW()
+       WHERE owner_user_id = $1`,
+      [userId]
+    );
+
+    // 7. Clean up password reset tokens & soft-delete/anonymize the user row
+    await client.query(
+      `DELETE FROM public.user_password_reset_tokens WHERE user_id = $1`,
+      [userId]
+    );
+
+    await client.query(
+      `UPDATE public.users
+       SET is_active = FALSE,
+           full_name = 'Deleted User',
+           email = 'deleted-' || user_id::text || '@deleted.cartgalaxy.local',
+           phone = NULL,
+           country = NULL,
+           state = NULL,
+           city = NULL,
+           business_category = NULL,
+           date_of_birth = NULL,
+           gender = NULL,
+           profile_picture_path = NULL,
+           updated_at = NOW()
+       WHERE user_id = $1`,
+      [userId]
+    );
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    // 8. Delete all collected files from Supabase Storage in batches of 100
+    for (const [bucket, pathSet] of storageByBucket.entries()) {
+      const paths = Array.from(pathSet);
+      for (let i = 0; i < paths.length; i += 100) {
+        const chunk = paths.slice(i, i + 100);
+        const { error: storageError } = await supabase.storage
+          .from(bucket)
+          .remove(chunk);
+
+        if (storageError) {
+          console.error(
+            `Account deleted, but storage cleanup failed for ${bucket}:`,
+            storageError.message || storageError
+          );
+        }
+      }
+    }
+
+    // 9. Send successful response
     return res.status(200).json({
       success: true,
       message: "Your account has been permanently deleted.",
     });
 
   } catch (error) {
+    if (transactionStarted) {
+      await client.query("ROLLBACK").catch(() => {});
+    }
     console.error("Delete account error:", error);
 
     return res.status(500).json({
       success: false,
       message: "Unable to delete your account. Please try again.",
     });
+  } finally {
+    client.release();
   }
 };
 
@@ -851,6 +963,60 @@ export const updateUserPreferences = async (req, res) => {
   }
 };
 
+const getPushVapidPublicKey = async (req, res) => {
+  return res.status(200).json({
+    success: true,
+    publicKey: getVapidPublicKey(),
+  });
+};
+
+const subscribePushNotifications = async (req, res) => {
+  try {
+    await saveUserPushSubscription(
+      req.user.user_id,
+      req.body?.subscription,
+      req.headers["user-agent"] || ""
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Push notifications enabled on this device.",
+    });
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+    }
+    console.error("Subscribe Push Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to enable push notifications.",
+    });
+  }
+};
+
+const unsubscribePushNotifications = async (req, res) => {
+  try {
+    await removeUserPushSubscription(
+      req.user.user_id,
+      req.body?.endpoint || null
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Push notifications disabled on this device.",
+    });
+  } catch (error) {
+    console.error("Unsubscribe Push Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to disable push notifications.",
+    });
+  }
+};
+
 export {
   getProfile,
   updateProfile,
@@ -859,4 +1025,7 @@ export {
   uploadProfilePicture,
   removeProfilePicture,
   deleteAccount,
+  getPushVapidPublicKey,
+  subscribePushNotifications,
+  unsubscribePushNotifications,
 };

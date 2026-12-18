@@ -945,6 +945,74 @@ if (is_active === false || is_active === "false") {
 };
 
 // ==================================================
+// DELETE CATEGORY
+// ==================================================
+export const deleteCategory = async (req, res) => {
+  try {
+    const { storeId, categoryId } = req.params;
+    const userId = req.user.user_id;
+
+    const storeExists = await verifyStoreOwnership(storeId, userId);
+
+    if (!storeExists) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have access to this store.",
+      });
+    }
+
+    // Prevent deletion when products are assigned to this category.
+    const assignedProductsResult = await pool.query(
+      `
+      SELECT COUNT(*)::INTEGER AS total
+      FROM public.products
+      WHERE store_id = $1
+        AND category_id = $2
+      `,
+      [storeId, categoryId],
+    );
+
+    const assignedProducts = assignedProductsResult.rows[0]?.total || 0;
+
+    if (assignedProducts > 0) {
+      return res.status(409).json({
+        success: false,
+        message: `This category cannot be deleted because ${assignedProducts} product(s) are assigned to it. Reassign or remove those products first.`,
+      });
+    }
+
+    const result = await pool.query(
+      `
+      DELETE FROM public.categories
+      WHERE category_id = $1
+        AND store_id = $2
+      RETURNING category_id
+      `,
+      [categoryId, storeId],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Category not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Category deleted successfully.",
+    });
+  } catch (error) {
+    console.error("Delete Category Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete category.",
+    });
+  }
+};
+
+// ==================================================
 // 3. GET SINGLE PRODUCT
 // ==================================================
 export const getProduct = async (req, res) => {

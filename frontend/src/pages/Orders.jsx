@@ -9,6 +9,7 @@ import {
   XCircle,
   Eye,
   RefreshCw,
+  MessageCircle,
 } from "lucide-react";
 
 import { Sheet, SheetContent } from "@/components/ui/sheet";
@@ -280,6 +281,13 @@ export function Orders() {
                   Refresh
                 </button>
               </div>
+            </div>
+
+            <div className="flex items-start gap-2.5 rounded-2xl border border-teal-500/20 bg-teal-500/10 px-4 py-3 text-xs text-teal-800 dark:text-teal-200 sm:items-center sm:text-sm">
+              <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300 sm:mt-0" />
+              <span>
+                Order details can be received on <strong>WhatsApp</strong> separately, and all orders placed on your store are available right here.
+              </span>
             </div>
 
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">

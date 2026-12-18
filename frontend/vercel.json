@@ -3,6 +3,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/sitemap.xml",
+      "destination": "https://cartgalaxy.onrender.com/sitemap.xml"
+    },
+    {
       "source": "/store/:businessName",
       "destination": "/api/store-preview?businessName=:businessName"
     },

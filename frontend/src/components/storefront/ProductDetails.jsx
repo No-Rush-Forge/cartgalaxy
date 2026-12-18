@@ -68,6 +68,7 @@ export function ProductDetails({
 
   if (!product) return null;
 
+  const isAvailable = product.isAvailable !== false;
   const Icon = CATEGORY_ICONS[product.category] || Package;
 
   const discount = product.originalPrice
@@ -246,16 +247,23 @@ export function ProductDetails({
 
           {/* Product Information */}
           <div className="mt-5">
-            <span
-              className="
-                inline-block rounded-full bg-gold-100
-                px-2.5 py-0.5 text-[11px]
-                font-semibold text-gold-600
-                dark:bg-gold-500/10 dark:text-gold-400
-              "
-            >
-              {product.category}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className="
+                  inline-block rounded-full bg-gold-100
+                  px-2.5 py-0.5 text-[11px]
+                  font-semibold text-gold-600
+                  dark:bg-gold-500/10 dark:text-gold-400
+                "
+              >
+                {product.category}
+              </span>
+              {!isAvailable && (
+                <span className="inline-block rounded-full bg-red-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
+                  Unavailable for Purchase
+                </span>
+              )}
+            </div>
 
             <Dialog.Title
               className="
@@ -360,13 +368,15 @@ export function ProductDetails({
 
             {/* Add to Cart */}
             <Button
-              className="mt-6 w-full"
+              className="mt-6 w-full disabled:cursor-not-allowed disabled:opacity-60"
+              variant={isAvailable ? "default" : "outline"}
+              disabled={!isAvailable}
               onClick={() => {
                 onAddToCart(product, quantity);
                 onOpenChange(false);
               }}
             >
-              Add to Cart
+              {isAvailable ? "Add to Cart" : "Currently Unavailable"}
             </Button>
           </div>
         </Dialog.Content>

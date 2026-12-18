@@ -1,0 +1,26 @@
+User-agent: *
+Allow: /
+Allow: /features
+Allow: /pricing
+Allow: /about
+Allow: /contact
+Allow: /store/
+Allow: /terms
+Allow: /privacy
+Allow: /prohibited-items
+
+Disallow: /dashboard
+Disallow: /store$
+Disallow: /orders
+Disallow: /customers
+Disallow: /subscription
+Disallow: /profile
+Disallow: /admin
+Disallow: /checkout
+Disallow: /customer
+Disallow: /login
+Disallow: /signup
+Disallow: /forgot-password
+Disallow: /reset-password
+
+Sitemap: /sitemap.xml

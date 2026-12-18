@@ -10,6 +10,24 @@ const toCents = (value) => Math.round(Number(value || 0) * 100);
 
 const fromCents = (value) => Number((value / 100).toFixed(2));
 
+let cartSchemaReady = false;
+
+async function ensureCartItemSchema() {
+  if (cartSchemaReady) return;
+  await pool.query(`
+    ALTER TABLE public.customer_cart_items
+      ADD COLUMN IF NOT EXISTS product_name VARCHAR(255);
+    ALTER TABLE public.customer_cart_items
+      ALTER COLUMN product_id DROP NOT NULL;
+    ALTER TABLE public.customer_cart_items
+      DROP CONSTRAINT IF EXISTS customer_cart_items_product_id_fkey;
+    ALTER TABLE public.customer_cart_items
+      ADD CONSTRAINT customer_cart_items_product_id_fkey
+      FOREIGN KEY (product_id) REFERENCES public.products(product_id) ON DELETE SET NULL;
+  `);
+  cartSchemaReady = true;
+}
+
 // Get an existing cart or create one when required
 const getOrCreateCart = async (customerId, storeId) => {
   const result = await pool.query(
@@ -39,6 +57,7 @@ const getOrCreateCart = async (customerId, storeId) => {
 
 export const getCart = async (req, res) => {
   try {
+    await ensureCartItemSchema();
     const { storeId } = req.params;
     const customerId = req.customer.customer_id;
 
@@ -110,6 +129,7 @@ if (fulfillment === "pickup" && !store.pickup_enabled) {
     );
 
     let items = [];
+    let removedDeletedItems = [];
 
     // Load cart products when a cart exists.
     if (cartResult.rows.length > 0) {
@@ -117,22 +137,46 @@ if (fulfillment === "pickup" && !store.pickup_enabled) {
 
       const itemsResult = await pool.query(
         `SELECT
-           p.product_id,
-           p.name,
+           ci.cart_item_id,
+           ci.product_id,
+           COALESCE(p.name, ci.product_name, 'Deleted product') AS name,
            p.price,
+           p.is_available,
+           p.status,
            ci.quantity
          FROM customer_cart_items ci
-         INNER JOIN products p
+         LEFT JOIN products p
            ON p.product_id = ci.product_id
          WHERE ci.cart_id = $1
          ORDER BY ci.created_at ASC`,
         [cartId]
       );
 
+      const deletedIds = [];
+      const activeRows = [];
+
+      for (const row of itemsResult.rows) {
+        if (!row.product_id) {
+          deletedIds.push(row.cart_item_id);
+          removedDeletedItems.push({ name: row.name });
+        } else {
+          activeRows.push(row);
+        }
+      }
+
+      if (deletedIds.length > 0) {
+        await pool.query(
+          `DELETE FROM customer_cart_items WHERE cart_item_id = ANY($1::uuid[])`,
+          [deletedIds]
+        );
+      }
+
       // Calculate each product's line total on the backend.
-      items = itemsResult.rows.map((item) => {
+      items = activeRows.map((item) => {
+        const isAvailable =
+          item.is_available === true && item.status === "Published";
         const priceCents = toCents(item.price);
-        const lineTotalCents = priceCents * item.quantity;
+        const lineTotalCents = isAvailable ? priceCents * item.quantity : 0;
 
         return {
           id: item.product_id,
@@ -141,14 +185,18 @@ if (fulfillment === "pickup" && !store.pickup_enabled) {
           category: "Uncategorized",
           price: fromCents(priceCents),
           quantity: item.quantity,
+          is_available: isAvailable,
           line_total: fromCents(lineTotalCents),
         };
       });
     }
 
-    // Calculate subtotal on the backend.
+    const hasUnavailableItems = items.some((item) => !item.is_available);
+
+    // Calculate subtotal on the backend (only available items).
     const subtotalCents = items.reduce(
-      (total, item) => total + toCents(item.line_total),
+      (total, item) =>
+        item.is_available ? total + toCents(item.line_total) : total,
       0
     );
 
@@ -184,6 +232,8 @@ if (fulfillment === "pickup" && !store.pickup_enabled) {
       success: true,
 
       items,
+      removed_deleted_items: removedDeletedItems,
+      has_unavailable_items: hasUnavailableItems,
 
       pricing: {
         fulfillment,
@@ -222,6 +272,7 @@ if (fulfillment === "pickup" && !store.pickup_enabled) {
 // POST /api/cart/:storeId/items
 export const addCartItem = async (req, res) => {
   try {
+    await ensureCartItemSchema();
     const { storeId } = req.params;
     const { productId, quantity = 1 } = req.body;
     const customerId = req.customer.customer_id;
@@ -241,7 +292,7 @@ export const addCartItem = async (req, res) => {
     }
 
     const productResult = await pool.query(
-      `SELECT product_id, store_id, name, price, is_available
+      `SELECT product_id, store_id, name, price, is_available, status
        FROM products
        WHERE product_id = $1 AND store_id = $2
        LIMIT 1`,
@@ -255,7 +306,10 @@ export const addCartItem = async (req, res) => {
       });
     }
 
-    if (!productResult.rows[0].is_available) {
+    if (
+      !productResult.rows[0].is_available ||
+      productResult.rows[0].status !== "Published"
+    ) {
       return res.status(400).json({
         success: false,
         message: "This product is currently unavailable.",
@@ -265,13 +319,14 @@ export const addCartItem = async (req, res) => {
     const cartId = await getOrCreateCart(customerId, storeId);
 
     await pool.query(
-      `INSERT INTO customer_cart_items (cart_id, product_id, quantity)
-       VALUES ($1, $2, $3)
+      `INSERT INTO customer_cart_items (cart_id, product_id, product_name, quantity)
+       VALUES ($1, $2, $3, $4)
        ON CONFLICT (cart_id, product_id)
        DO UPDATE SET
+         product_name = EXCLUDED.product_name,
          quantity = customer_cart_items.quantity + EXCLUDED.quantity,
          updated_at = NOW()`,
-      [cartId, productId, quantity],
+      [cartId, productId, productResult.rows[0].name, quantity],
     );
 
     return res.status(200).json({
