@@ -1,15 +1,14 @@
-import { Store, Package, ShoppingBag, Settings2 } from "lucide-react";
+import { Store, Package, Settings2 } from "lucide-react";
 
 const TABS = [
-  { key: "information", label: "Store Information", icon: Store },
+  { key: "information", label: "Store Information", mobileLabel: "Store Info", icon: Store },
   { key: "products", label: "Products", icon: Package },
-  { key: "orders", label: "Orders", icon: ShoppingBag },
   { key: "settings", label: "Settings", icon: Settings2 },
 ];
 
 export function StoreTabs({ activeTab, onTabChange }) {
   return (
-    <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-ink/8 bg-white/60 p-1.5 backdrop-blur-sm dark:border-paper/10 dark:bg-night-card/60 sm:inline-flex sm:w-fit">
+    <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-ink/8 bg-white/60 p-1.5 backdrop-blur-sm dark:border-paper/10 dark:bg-night-card/60 sm:inline-flex sm:w-fit">
       {TABS.map((tab) => {
         const Icon = tab.icon;
         const isActive = activeTab === tab.key;
@@ -25,7 +24,14 @@ export function StoreTabs({ activeTab, onTabChange }) {
             }`}
           >
             <Icon className="h-4 w-4 shrink-0" strokeWidth={2.1} />
-            <span className="truncate">{tab.label}</span>
+            {tab.mobileLabel ? (
+              <>
+                <span className="truncate sm:hidden">{tab.mobileLabel}</span>
+                <span className="hidden truncate sm:inline">{tab.label}</span>
+              </>
+            ) : (
+              <span className="truncate">{tab.label}</span>
+            )}
           </button>
         );
       })}

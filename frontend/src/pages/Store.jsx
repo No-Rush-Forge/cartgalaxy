@@ -7,7 +7,6 @@ import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { StoreTabs } from "@/components/store/StoreTabs";
 import StoreInformation from "@/components/store/StoreInformation";
 import { ProductsManager } from "@/components/store/ProductsManager";
-import { OrdersManager } from "@/components/store/OrdersManager";
 import { StoreSettings } from "@/components/store/StoreSettings";
 import Sidebar from "../components/SideBar";
 import { MobileNavbar } from "../components/MobileNavbar";
@@ -24,7 +23,7 @@ const StoreManagementPage = () => {
   const [activeTab, setActiveTab] = useState(() => {
     const requestedTab = searchParams.get("tab");
 
-    return ["information", "products", "orders", "settings"].includes(
+    return ["information", "products", "settings"].includes(
       requestedTab
     )
       ? requestedTab
@@ -368,13 +367,6 @@ const StoreManagementPage = () => {
                   token={token}
                 />
               )
-            )}
-
-            {activeTab === "orders" && (
-              <OrdersManager
-                backendUrl={backendUrl}
-                token={token}
-              />
             )}
 
             {activeTab === "settings" && (

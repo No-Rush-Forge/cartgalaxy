@@ -158,9 +158,9 @@ const Dashboard = () => {
   city: actualStore.city || "",
   postalCode: actualStore.postal_code || "",
 
-  productsCount: "—",
-  ordersCount: "—",
-  visitorsCount: "—",
+  productsCount: actualStore.products_count ?? 0,
+  ordersCount: actualStore.orders_count ?? 0,
+  visitorsCount: actualStore.customers_count ?? 0,
 });
           } else {
             setStore(null);
@@ -339,10 +339,11 @@ useEffect(() => {
               </div>
             )}
 
-            <div className="grid gap-6 lg:grid-cols-3">
-              <div className="space-y-6 lg:col-span-2">
+            <div className="grid gap-6 lg:grid-cols-3 lg:items-stretch">
+              {/* Row 1: Store Card + Profile Completion */}
+              <div className="lg:col-span-2 [&>*]:h-full">
                 {storeLoading ? (
-                  <div className="rounded-2xl border border-ink/10 p-8 text-center dark:border-paper/10">
+                  <div className="flex h-full items-center justify-center rounded-2xl border border-ink/10 p-8 text-center dark:border-paper/10">
                     <p className="text-sm text-ink-light dark:text-paper/60">
                       Loading your store...
                     </p>
@@ -350,26 +351,29 @@ useEffect(() => {
                 ) : (
                   <StoreCard store={store} />
                 )}
-                <QuickActions hasStore={hasStore} />
-
-<BusinessInformationCard store={store} />
-
-<ActivityCard />
               </div>
 
-              <div className="space-y-6">
+              <div className="[&>*]:h-full">
                 {profileLoading ? (
-  <div className="rounded-2xl border border-ink/10 p-6 dark:border-paper/10">
-    <p className="text-sm text-ink-light dark:text-paper/60">
-      Loading profile...
-    </p>
-  </div>
-) : (
-  <ProfileCard
-    profile={profile || {}}
-    onCompleteProfile={() => navigate("/profile")}
-  />
-)}
+                  <div className="flex h-full items-center justify-center rounded-2xl border border-ink/10 p-6 dark:border-paper/10">
+                    <p className="text-sm text-ink-light dark:text-paper/60">
+                      Loading profile...
+                    </p>
+                  </div>
+                ) : (
+                  <ProfileCard
+                    profile={profile || {}}
+                    onCompleteProfile={() => navigate("/profile")}
+                  />
+                )}
+              </div>
+
+              {/* Row 2: Quick Actions + Subscription */}
+              <div className="lg:col-span-2 [&>*]:h-full">
+                <QuickActions hasStore={hasStore} />
+              </div>
+
+              <div className="[&>*]:h-full">
                 <SubscriptionCard
                   subscription={{
                     plan: subscription?.isExpired
@@ -384,6 +388,15 @@ useEffect(() => {
                   }}
                   onViewPlans={() => navigate("/subscription")}
                 />
+              </div>
+
+              {/* Row 3: Business Information + Recent Activity */}
+              <div className="lg:col-span-2 [&>*]:h-full">
+                <BusinessInformationCard store={store} />
+              </div>
+
+              <div className="[&>*]:h-full">
+                <ActivityCard />
               </div>
             </div>
           </div>

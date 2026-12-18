@@ -26,6 +26,7 @@ import { MobileNavbar } from "../components/MobileNavbar";
 import { SummaryCard } from "../components/SummaryCard";
 import { PricingCard } from "../components/subscription/PricingCard";
 import { StatusBadge } from "../components/StatusBadge";
+import { PlanStatusPill } from "../components/userDashboard/DashboardHeader";
 import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { AuthContext } from "../context/AuthContext";
@@ -271,12 +272,29 @@ export function Subscriptions() {
         <main className="min-w-0 flex-1 px-4 pb-8 pt-0 sm:px-8 lg:px-10">
           <div className="mx-auto max-w-6xl space-y-6">
             <div className="sticky top-[63px] z-20 -mx-4 border-b border-ink/8 bg-paper px-4 pb-4 pt-4 dark:border-paper/10 dark:bg-night sm:-mx-8 sm:px-8 sm:pt-6 lg:top-0 lg:-mx-10 lg:px-10">
-              <h1 className="font-display text-xl font-semibold tracking-tight text-ink dark:text-paper sm:text-3xl">
-                Subscriptions
-              </h1>
-              <p className="mt-1 text-xs text-ink-light dark:text-paper/65 sm:text-sm">
-                Manage your plan, product limits, and UPI payment verification.
-              </p>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <h1 className="font-display text-xl font-semibold tracking-tight text-ink dark:text-paper sm:text-3xl">
+                    Subscriptions
+                  </h1>
+                  <p className="mt-1 text-xs text-ink-light dark:text-paper/65 sm:text-sm">
+                    Manage your plan, product limits, and UPI payment verification.
+                  </p>
+                </div>
+
+                {!loading && (
+                  <div className="shrink-0">
+                    <PlanStatusPill
+                      plan={subscription?.plan_name || "Free Forever"}
+                      expiresAt={subscription?.expires_at || null}
+                      isFreeForever={
+                        subscription ? Boolean(subscription.isFreeForever) : true
+                      }
+                      isExpired={Boolean(subscription?.isExpired)}
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Current Plan */}

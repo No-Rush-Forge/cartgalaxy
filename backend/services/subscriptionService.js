@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from "crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 import pool from "../config/db.js";
 import supabase from "../config/supabase.js";
 
@@ -213,6 +213,11 @@ export async function ensureSubscriptionTables() {
       sent_by TEXT,
       sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       UNIQUE (user_id, subscription_expires_at, milestone_days)
+    );
+
+    CREATE TABLE IF NOT EXISTS claimed_free_trial_emails (
+      email_hash VARCHAR(64) PRIMARY KEY,
+      claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
 
@@ -664,6 +669,22 @@ function formatSubscriptionState(sub) {
   };
 }
 
+function hashEmailForTrial(email) {
+  return createHash("sha256")
+    .update(String(email || "").trim().toLowerCase())
+    .digest("hex");
+}
+
+async function getUserEmailHash(uid) {
+  const res = await pool.query(
+    `SELECT email FROM public.users WHERE user_id::text = $1 LIMIT 1`,
+    [uid]
+  );
+  const email = res.rows[0]?.email;
+  if (!email || email.endsWith("@deleted.cartgalaxy.local")) return null;
+  return hashEmailForTrial(email);
+}
+
 export async function ensureUserSubscription(userId) {
   await ensureSubscriptionTables();
   const uid = String(userId);
@@ -677,14 +698,24 @@ export async function ensureUserSubscription(userId) {
   if (existing.rows.length > 0) {
     sub = existing.rows[0];
   } else {
+    const emailHash = await getUserEmailHash(uid);
+    let alreadyClaimedByEmail = false;
+    if (emailHash) {
+      const claimCheck = await pool.query(
+        `SELECT 1 FROM claimed_free_trial_emails WHERE email_hash = $1 LIMIT 1`,
+        [emailHash]
+      );
+      alreadyClaimedByEmail = claimCheck.rows.length > 0;
+    }
+
     const inserted = await pool.query(
       `INSERT INTO user_subscriptions (
          user_id, plan_id, plan_name, amount_inr, product_limit, status, has_claimed_free_trial, starts_at, expires_at
        )
-       VALUES ($1, 'free-forever', 'Free Forever', 0, $2, 'active', FALSE, NOW(), NULL)
+       VALUES ($1, 'free-forever', 'Free Forever', 0, $2, 'active', $3, NOW(), NULL)
        ON CONFLICT (user_id) DO NOTHING
        RETURNING *`,
-      [uid, FREE_FOREVER_LIMIT]
+      [uid, FREE_FOREVER_LIMIT, alreadyClaimedByEmail]
     );
 
     sub =
@@ -716,6 +747,21 @@ export async function claimFreeTrialPlan(userId) {
     );
     err.statusCode = 409;
     throw err;
+  }
+
+  const emailHash = await getUserEmailHash(uid);
+  if (emailHash) {
+    const emailClaimCheck = await pool.query(
+      `SELECT 1 FROM claimed_free_trial_emails WHERE email_hash = $1 LIMIT 1`,
+      [emailHash]
+    );
+    if (emailClaimCheck.rows.length > 0) {
+      const err = new Error(
+        "This email has already been used to claim the one-time 30-day Free Plan."
+      );
+      err.statusCode = 409;
+      throw err;
+    }
   }
 
   if (!current.isFreeForever && !current.isExpired && Number(current.amount_inr) > 0) {
@@ -752,6 +798,15 @@ export async function claimFreeTrialPlan(userId) {
      RETURNING *`,
     [trial.id, trial.name, productLimit, durationDays, uid]
   );
+
+  if (emailHash) {
+    await pool.query(
+      `INSERT INTO claimed_free_trial_emails (email_hash)
+       VALUES ($1)
+       ON CONFLICT (email_hash) DO NOTHING`,
+      [emailHash]
+    );
+  }
 
   return formatSubscriptionState(updated.rows[0]);
 }

@@ -237,3 +237,61 @@ SET file_size_limit = 2097152
 WHERE id = 'product-images';
 
 COMMIT;
+
+
+-- ============================================================================
+-- [2026-12-18] Preserve deleted product name in customer_cart_items
+--              so customers are notified instead of silent removal
+-- ============================================================================
+BEGIN;
+
+ALTER TABLE public.customer_cart_items
+  ADD COLUMN IF NOT EXISTS product_name VARCHAR(255);
+
+ALTER TABLE public.customer_cart_items
+  ALTER COLUMN product_id DROP NOT NULL;
+
+ALTER TABLE public.customer_cart_items
+  DROP CONSTRAINT IF EXISTS customer_cart_items_product_id_fkey;
+
+ALTER TABLE public.customer_cart_items
+  ADD CONSTRAINT customer_cart_items_product_id_fkey
+  FOREIGN KEY (product_id) REFERENCES public.products(product_id) ON DELETE SET NULL;
+
+COMMIT;
+
+
+-- ============================================================================
+-- [2026-12-18] Track claimed 30-day free trial email hashes to prevent
+--              duplicate trial claims after account deletion & re-registration
+-- ============================================================================
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS public.claimed_free_trial_emails (
+  email_hash VARCHAR(64) PRIMARY KEY,
+  claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+COMMIT;
+
+
+-- ============================================================================
+-- [2026-12-18] Add push_subscriptions table for Web Push Notifications (VAPID)
+-- ============================================================================
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS public.push_subscriptions (
+  subscription_id SERIAL PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  user_agent TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_push_sub_user_id
+  ON public.push_subscriptions USING btree (user_id);
+
+COMMIT;

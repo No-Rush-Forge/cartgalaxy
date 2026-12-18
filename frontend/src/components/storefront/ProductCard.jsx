@@ -25,6 +25,7 @@ const primaryImageUrl =
   typeof primaryImage === "string"
     ? primaryImage
     : primaryImage?.image_url || primaryImage?.url;
+  const isAvailable = product.isAvailable !== false;
   const discount = product.originalPrice
     ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
     : null;
@@ -40,12 +41,18 @@ const primaryImageUrl =
   <img
     src={primaryImageUrl}
     alt={product.name}
-    className="h-full w-full object-cover"
+    className={`h-full w-full object-cover ${!isAvailable ? "opacity-65 grayscale-[30%]" : ""}`}
     loading="lazy"
   />
 ) : (
-  <Icon className="h-9 w-9" strokeWidth={1.5} />
+  <Icon className={`h-9 w-9 ${!isAvailable ? "opacity-60" : ""}`} strokeWidth={1.5} />
 )}
+
+        {!isAvailable && (
+          <span className="absolute right-2.5 top-2.5 rounded-full bg-red-600/90 px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-sm">
+            Unavailable
+          </span>
+        )}
 
         {discount && (
           <span className="absolute left-3 top-3 rounded-full bg-gold-500 px-2.5 py-0.5 text-[11px] font-semibold text-ink">
@@ -75,8 +82,20 @@ const primaryImageUrl =
           )}
         </div>
 
-        <Button size="sm" className="mt-4 w-full" onClick={() => onAddToCart(product)}>
-          <Plus className="h-3.5 w-3.5" /> Add to Cart
+        <Button
+          size="sm"
+          variant={isAvailable ? "default" : "outline"}
+          disabled={!isAvailable}
+          className="mt-4 w-full disabled:cursor-not-allowed disabled:opacity-60"
+          onClick={() => onAddToCart(product)}
+        >
+          {isAvailable ? (
+            <>
+              <Plus className="h-3.5 w-3.5" /> Add to Cart
+            </>
+          ) : (
+            "Unavailable for Purchase"
+          )}
         </Button>
       </div>
     </Card>

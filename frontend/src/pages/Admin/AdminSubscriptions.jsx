@@ -12,6 +12,7 @@ import {
   MessageCircle,
   Check,
   BellRing,
+  CreditCard,
 } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { AdminTable } from "@/components/admin/AdminTable";
@@ -92,6 +93,7 @@ export function AdminSubscriptions() {
 
   const [activeTab, setActiveTab] = useState("verification");
   const [statusFilter, setStatusFilter] = useState("pending_verification");
+  const [planTypeFilter, setPlanTypeFilter] = useState("all");
   const [requests, setRequests] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
   const [stats, setStats] = useState({
@@ -253,6 +255,22 @@ export function AdminSubscriptions() {
     }
   };
 
+  const activeSubscriptions = subscriptions.filter((sub) => {
+    const isFreeForever = sub.plan_id === "free-forever";
+    const isExpired =
+      !isFreeForever &&
+      sub.expires_at &&
+      new Date(sub.expires_at).getTime() <= Date.now();
+    return !isExpired;
+  });
+
+  const filteredActiveSubscriptions = activeSubscriptions.filter((sub) => {
+    if (planTypeFilter === "paid") return Number(sub.amount_inr) > 0;
+    if (planTypeFilter === "trial") return sub.plan_id === "free-trial";
+    if (planTypeFilter === "free_forever") return sub.plan_id === "free-forever";
+    return true;
+  });
+
   return (
     <AdminLayout
       title="Subscriptions"
@@ -293,7 +311,7 @@ export function AdminSubscriptions() {
         />
       </div>
 
-      {/* Main 2-Tab Switcher */}
+      {/* Main 3-Tab Switcher */}
       <div className="flex flex-wrap items-center gap-2 border-b border-ink/8 pb-3 dark:border-paper/10">
         <button
           type="button"
@@ -306,6 +324,18 @@ export function AdminSubscriptions() {
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
           Payment Verification
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("current_plans")}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+            activeTab === "current_plans"
+              ? "bg-teal-500 text-white shadow-sm shadow-teal-700/20"
+              : "bg-ink/5 text-ink/75 hover:bg-ink/10 dark:bg-paper/10 dark:text-paper/75 dark:hover:bg-paper/15"
+          }`}
+        >
+          <CreditCard className="h-3.5 w-3.5" />
+          Current Plan ({activeSubscriptions.length})
         </button>
         <button
           type="button"
@@ -426,18 +456,50 @@ export function AdminSubscriptions() {
               </tr>
             ))}
           </AdminTable>
+        </>
+      ) : activeTab === "current_plans" ? (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink/8 bg-white/60 p-4 backdrop-blur-sm dark:border-paper/10 dark:bg-night-card/60">
+            <div className="flex flex-wrap gap-2">
+              {[
+                { key: "all", label: "All Active" },
+                { key: "paid", label: "Paid Plans" },
+                { key: "trial", label: "Free Trial" },
+                { key: "free_forever", label: "Free Forever" },
+              ].map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setPlanTypeFilter(tab.key)}
+                  className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                    planTypeFilter === tab.key
+                      ? "bg-teal-500 text-white shadow-sm shadow-teal-700/20"
+                      : "bg-ink/5 text-ink/70 hover:bg-ink/10 dark:bg-paper/10 dark:text-paper/75 dark:hover:bg-paper/15"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={fetchSubscriptions}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-ink/10 px-3 py-2 text-xs font-semibold text-ink/70 transition hover:bg-ink/5 disabled:opacity-50 dark:border-paper/15 dark:text-paper/75 dark:hover:bg-paper/10"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              Refresh
+            </button>
+          </div>
 
           <AdminTable
             columns={["Owner", "Current Plan", "Product Limit", "Status", "Valid Until"]}
-            isEmpty={!loading && subscriptions.length === 0}
-            emptyMessage="No active subscriptions yet."
+            isEmpty={!loading && filteredActiveSubscriptions.length === 0}
+            emptyMessage="No active plans in this filter."
           >
-            {subscriptions.map((sub) => {
+            {filteredActiveSubscriptions.map((sub) => {
               const isFreeForever = sub.plan_id === "free-forever";
-              const isExpired =
-                !isFreeForever &&
-                sub.expires_at &&
-                new Date(sub.expires_at).getTime() <= Date.now();
               return (
                 <tr
                   key={sub.subscription_id}
@@ -458,7 +520,7 @@ export function AdminSubscriptions() {
                     {sub.product_limit} products
                   </td>
                   <td className="whitespace-nowrap px-3 py-3">
-                    <StatusBadge status={isExpired ? "Expired" : "Active"} />
+                    <StatusBadge status="Active" />
                   </td>
                   <td className="whitespace-nowrap px-3 py-3 text-xs text-ink-light dark:text-paper/60">
                     {isFreeForever

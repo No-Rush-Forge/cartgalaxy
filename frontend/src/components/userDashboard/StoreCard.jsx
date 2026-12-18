@@ -39,9 +39,9 @@ export function StoreCard({ store }) {
   }
 
   const stats = [
-    { icon: Package, label: "Products", value: store.productsCount },
-    { icon: ShoppingBag, label: "Orders", value: store.ordersCount },
-    { icon: Users, label: "Visitors", value: store.visitorsCount },
+    { icon: Package, label: "Products", value: store.productsCount ?? 0 },
+    { icon: ShoppingBag, label: "Orders", value: store.ordersCount ?? 0 },
+    { icon: Users, label: "Customers", value: store.visitorsCount ?? 0 },
   ];
 
   return (
@@ -74,30 +74,32 @@ export function StoreCard({ store }) {
         </span>
       </div>
 
-      <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
+      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
         {stats.map((stat) => {
           const Icon = stat.icon;
           return (
             <div
               key={stat.label}
-              className="rounded-2xl border border-dashed border-ink/10 px-2 py-3 text-center dark:border-paper/10 sm:px-4 sm:py-4"
+              className="flex items-center justify-between rounded-xl border border-dashed border-ink/10 px-3 py-2.5 dark:border-paper/10"
             >
-              <Icon
-                className="mx-auto h-4.5 w-4.5 text-teal-500"
-                strokeWidth={2}
-              />
-              <p className="mt-2 font-mono text-xl font-semibold text-ink dark:text-paper">
+              <div className="flex items-center gap-2">
+                <Icon
+                  className="h-4 w-4 shrink-0 text-teal-500"
+                  strokeWidth={2}
+                />
+                <span className="text-xs font-medium text-ink-light dark:text-paper/65">
+                  {stat.label}
+                </span>
+              </div>
+              <span className="font-mono text-sm font-semibold text-ink dark:text-paper">
                 {stat.value}
-              </p>
-              <p className="text-xs text-ink-light dark:text-paper/55">
-                {stat.label}
-              </p>
+              </span>
             </div>
           );
         })}
       </div>
 
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row">
         {store.isPublished ? (
   <NavLink
     className="w-full sm:flex-1"

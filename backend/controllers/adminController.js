@@ -16,6 +16,7 @@ import {
   getAllSubscriptionPlans,
   updateSubscriptionPlan,
 } from "../services/subscriptionService.js";
+import { sendPushToUser } from "../services/pushNotificationService.js";
 
 
 const getAdminUsers = async (req, res) => {
@@ -1220,6 +1221,13 @@ const approveAdminSubscription = async (req, res) => {
 
     await client.query("COMMIT");
 
+    sendPushToUser(paymentReq.user_id, {
+      title: "Subscription Activated!",
+      body: `Your ${paymentReq.plan_name} plan (up to ${paymentReq.product_limit} products) is now active.`,
+      url: "/subscription",
+      tag: `sub-approved-${requestId}`,
+    });
+
     return res.status(200).json({
       success: true,
       message: "Payment verified and subscription activated.",
@@ -1263,6 +1271,14 @@ const rejectAdminSubscription = async (req, res) => {
         message: "Pending payment request not found.",
       });
     }
+
+    const rejectedReq = result.rows[0];
+    sendPushToUser(rejectedReq.user_id, {
+      title: "Payment Verification Update",
+      body: `Your payment request (${rejectedReq.reference_code}) was rejected: ${rejectedReq.admin_note}`,
+      url: "/subscription",
+      tag: `sub-rejected-${requestId}`,
+    });
 
     return res.status(200).json({
       success: true,

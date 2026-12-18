@@ -1,5 +1,5 @@
 
-import { Banknote, Smartphone, Landmark } from "lucide-react";
+import { Banknote, Smartphone, Landmark, Truck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 
 const PAYMENT_OPTIONS = {
@@ -14,6 +14,10 @@ const PAYMENT_OPTIONS = {
   bankTransfer: {
     label: "Bank Transfer",
     icon: Landmark,
+  },
+  cod: {
+    label: "Cash on Delivery (COD)",
+    icon: Truck,
   },
   card: {
     label: "Credit / Debit Card",
