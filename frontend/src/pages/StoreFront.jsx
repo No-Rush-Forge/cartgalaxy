@@ -347,6 +347,7 @@ function StoreFront() {
 
     if (!store?.store_id || !customerToken) {
       console.error("Store or customer authentication is missing.");
+      toast.error("Unable to add product right now. Please try again.");
       return;
     }
 
@@ -377,14 +378,17 @@ function StoreFront() {
       );
 
       if (cartResponse.data.success) {
-  setCartItems(cartResponse.data.items || []);
-  setCartPricing(cartResponse.data.pricing || null);
-  setCartOpen(true);
-}
+        setCartItems(cartResponse.data.items || []);
+        setCartPricing(cartResponse.data.pricing || null);
+        setCartOpen(true);
+      }
     } catch (error) {
       console.error(
         "Add to cart error:",
         error.response?.data || error.message
+      );
+      toast.error(
+        error.response?.data?.message || "Failed to add product to cart."
       );
     }
   };
@@ -394,7 +398,7 @@ function StoreFront() {
   useEffect(() => {
     const pendingCartItem = routerLocation.state?.pendingCartItem;
 
-    if (!isCustomerAuthenticated || !pendingCartItem) {
+    if (!isCustomerAuthenticated || !pendingCartItem || !store?.store_id) {
       return;
     }
 
@@ -414,6 +418,7 @@ function StoreFront() {
   }, [
     routerLocation.key,
     isCustomerAuthenticated,
+    store?.store_id,
   ]);
 
 
@@ -451,6 +456,9 @@ function StoreFront() {
       console.error(
         "Update cart quantity error:",
         error.response?.data || error.message
+      );
+      toast.error(
+        error.response?.data?.message || "Failed to update cart quantity."
       );
     }
   };
@@ -506,6 +514,9 @@ function StoreFront() {
       console.error(
         "Remove cart item error:",
         error.response?.data || error.message
+      );
+      toast.error(
+        error.response?.data?.message || "Failed to remove item from cart."
       );
     }
   };
