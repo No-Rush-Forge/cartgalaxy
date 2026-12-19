@@ -61,10 +61,12 @@ export const getCart = async (req, res) => {
     const { storeId } = req.params;
     const customerId = req.customer.customer_id;
 
-    // Default to delivery when fulfillment is not provided.
-    const fulfillment = req.query.fulfillment || "delivery";
+    const requestedFulfillment = req.query.fulfillment;
 
-    if (!["delivery", "pickup"].includes(fulfillment)) {
+    if (
+      requestedFulfillment !== undefined &&
+      !["delivery", "pickup"].includes(requestedFulfillment)
+    ) {
       return res.status(400).json({
         success: false,
         message: "Invalid fulfillment type.",
@@ -104,20 +106,32 @@ export const getCart = async (req, res) => {
 
     const store = storeResult.rows[0];
 
-    // Validate whether the selected fulfillment method is enabled.
-if (fulfillment === "delivery" && !store.delivery_enabled) {
-  return res.status(400).json({
-    success: false,
-    message: "Delivery is not available for this store.",
-  });
-}
+    if (!store.delivery_enabled && !store.pickup_enabled) {
+      return res.status(400).json({
+        success: false,
+        message: "This store is currently not accepting delivery or pickup orders.",
+      });
+    }
 
-if (fulfillment === "pickup" && !store.pickup_enabled) {
-  return res.status(400).json({
-    success: false,
-    message: "Store pickup is not available for this store.",
-  });
-}
+    // Auto-select pickup when fulfillment is omitted and delivery is disabled.
+    const fulfillment =
+      requestedFulfillment ||
+      (store.delivery_enabled ? "delivery" : "pickup");
+
+    // Validate whether the selected fulfillment method is enabled.
+    if (fulfillment === "delivery" && !store.delivery_enabled) {
+      return res.status(400).json({
+        success: false,
+        message: "Delivery is not available for this store.",
+      });
+    }
+
+    if (fulfillment === "pickup" && !store.pickup_enabled) {
+      return res.status(400).json({
+        success: false,
+        message: "Store pickup is not available for this store.",
+      });
+    }
 
     // Find the customer's cart.
     const cartResult = await pool.query(

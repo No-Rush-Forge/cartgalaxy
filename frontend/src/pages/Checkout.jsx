@@ -20,7 +20,14 @@ const Checkout = () => {
   const [pricing, setPricing] = useState(null);
   const [pricingLoading, setPricingLoading] = useState(true);
 
-  const [fulfillmentType, setFulfillmentType] = useState("delivery");
+  const initialDeliveryEnabled =
+    store?.delivery_enabled ?? store?.deliveryAvailable ?? true;
+  const initialPickupEnabled =
+    store?.pickup_enabled ?? store?.pickupAvailable ?? true;
+
+  const [fulfillmentType, setFulfillmentType] = useState(
+    !initialDeliveryEnabled && initialPickupEnabled ? "pickup" : "delivery"
+  );
   const [paymentMethod, setPaymentMethod] = useState("");
   const [phone, setPhone] = useState(customer?.phone || "");
   const [address, setAddress] = useState("");
