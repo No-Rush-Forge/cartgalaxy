@@ -46,7 +46,7 @@ app.get("/api/health", (req, res) => {
 app.get("/sitemap.xml", async (req, res) => {
   try {
     const baseUrl = String(
-      process.env.FRONTEND_URL || "https://cartgalaxy.app"
+      process.env.FRONTEND_URL || "https://cartgalaxy.vercel.app"
     ).replace(/\/+$/, "");
 
     const staticRoutes = [
