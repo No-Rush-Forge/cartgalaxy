@@ -53,6 +53,15 @@ export const CustomerAuthProvider = ({ children }) => {
           "Failed to refresh customer details:",
           error.response?.data || error.message
         );
+        if (
+          isMounted &&
+          (error.response?.status === 401 || error.response?.status === 403)
+        ) {
+          localStorage.removeItem("customerToken");
+          localStorage.removeItem("customer");
+          setCustomerToken(null);
+          setCustomer(null);
+        }
       }
     };
 
