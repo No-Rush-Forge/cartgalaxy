@@ -9,7 +9,7 @@ import { plansData as fallbackPlans } from "@/data/plansData";
 const INCLUDED_ALL = [
   "Custom Store Link & Downloadable QR Code",
   "WhatsApp & CartGalaxy Dashboard Orders",
-  "Delivery, Pickup & Cash / UPI / Bank Pay",
+  "Delivery, Pickup & Cash / UPI / Bank / COD",
   "Custom Brand Colors & Light/Dark Theme",
   "OTP Verification & Automated Image Safety",
   "No Auto-Deduction · Renew Manually Anytime",

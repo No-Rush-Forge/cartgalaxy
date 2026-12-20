@@ -59,35 +59,43 @@ const EXPLORE_CARDS = [
 ];
 
 const STORE_OWNER_FLOW = [
-  "Sign up with OTP-verified email and set your brand color & theme.",
-  "Create your store profile, upload logo & banner, and set opening hours.",
-  "Add categories and products (up to 3 photos per item) with live availability.",
-  "Configure delivery charges, free-delivery thresholds, pickup, and Cash/UPI/Bank options.",
-  "Publish your store in one click and share your custom URL or QR code.",
-  "Manage incoming orders (Pending → Confirmed → Delivered) and view customer spend.",
+  "Sign up with OTP-verified email, pick your brand color & theme, and claim your 30-day free trial or stay Free Forever.",
+  "Set up your store profile, logo, banner, opening hours, and an optional storefront announcement strip.",
+  "Add categories and products (1 photo on Free Forever, up to 3 on Trial/Paid) with optional MRP % OFF pricing.",
+  "Configure delivery charges, free-delivery thresholds, store pickup, and Cash, UPI, Bank Transfer, or COD.",
+  "Publish in one click, share your custom link or QR code, and install CartGalaxy as a mobile web app.",
+  "Manage orders (Pending → Confirmed → Delivered), export CSV reports, download PDF invoices, and monitor Store Analytics & Push Alerts on Paid plans.",
 ];
 
 const CUSTOMER_FLOW = [
-  "Open any store link or scan its QR code — works smoothly on mobile and desktop.",
-  "Browse products by category, search instantly, and add items to your cart.",
-  "Sign in with email or mobile number and save delivery addresses for faster checkout.",
-  "Choose Delivery or Store Pickup and select Cash, UPI, or Bank Transfer.",
-  "Send order details directly to the store's WhatsApp and save it in CartGalaxy.",
-  "Track real-time order updates anytime in My Orders.",
+  "Open any store link, scan its QR code, or tap a shared product link that opens directly to that item.",
+  "Browse categories, search products, view % OFF offers, and add available items to your cart.",
+  "Sign in with email or mobile number and save delivery addresses for faster repeat checkouts.",
+  "Choose Delivery or Store Pickup and pay via Cash, UPI, Bank Transfer, or Cash on Delivery (COD).",
+  "Send order details straight to the store owner's WhatsApp and download your PDF invoice (on Trial/Paid stores).",
+  "Track real-time order status updates anytime inside My Orders.",
 ];
 
 const SOCIAL_STRUGGLES = [
   'Answering endless "Price please?" and "Is this available?" DMs all day',
   "Posting product photos in Instagram/WhatsApp statuses that disappear in 24 hours",
-  "Losing track of customer addresses, sizes, and order details across messy chats",
+  "Losing track of customer addresses, items, and order details across messy chats",
   "Paying ₹15,000+ to web agencies or struggling with complex website builders",
+  "Typing bills manually in Word or WhatsApp whenever a customer asks for an invoice",
+  "Never knowing how many people clicked your link or which product gets the most interest",
+  "Missing urgent orders because you couldn't check WhatsApp or DMs during busy hours",
+  "Losing local buyers who want Store Pickup or Cash on Delivery instead of paying upfront",
 ];
 
 const CARTGALAXY_WINS = [
   "One clean store link & QR code for your Instagram bio, WhatsApp status, and flyers",
-  "Customers browse categories, prices, and photos 24/7 without waiting for replies",
-  "Structured orders land in your Dashboard & WhatsApp with items, total, and address",
-  "Start ₹0 forever (10 products) or upgrade from just ₹99/month — no auto-deduction",
+  "Customers browse categories, prices, % OFF offers, and photos 24/7 without waiting",
+  "Structured orders land in your Dashboard & WhatsApp with items, total, and saved address",
+  "Start ₹0 forever (10 products) or upgrade from ₹99/month — zero auto-deduction",
+  "One-click tax-free PDF invoices for customers & Excel-ready CSV exports for you",
+  "Track live storefront visitors, conversion rate, and top-selling products in Analytics",
+  "Instant browser & mobile Push Order Alerts notify you the moment an order arrives",
+  "Offer Delivery or Store Pickup with Cash, UPI, Bank Transfer, or Cash on Delivery (COD)",
 ];
 
 const SELLER_PERSONAS = [
@@ -117,19 +125,19 @@ const SELLER_PERSONAS = [
 const FAQS = [
   {
     q: "Do I need a payment gateway or coding skills to start?",
-    a: "No. CartGalaxy requires zero code and zero payment gateway setup. Customers pay via Cash, UPI, or Bank Transfer directly with you.",
+    a: "No. CartGalaxy requires zero code and zero payment gateway setup. Customers pay via Cash, UPI, Bank Transfer, or Cash on Delivery (COD) directly with you.",
   },
   {
     q: "How do I receive orders from customers?",
-    a: "Every placed order is saved immediately in your CartGalaxy Store Management Orders tab and can also be sent straight to your WhatsApp with all item and delivery details.",
+    a: "Every placed order is saved immediately in your CartGalaxy Orders dashboard and can also be sent straight to your WhatsApp. Paid plans also get real-time browser/mobile Push Order Alerts.",
   },
   {
-    q: "Can I preview or pause my store before sharing it?",
-    a: "Yes. You can keep your store in Draft mode while adding products, and switch between Draft and Published anytime with one click.",
+    q: "What is the difference between Free Forever, Free Trial, and Paid Plans?",
+    a: "Free Forever gives you up to 10 products (1 image each) with WhatsApp orders, QR sharing, and custom themes forever. Your one-time 30-day Free Trial unlocks 50 products, 3 images/product, CSV export, and PDF invoices. Paid plans (from ₹99/mo) add Store Analytics, Live Visitors, and Push Order Alerts.",
   },
   {
-    q: "How does CartGalaxy keep storefronts safe?",
-    a: "Registrations use email OTP verification, and uploaded logos, banners, and product photos are automatically optimized and screened for safety.",
+    q: "Is there any auto-deduction when a plan expires?",
+    a: "Never. We only accept manual one-time UPI payments when you choose to renew. If a plan expires, your store safely shifts to the 10-product Free Forever tier without losing your product data.",
   },
 ];
 
@@ -196,6 +204,70 @@ export function HomePage() {
                   >
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
                     <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Complete End-to-End Platform Flow */}
+      <section className="border-t border-ink/8 py-14 dark:border-paper/10 md:py-20">
+        <div className="container">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="text-xs font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-200">
+              Complete CartGalaxy v1 Flow
+            </p>
+            <h2 className="mt-2 text-balance font-display text-2xl font-semibold tracking-tight text-ink dark:text-paper sm:text-3xl">
+              Built for store owners. Effortless for customers.
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-ink-light dark:text-paper/65 sm:text-base">
+              Everything from setting up your storefront to receiving WhatsApp orders,
+              downloading PDF invoices, and tracking live visitors.
+            </p>
+          </div>
+
+          <div className="mt-10 grid gap-6 lg:grid-cols-2">
+            <div className="rounded-2xl border border-ink/8 bg-white/70 p-6 dark:border-paper/10 dark:bg-night-card/70 sm:p-8">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-200">
+                  <Store className="h-5 w-5" />
+                </span>
+                <h3 className="font-display text-xl font-semibold text-ink dark:text-paper">
+                  For Store Owners
+                </h3>
+              </div>
+              <ul className="mt-5 space-y-3">
+                {STORE_OWNER_FLOW.map((step) => (
+                  <li
+                    key={step}
+                    className="flex items-start gap-2.5 text-sm leading-relaxed text-ink-light dark:text-paper/70"
+                  >
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-2xl border border-ink/8 bg-white/70 p-6 dark:border-paper/10 dark:bg-night-card/70 sm:p-8">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-200">
+                  <ShoppingBag className="h-5 w-5" />
+                </span>
+                <h3 className="font-display text-xl font-semibold text-ink dark:text-paper">
+                  For Customers
+                </h3>
+              </div>
+              <ul className="mt-5 space-y-3">
+                {CUSTOMER_FLOW.map((step) => (
+                  <li
+                    key={step}
+                    className="flex items-start gap-2.5 text-sm leading-relaxed text-ink-light dark:text-paper/70"
+                  >
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
+                    <span>{step}</span>
                   </li>
                 ))}
               </ul>
@@ -441,6 +513,70 @@ export function FeaturesPage() {
                   >
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
                     <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Complete End-to-End Platform Flow */}
+      <section className="border-t border-ink/8 py-14 dark:border-paper/10 md:py-20">
+        <div className="container">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="text-xs font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-200">
+              Complete CartGalaxy v1 Flow
+            </p>
+            <h2 className="mt-2 text-balance font-display text-2xl font-semibold tracking-tight text-ink dark:text-paper sm:text-3xl">
+              Built for store owners. Effortless for customers.
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-ink-light dark:text-paper/65 sm:text-base">
+              Everything from setting up your storefront to receiving WhatsApp orders,
+              downloading PDF invoices, and tracking live visitors.
+            </p>
+          </div>
+
+          <div className="mt-10 grid gap-6 lg:grid-cols-2">
+            <div className="rounded-2xl border border-ink/8 bg-white/70 p-6 dark:border-paper/10 dark:bg-night-card/70 sm:p-8">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-200">
+                  <Store className="h-5 w-5" />
+                </span>
+                <h3 className="font-display text-xl font-semibold text-ink dark:text-paper">
+                  For Store Owners
+                </h3>
+              </div>
+              <ul className="mt-5 space-y-3">
+                {STORE_OWNER_FLOW.map((step) => (
+                  <li
+                    key={step}
+                    className="flex items-start gap-2.5 text-sm leading-relaxed text-ink-light dark:text-paper/70"
+                  >
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-2xl border border-ink/8 bg-white/70 p-6 dark:border-paper/10 dark:bg-night-card/70 sm:p-8">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-200">
+                  <ShoppingBag className="h-5 w-5" />
+                </span>
+                <h3 className="font-display text-xl font-semibold text-ink dark:text-paper">
+                  For Customers
+                </h3>
+              </div>
+              <ul className="mt-5 space-y-3">
+                {CUSTOMER_FLOW.map((step) => (
+                  <li
+                    key={step}
+                    className="flex items-start gap-2.5 text-sm leading-relaxed text-ink-light dark:text-paper/70"
+                  >
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
+                    <span>{step}</span>
                   </li>
                 ))}
               </ul>

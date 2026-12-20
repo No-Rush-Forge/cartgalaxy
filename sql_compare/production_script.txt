@@ -353,5 +353,89 @@ ALTER TABLE public.store_settings
 
 COMMIT;
 
--- Done till this on 20-12-2026
 
+
+-- ============================================================================
+-- [2026-12-20] Update subscription_plans feature lists to reflect Free Forever,
+--              First Month Free trial, and Paid Plan entitlements
+-- ============================================================================
+BEGIN;
+
+UPDATE public.subscription_plans
+SET features = '[
+  "Up to 10 Products Forever",
+  "1 Image per Product",
+  "Custom Store Link & QR Code",
+  "WhatsApp & CartGalaxy Orders",
+  "Custom Theme & Brand Colors",
+  "Zero Payment Gateway Fees"
+]'::jsonb,
+updated_at = NOW()
+WHERE plan_id = 'free-forever';
+
+UPDATE public.subscription_plans
+SET features = '[
+  "Everything in Free Forever, plus:",
+  "Up to 50 Products (30 Days)",
+  "Up to 3 Images per Product",
+  "Orders & Customers CSV Export",
+  "One-Click PDF Order Invoices"
+]'::jsonb,
+updated_at = NOW()
+WHERE plan_id = 'free-trial';
+
+UPDATE public.subscription_plans
+SET features = '[
+  "Everything in Free Forever, plus:",
+  "Up to 50 Products (30 Days)",
+  "Up to 3 Images per Product",
+  "Store Analytics & Live Visitors",
+  "Instant Push Order Alerts",
+  "Orders & Customers CSV Export",
+  "One-Click PDF Order Invoices"
+]'::jsonb,
+updated_at = NOW()
+WHERE plan_id = 'starter-monthly';
+
+UPDATE public.subscription_plans
+SET features = '[
+  "Everything in Free Forever, plus:",
+  "Up to 100 Products (30 Days)",
+  "Up to 3 Images per Product",
+  "Store Analytics & Live Visitors",
+  "Instant Push Order Alerts",
+  "Orders & Customers CSV Export",
+  "One-Click PDF Order Invoices"
+]'::jsonb,
+updated_at = NOW()
+WHERE plan_id = 'growth-monthly';
+
+UPDATE public.subscription_plans
+SET features = '[
+  "Everything in Free Forever, plus:",
+  "Up to 50 Products (Full 3 Months)",
+  "Up to 3 Images per Product",
+  "Store Analytics & Live Visitors",
+  "Instant Push Order Alerts",
+  "Orders & Customers CSV Export",
+  "One-Click PDF Order Invoices"
+]'::jsonb,
+updated_at = NOW()
+WHERE plan_id = 'starter-3m';
+
+UPDATE public.subscription_plans
+SET features = '[
+  "Everything in Free Forever, plus:",
+  "Up to 100 Products (Full 3 Months)",
+  "Up to 3 Images per Product",
+  "Store Analytics & Live Visitors",
+  "Instant Push Order Alerts",
+  "Orders & Customers CSV Export",
+  "One-Click PDF Order Invoices"
+]'::jsonb,
+updated_at = NOW()
+WHERE plan_id = 'growth-3m';
+
+COMMIT;
+
+-- Done till this on 20-12-2026
