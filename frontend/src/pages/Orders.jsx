@@ -10,7 +10,16 @@ import {
   Eye,
   RefreshCw,
   MessageCircle,
+  Download,
+  Lock,
+  FileText,
 } from "lucide-react";
+import {
+  downloadCsv,
+  formatCsvFullDate,
+  slugifyFilenamePart,
+} from "@/utils/csvExport";
+import { downloadOrderInvoice } from "@/utils/invoiceDownload";
 
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import Sidebar from "@/components/SideBar";
@@ -85,6 +94,90 @@ export function Orders() {
   const [loading, setLoading] = useState(true);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [updatingOrder, setUpdatingOrder] = useState(false);
+  const [hasCsvExport, setHasCsvExport] = useState(false);
+
+  useEffect(() => {
+    if (!backendUrl || !token) return;
+    axios
+      .get(`${backendUrl}/api/subscriptions/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then(({ data }) => {
+        const sub = data?.data?.subscription || data?.subscription;
+        if (data?.success && sub) {
+          setHasCsvExport(Boolean(sub.hasCsvExport));
+        }
+      })
+      .catch(() => {});
+  }, [backendUrl, token]);
+
+  const handleExportOrdersCsv = () => {
+    if (!hasCsvExport) {
+      toast.error(
+        "CSV Export is available on Free Trial and Paid Plans. Upgrade in Subscriptions."
+      );
+      return;
+    }
+    if (filtered.length === 0) {
+      toast.error("No orders available to export.");
+      return;
+    }
+
+    const storePart = slugifyFilenamePart(
+      orders[0]?.store_name || "store"
+    );
+
+    downloadCsv({
+      filename: `${storePart}-orders-${new Date().toISOString().slice(0, 10)}.csv`,
+      headers: [
+        "Order Number",
+        "Date",
+        "Customer Name",
+        "Customer Email",
+        "Customer Phone",
+        "Fulfillment",
+        "Payment Method",
+        "Status",
+        "Subtotal",
+        "Delivery Charge",
+        "Total Amount",
+        "Currency",
+        "City",
+        "Address",
+      ],
+      rows: filtered.map((o) => [
+        o.order_number || "",
+        formatCsvFullDate(o.created_at),
+        o.customer_name || "",
+        o.customer_email || "",
+        o.customer_phone || "",
+        o.fulfillment_type || "",
+        o.payment_method || "",
+        o.status || o.order_status || "",
+        o.subtotal ?? 0,
+        o.delivery_charge ?? 0,
+        o.total_amount ?? 0,
+        o.currency || "INR",
+        o.delivery_city || "",
+        o.delivery_address || "",
+      ]),
+    });
+    toast.success(`Exported ${filtered.length} order(s) to CSV.`);
+  };
+
+  const handleDownloadInvoice = () => {
+    if (!hasCsvExport) {
+      toast.error(
+        "Invoice Download is available on Free Trial and Paid Plans. Upgrade in Subscriptions."
+      );
+      return;
+    }
+    if (!activeOrder) return;
+    downloadOrderInvoice({
+      order: activeOrder,
+      items: activeOrder.items || [],
+    });
+  };
 
   // Fetch actual orders belonging to the logged-in store owner.
   const fetchOrders = async () => {
@@ -271,15 +364,36 @@ export function Orders() {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={fetchOrders}
-                  disabled={loading}
-                  className="flex shrink-0 items-center gap-2 rounded-xl border border-ink/10 px-3 py-2 text-xs font-medium text-ink transition hover:bg-ink/5 disabled:opacity-50 dark:border-paper/15 dark:text-paper dark:hover:bg-paper/10 sm:px-4 sm:py-2.5 sm:text-sm"
-                >
-                  <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-                  Refresh
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExportOrdersCsv}
+                    disabled={loading}
+                    className="flex items-center gap-1.5 rounded-xl border border-ink/10 px-3 py-2 text-xs font-medium text-ink transition hover:bg-ink/5 disabled:opacity-50 dark:border-paper/15 dark:text-paper dark:hover:bg-paper/10 sm:px-3.5 sm:py-2.5 sm:text-sm"
+                    title={
+                      hasCsvExport
+                        ? "Export orders to CSV"
+                        : "Available on Free Trial and Paid Plans"
+                    }
+                  >
+                    {hasCsvExport ? (
+                      <Download className="h-4 w-4" />
+                    ) : (
+                      <Lock className="h-3.5 w-3.5 text-ink/50 dark:text-paper/50" />
+                    )}
+                    <span className="hidden sm:inline">Export CSV</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={fetchOrders}
+                    disabled={loading}
+                    className="flex shrink-0 items-center gap-2 rounded-xl border border-ink/10 px-3 py-2 text-xs font-medium text-ink transition hover:bg-ink/5 disabled:opacity-50 dark:border-paper/15 dark:text-paper dark:hover:bg-paper/10 sm:px-4 sm:py-2.5 sm:text-sm"
+                  >
+                    <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+                    Refresh
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -648,6 +762,21 @@ export function Orders() {
                     Updating order status...
                   </p>
                 )}
+              </section>
+
+              <section className="border-t border-dashed border-ink/10 pt-4 dark:border-paper/10">
+                <button
+                  type="button"
+                  onClick={handleDownloadInvoice}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-ink/15 px-4 py-2.5 text-sm font-semibold text-ink transition hover:bg-ink/5 dark:border-paper/15 dark:text-paper dark:hover:bg-paper/10"
+                >
+                  {hasCsvExport ? (
+                    <FileText className="h-4 w-4 text-teal-500" />
+                  ) : (
+                    <Lock className="h-4 w-4 text-ink/50 dark:text-paper/50" />
+                  )}
+                  Download Invoice
+                </button>
               </section>
             </>
           )

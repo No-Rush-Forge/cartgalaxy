@@ -31,10 +31,12 @@ function ProductModal({
   storeId,
   token,
   onImagesChanged,
+  maxImages = 3,
 }) {
   const [draft, setDraft] = useState({
     name: "",
     price: "",
+    original_price: "",
     category_id: "",
     description: "",
     available: true,
@@ -70,6 +72,7 @@ function ProductModal({
       setDraft({
         name: editProduct.name || "",
         price: editProduct.price ?? "",
+        original_price: editProduct.original_price ?? "",
         category_id: editProduct.category_id || "",
         description: editProduct.description || "",
         available: editProduct.available ?? true,
@@ -88,6 +91,7 @@ function ProductModal({
       setDraft({
         name: "",
         price: "",
+        original_price: "",
         category_id: categories[0]?.category_id || "",
         description: "",
         available: true,
@@ -121,9 +125,11 @@ function ProductModal({
 
     const files = Array.from(e.target.files || []);
 
-    if (imageItems.length + files.length > 3) {
+    if (imageItems.length + files.length > maxImages) {
       toast.error(
-        `You can upload only 3 images. You have already selected ${imageItems.length}.`,
+        maxImages === 1
+          ? "Free Forever plan allows 1 image per product. Upgrade your plan to upload up to 3 images."
+          : `You can upload only ${maxImages} images. You have already selected ${imageItems.length}.`,
       );
       e.target.value = "";
       return;
@@ -525,7 +531,7 @@ function ProductModal({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50">
-                  Price
+                  Selling Price
                 </label>
                 <input
                   className={inputClass}
@@ -536,6 +542,18 @@ function ProductModal({
                 />
               </div>
               <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50">
+                  Original / MRP Price (Optional)
+                </label>
+                <input
+                  className={inputClass}
+                  type="number"
+                  value={draft.original_price}
+                  onChange={update("original_price")}
+                  placeholder="Shows % OFF badge"
+                />
+              </div>
+              <div className="sm:col-span-2">
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50">
                   Category
                 </label>
@@ -907,6 +925,22 @@ export function ProductsManager({ storeId, backendUrl, token }) {
   const [editingProduct, setEditingProduct] = useState(null);
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [deletingProductId, setDeletingProductId] = useState(null);
+  const [maxImagesPerProduct, setMaxImagesPerProduct] = useState(3);
+
+  useEffect(() => {
+    if (!backendUrl || !token) return;
+    axios
+      .get(`${backendUrl}/api/subscriptions/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then(({ data }) => {
+        const sub = data?.data?.subscription || data?.subscription;
+        if (data?.success && sub?.maxImagesPerProduct) {
+          setMaxImagesPerProduct(Number(sub.maxImagesPerProduct));
+        }
+      })
+      .catch(() => {});
+  }, [backendUrl, token]);
 
   const fetchProducts = async () => {
     if (!storeId || !backendUrl || !token) return;
@@ -932,6 +966,8 @@ export function ProductsManager({ storeId, backendUrl, token }) {
         id: product.product_id,
         name: product.name,
         price: Number(product.price) || 0,
+        original_price:
+          product.original_price != null ? Number(product.original_price) : null,
         category: product.category_name || "Uncategorized",
         category_id: product.category_id,
         available: product.is_available,
@@ -1171,6 +1207,9 @@ export function ProductsManager({ storeId, backendUrl, token }) {
 
       formData.append("name", draft.name.trim());
       formData.append("price", draft.price);
+      if (draft.original_price !== "" && draft.original_price !== null) {
+        formData.append("original_price", draft.original_price);
+      }
       formData.append("category_id", draft.category_id);
       formData.append("description", draft.description || "");
       formData.append("is_available", String(draft.available));
@@ -1225,6 +1264,10 @@ export function ProductsManager({ storeId, backendUrl, token }) {
         {
           name: draft.name.trim(),
           price: Number(draft.price),
+          original_price:
+            draft.original_price === "" || draft.original_price === null
+              ? null
+              : Number(draft.original_price),
           category_id: draft.category_id,
           description: draft.description || "",
           is_available: draft.available,
@@ -1610,7 +1653,7 @@ export function ProductsManager({ storeId, backendUrl, token }) {
           if (!open) {
             setEditingProduct(null);
           }
-        }} onSave={editingProduct ? handleUpdate : handleAdd} categories={categories} editProduct={editingProduct} backendUrl={backendUrl} storeId={storeId} token={token} onImagesChanged={fetchProducts}
+        }} onSave={editingProduct ? handleUpdate : handleAdd} categories={categories} editProduct={editingProduct} backendUrl={backendUrl} storeId={storeId} token={token} onImagesChanged={fetchProducts} maxImages={maxImagesPerProduct}
       />
       <CategoryManagementModal open={categoryModalOpen} onOpenChange={setCategoryModalOpen} categories={managedCategories} onDelete={handleSoftDeleteCategory} onSave={handleSaveCategory} saving={categorySaving}
       />

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
 import toast from "react-hot-toast";
+import { Sparkles } from "lucide-react";
 import { StoreHeader } from "@/components/storefront/StoreHeader";
 import { StoreHero } from "@/components/storefront/StoreHero";
 import { CategoryList } from "@/components/storefront/CategoryList";
@@ -173,7 +174,11 @@ function StoreFront() {
             name: product.name,
             category: product.category_name || "Uncategorized",
             price: Number(product.price) || 0,
-            originalPrice: null,
+            originalPrice:
+              product.original_price != null &&
+              Number(product.original_price) > Number(product.price)
+                ? Number(product.original_price)
+                : null,
             description: product.description || "",
             isAvailable: product.is_available !== false,
             images: (product.images || [])
@@ -190,6 +195,19 @@ function StoreFront() {
 
         setProducts(mappedProducts);
         setCategories(mappedCategories);
+
+        const sharedProductId = new URLSearchParams(
+          routerLocation.search
+        ).get("product");
+        if (sharedProductId) {
+          const matched = mappedProducts.find(
+            (item) => String(item.id) === String(sharedProductId)
+          );
+          if (matched) {
+            setSelectedProduct(matched);
+            setDetailsOpen(true);
+          }
+        }
       } catch (error) {
         console.error("Storefront loading error:", error);
 
@@ -718,6 +736,23 @@ function StoreFront() {
         }
       />
 
+      {store.announcement_enabled && store.announcement_text?.trim() && (
+        <section className="pt-8">
+          <div className="container">
+            <div className="relative overflow-hidden rounded-2xl border border-amber-500/35 bg-gradient-to-r from-amber-500/10 via-teal-500/10 to-amber-500/10 px-5 py-4 shadow-sm dark:border-amber-400/25 dark:from-amber-500/10 dark:via-teal-500/10 dark:to-amber-500/10">
+              <div className="flex flex-col items-center justify-center gap-2 text-center sm:flex-row sm:gap-3">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-amber-500/30 bg-amber-500/15 text-amber-600 dark:text-amber-300">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                <p className="font-display text-sm font-semibold tracking-wide text-ink dark:text-paper sm:text-base">
+                  {store.announcement_text.trim()}
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Categories section - currently hidden */}
       {/* <section id="categories" className="py-6">
         <div className="container">
@@ -845,6 +880,7 @@ function StoreFront() {
 
       <ProductDetails
         product={selectedProduct}
+        storeName={store.business_name}
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
         onAddToCart={addToCart}

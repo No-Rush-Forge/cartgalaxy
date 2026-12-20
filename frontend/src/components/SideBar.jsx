@@ -8,6 +8,7 @@ import {
   User,
   UserStar,
   Users,
+  BarChart3,
   LogOut,
 } from "lucide-react";
 import { AuthContext } from "../context/AuthContext";
@@ -34,6 +35,11 @@ const NAV_ITEMS = [
   icon: Users,
   path: "/customers",
 },
+  {
+    title: "Analytics",
+    icon: BarChart3,
+    path: "/analytics",
+  },
   {
     title: "Subscription",
     icon: CreditCard,

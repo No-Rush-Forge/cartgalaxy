@@ -1,5 +1,6 @@
 import webpush from "web-push";
 import pool from "../config/db.js";
+import { ensureUserSubscription } from "./subscriptionService.js";
 
 let tableInitialized = false;
 let vapidConfigured = false;
@@ -99,6 +100,11 @@ export async function sendPushToUser(userId, payload) {
 
     await ensurePushSubscriptionsTable();
     const uid = String(userId);
+
+    const subscription = await ensureUserSubscription(uid);
+    if (!subscription.hasPushNotifications) {
+      return;
+    }
 
     // Respect user's Push Notifications toggle
     const prefRes = await pool.query(

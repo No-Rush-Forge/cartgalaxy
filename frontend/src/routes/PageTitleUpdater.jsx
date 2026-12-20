@@ -92,6 +92,7 @@ const PRIVATE_ROUTE_TITLES = {
   "/subscription": "Subscriptions | CartGalaxy",
   "/orders": "Orders | CartGalaxy",
   "/customers": "Customers | CartGalaxy",
+  "/analytics": "Store Analytics | CartGalaxy",
   "/admin": "Admin Overview | CartGalaxy",
   "/admin/analytics": "Admin Analytics | CartGalaxy",
   "/admin/users": "Admin Users | CartGalaxy",
@@ -113,6 +114,7 @@ const MERCHANT_ROUTES = new Set([
   "/store",
   "/orders",
   "/customers",
+  "/analytics",
   "/subscription",
   "/profile",
 ]);
@@ -149,10 +151,13 @@ export function PageTitleUpdater() {
       });
     }
 
-    setDocumentFavicon(MERCHANT_ROUTES.has(pathname) ? storeLogoUrl : "");
     trackPageView(`${pathname}${search}`, document.title);
     trackInternalPageView(pathname);
-  }, [pathname, search, storeLogoUrl]);
+  }, [pathname, search]);
+
+  useEffect(() => {
+    setDocumentFavicon(MERCHANT_ROUTES.has(pathname) ? storeLogoUrl : "");
+  }, [pathname, storeLogoUrl]);
 
   return null;
 }

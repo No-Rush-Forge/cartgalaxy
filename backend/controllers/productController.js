@@ -8,6 +8,15 @@ import { ensureUserSubscription } from "../services/subscriptionService.js";
 const BUCKET_NAME = "product-images";
 const MAX_IMAGES_PER_PRODUCT = 3;
 
+let originalPriceReady = false;
+async function ensureOriginalPriceColumn() {
+  if (originalPriceReady) return;
+  await pool.query(
+    `ALTER TABLE public.products ADD COLUMN IF NOT EXISTS original_price NUMERIC(10, 2);`
+  );
+  originalPriceReady = true;
+}
+
 // --------------------------------------------------
 // Helper: Generate a URL-friendly slug
 // --------------------------------------------------
@@ -283,6 +292,7 @@ export const createProduct = async (req, res) => {
       category_id,
       sku,
       price,
+      original_price,
       is_available = true,
       status = "Draft",
     } = req.body;
@@ -312,6 +322,29 @@ export const createProduct = async (req, res) => {
       });
     }
 
+    let parsedOriginalPrice = null;
+    if (
+      original_price !== undefined &&
+      original_price !== null &&
+      String(original_price).trim() !== ""
+    ) {
+      parsedOriginalPrice = Number(original_price);
+      if (!Number.isFinite(parsedOriginalPrice) || parsedOriginalPrice < 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Please enter a valid MRP / original price.",
+        });
+      }
+      if (parsedOriginalPrice <= parsedPrice) {
+        return res.status(400).json({
+          success: false,
+          message: "Original price (MRP) must be greater than selling price.",
+        });
+      }
+    }
+
+    await ensureOriginalPriceColumn();
+
     if (!["Draft", "Published", "Archived"].includes(status)) {
       return res.status(400).json({
         success: false,
@@ -337,6 +370,13 @@ export const createProduct = async (req, res) => {
 
     // Enforce effective product limit (10 on Free Forever/Expired, or active plan limit)
     const subscription = await ensureUserSubscription(userId);
+    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
+    if (files.length > maxAllowedImages) {
+      return res.status(403).json({
+        success: false,
+        message: `You can upload up to ${maxAllowedImages} image${maxAllowedImages === 1 ? "" : "s"} per product on your current plan. Upgrade in Subscriptions to upload up to 3 images per product.`,
+      });
+    }
     const productCountRes = await pool.query(
       `SELECT COUNT(*)::INTEGER AS total
        FROM products p
@@ -388,10 +428,11 @@ export const createProduct = async (req, res) => {
         description,
         sku,
         price,
+        original_price,
         is_available,
         status
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
       RETURNING *
       `,
       [
@@ -402,6 +443,7 @@ export const createProduct = async (req, res) => {
         description || null,
         sku?.trim() || null,
         parsedPrice,
+        parsedOriginalPrice,
         is_available === true || is_available === "true",
         status,
       ],
@@ -494,7 +536,8 @@ export const getProducts = async (req, res) => {
       });
     }
 
-    await ensureUserSubscription(userId);
+    const subscription = await ensureUserSubscription(userId);
+    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
 
     const pageNumber = Math.max(1, parseInt(page, 10) || 1);
     const limitNumber = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
@@ -613,7 +656,8 @@ export const getCategories = async (req, res) => {
       });
     }
 
-    await ensureUserSubscription(userId);
+    const subscription = await ensureUserSubscription(userId);
+    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
 
     const result = await pool.query(
       `
@@ -662,7 +706,8 @@ export const getManageCategories = async (req, res) => {
       });
     }
 
-    await ensureUserSubscription(userId);
+    const subscription = await ensureUserSubscription(userId);
+    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
 
     const result = await pool.query(
       `
@@ -722,7 +767,8 @@ export const createCategory = async (req, res) => {
       });
     }
 
-    await ensureUserSubscription(userId);
+    const subscription = await ensureUserSubscription(userId);
+    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
 
     const categoryName = name.trim();
 
@@ -1029,7 +1075,8 @@ export const getProduct = async (req, res) => {
       });
     }
 
-    await ensureUserSubscription(userId);
+    const subscription = await ensureUserSubscription(userId);
+    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
 
     const result = await pool.query(
       `
@@ -1083,7 +1130,7 @@ export const updateProduct = async (req, res) => {
     const { storeId, productId } = req.params;
     const userId = req.user.user_id;
 
-    const { name, description, category_id, sku, price, is_available, status } =
+    const { name, description, category_id, sku, price, original_price, is_available, status } =
       req.body;
 
     const storeExists = await verifyStoreOwnership(storeId, userId);
@@ -1147,6 +1194,30 @@ export const updateProduct = async (req, res) => {
       });
     }
 
+    let updatedOriginalPrice = existing.original_price ?? null;
+    if (original_price !== undefined) {
+      if (original_price === null || String(original_price).trim() === "") {
+        updatedOriginalPrice = null;
+      } else {
+        const parsedOrig = Number(original_price);
+        if (!Number.isFinite(parsedOrig) || parsedOrig < 0) {
+          return res.status(400).json({
+            success: false,
+            message: "Please enter a valid MRP / original price.",
+          });
+        }
+        if (parsedOrig <= updatedPrice) {
+          return res.status(400).json({
+            success: false,
+            message: "Original price (MRP) must be greater than selling price.",
+          });
+        }
+        updatedOriginalPrice = parsedOrig;
+      }
+    }
+
+    await ensureOriginalPriceColumn();
+
     const updatedStatus = status !== undefined ? status : existing.status;
 
     if (!["Draft", "Published", "Archived"].includes(updatedStatus)) {
@@ -1183,11 +1254,12 @@ export const updateProduct = async (req, res) => {
         category_id = $3,
         sku = $4,
         price = $5,
-        is_available = $6,
-        status = $7,
+        original_price = $6,
+        is_available = $7,
+        status = $8,
         updated_at = NOW()
-      WHERE product_id = $8
-        AND store_id = $9
+      WHERE product_id = $9
+        AND store_id = $10
       RETURNING *
       `,
       [
@@ -1196,6 +1268,7 @@ export const updateProduct = async (req, res) => {
         category_id !== undefined ? category_id || null : existing.category_id,
         sku !== undefined ? sku.trim() || null : existing.sku,
         updatedPrice,
+        updatedOriginalPrice,
         is_available !== undefined
           ? is_available === true || is_available === "true"
           : existing.is_available,
@@ -1251,7 +1324,8 @@ export const deleteProduct = async (req, res) => {
       });
     }
 
-    await ensureUserSubscription(userId);
+    const subscription = await ensureUserSubscription(userId);
+    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
 
     await client.query("BEGIN");
 
@@ -1344,7 +1418,8 @@ export const addProductImages = async (req, res) => {
       });
     }
 
-    await ensureUserSubscription(userId);
+    const subscription = await ensureUserSubscription(userId);
+    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
 
     const productResult = await pool.query(
       `
@@ -1375,10 +1450,10 @@ export const addProductImages = async (req, res) => {
 
     const existingImageCount = countResult.rows[0].total;
 
-    if (existingImageCount + files.length > MAX_IMAGES_PER_PRODUCT) {
-      return res.status(400).json({
+    if (existingImageCount + files.length > maxAllowedImages) {
+      return res.status(403).json({
         success: false,
-        message: "A product can have a maximum of 3 images.",
+        message: `You can upload up to ${maxAllowedImages} image${maxAllowedImages === 1 ? "" : "s"} per product on your current plan. Upgrade in Subscriptions to upload up to 3 images per product.`,
       });
     }
 
@@ -1449,7 +1524,8 @@ export const deleteProductImage = async (req, res) => {
       });
     }
 
-    await ensureUserSubscription(userId);
+    const subscription = await ensureUserSubscription(userId);
+    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
 
     const imageResult = await pool.query(
       `
@@ -1583,7 +1659,8 @@ export const setPrimaryProductImage = async (req, res) => {
       });
     }
 
-    await ensureUserSubscription(userId);
+    const subscription = await ensureUserSubscription(userId);
+    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
 
     const imageResult = await client.query(
       `
@@ -1685,7 +1762,8 @@ export const reorderProductImages = async (req, res) => {
       });
     }
 
-    await ensureUserSubscription(userId);
+    const subscription = await ensureUserSubscription(userId);
+    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
 
     // Verify product exists and retrieve its images
     const imageResult = await client.query(

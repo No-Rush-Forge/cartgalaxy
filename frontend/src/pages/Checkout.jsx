@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import toast from "react-hot-toast";
-import { ArrowLeft, ShoppingBag, CheckCircle } from "lucide-react";
+import { ArrowLeft, ShoppingBag, CheckCircle, FileText } from "lucide-react";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { createWhatsAppLink } from "@/utils/whatsapp";
+import { downloadOrderInvoice } from "@/utils/invoiceDownload";
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
@@ -434,6 +435,23 @@ Please acknowledge my order. Thank you!
   <p className="mt-1 font-semibold capitalize text-ink dark:text-paper">
     {placedOrder.status}
   </p>
+
+  {placedOrder.invoice_enabled && (
+    <button
+      type="button"
+      onClick={() =>
+        downloadOrderInvoice({
+          order: placedOrder,
+          items: checkoutItems,
+          store,
+        })
+      }
+      className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-ink/15 bg-white px-4 py-2.5 text-sm font-semibold text-ink transition hover:bg-ink/5 dark:border-paper/15 dark:bg-night dark:text-paper dark:hover:bg-paper/10"
+    >
+      <FileText className="h-4 w-4 text-teal-500" />
+      Download Invoice
+    </button>
+  )}
 </div>
 
 

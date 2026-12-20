@@ -644,6 +644,12 @@ function formatSubscriptionState(sub) {
   const isFreeForever = sub.plan_id === "free-forever";
   const expiresAtMs = sub.expires_at ? new Date(sub.expires_at).getTime() : null;
   const isExpired = !isFreeForever && expiresAtMs !== null && expiresAtMs <= Date.now();
+  const isPaidPlan = !isFreeForever && !isExpired && Number(sub.amount_inr || 0) > 0;
+  const maxImagesPerProduct = isFreeForever || isExpired ? 1 : 3;
+  const hasAnalyticsAccess = isPaidPlan;
+  const hasPushNotifications = isPaidPlan;
+  const hasCsvExport = !isFreeForever && !isExpired;
+  const hasInvoiceDownload = !isFreeForever && !isExpired;
   const effectiveProductLimit =
     isFreeForever || isExpired
       ? FREE_FOREVER_LIMIT
@@ -661,6 +667,12 @@ function formatSubscriptionState(sub) {
     ...sub,
     isFreeForever,
     isExpired,
+    isPaidPlan,
+    hasAnalyticsAccess,
+    hasPushNotifications,
+    hasCsvExport,
+    hasInvoiceDownload,
+    maxImagesPerProduct,
     effectiveProductLimit,
     hasClaimedFreeTrial: Boolean(sub.has_claimed_free_trial),
     daysSinceExpiry,
