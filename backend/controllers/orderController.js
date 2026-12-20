@@ -1,6 +1,7 @@
 import { randomBytes } from "crypto";
 import pool from "../config/db.js";
 import { sendPushToUser } from "../services/pushNotificationService.js";
+import { ensureUserSubscription } from "../services/subscriptionService.js";
 
 // =====================================================
 // COMMON HELPERS
@@ -464,7 +465,11 @@ const totalCents = subtotalCents + deliveryChargeCents;
     await client.query("COMMIT");
     transactionStarted = false;
 
+    let invoiceEnabled = false;
     if (store.owner_user_id) {
+      const ownerSub = await ensureUserSubscription(store.owner_user_id);
+      invoiceEnabled = Boolean(ownerSub?.hasInvoiceDownload);
+
       sendPushToUser(store.owner_user_id, {
         title: `New Order ${order.order_number}`,
         body: `${order.customer_name || "Customer"} placed an order (${order.currency || "INR"} ${order.total_amount}) on ${store.business_name}.`,
@@ -476,7 +481,10 @@ const totalCents = subtotalCents + deliveryChargeCents;
     return res.status(201).json({
       success: true,
       message: "Your order has been placed successfully.",
-      order,
+      order: {
+        ...order,
+        invoice_enabled: invoiceEnabled,
+      },
       items: orderItems,
     });
   } catch (error) {
@@ -571,7 +579,8 @@ export const getCustomerOrder = async (req, res) => {
       `SELECT
           o.*,
           s.business_name AS store_name,
-          s.phone AS store_phone
+          s.phone AS store_phone,
+          s.owner_user_id
        FROM customer_orders o
        INNER JOIN stores s
           ON s.store_id = o.store_id
@@ -588,6 +597,13 @@ export const getCustomerOrder = async (req, res) => {
       });
     }
 
+    const { owner_user_id: ownerUserId, ...orderRow } = orderResult.rows[0];
+    let invoiceEnabled = false;
+    if (ownerUserId) {
+      const ownerSub = await ensureUserSubscription(ownerUserId);
+      invoiceEnabled = Boolean(ownerSub?.hasInvoiceDownload);
+    }
+
     const itemsResult = await pool.query(
       `SELECT *
        FROM customer_order_items
@@ -598,7 +614,10 @@ export const getCustomerOrder = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      order: orderResult.rows[0],
+      order: {
+        ...orderRow,
+        invoice_enabled: invoiceEnabled,
+      },
       items: itemsResult.rows,
     });
   } catch (error) {

@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import pool from "../config/db.js";
+import { ensureUserSubscription } from "../services/subscriptionService.js";
 
 const ZERO_UUID = "00000000-0000-0000-0000-000000000000";
 const BOT_REGEX =
@@ -309,6 +310,226 @@ export const getAdminAnalytics = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to load admin analytics.",
+    });
+  }
+};
+
+// GET /api/store/analytics (Store Owner - scoped to owner_user_id)
+export const getStoreOwnerAnalytics = async (req, res) => {
+  try {
+    await ensureAnalyticsSchema();
+
+    const ownerUserId = req.user?.user_id;
+    if (!ownerUserId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+    }
+
+    const subscription = await ensureUserSubscription(ownerUserId);
+    if (!subscription.hasAnalyticsAccess) {
+      return res.status(403).json({
+        success: false,
+        locked: true,
+        currentPlan: subscription.plan_name || "Free Forever",
+        message: "Store Analytics & Sales Insights is available on Paid Plans.",
+      });
+    }
+
+    const storeRes = await pool.query(
+      `SELECT
+         s.store_id,
+         s.business_name,
+         s.store_slug,
+         s.status,
+         COALESCE(ss.currency, 'INR') AS currency
+       FROM public.stores s
+       LEFT JOIN public.store_settings ss ON ss.store_id = s.store_id
+       WHERE s.owner_user_id = $1
+       LIMIT 1`,
+      [ownerUserId]
+    );
+
+    if (storeRes.rows.length === 0) {
+      return res.status(200).json({
+        success: true,
+        data: {
+          hasStore: false,
+        },
+      });
+    }
+
+    const store = storeRes.rows[0];
+    const {
+      range = "7d",
+      startDate = "",
+      endDate = "",
+      deviceType = "all",
+    } = req.query;
+
+    const trafficConditions = [`s.store_id = $1`, `s.page_type = 'storefront'`];
+    const trafficParams = [store.store_id];
+
+    const orderConditions = [`o.store_id = $1`];
+    const orderParams = [store.store_id];
+
+    if (range === "today") {
+      trafficConditions.push(`s.stat_date = CURRENT_DATE`);
+      orderConditions.push(`o.created_at::date = CURRENT_DATE`);
+    } else if (range === "7d") {
+      trafficConditions.push(`s.stat_date >= CURRENT_DATE - INTERVAL '6 days'`);
+      orderConditions.push(`o.created_at::date >= CURRENT_DATE - INTERVAL '6 days'`);
+    } else if (range === "30d") {
+      trafficConditions.push(`s.stat_date >= CURRENT_DATE - INTERVAL '29 days'`);
+      orderConditions.push(`o.created_at::date >= CURRENT_DATE - INTERVAL '29 days'`);
+    } else if (range === "custom" && startDate && endDate) {
+      trafficParams.push(startDate, endDate);
+      trafficConditions.push(
+        `s.stat_date BETWEEN $${trafficParams.length - 1}::date AND $${trafficParams.length}::date`
+      );
+      orderParams.push(startDate, endDate);
+      orderConditions.push(
+        `o.created_at::date BETWEEN $${orderParams.length - 1}::date AND $${orderParams.length}::date`
+      );
+    }
+
+    if (["mobile", "desktop", "tablet"].includes(deviceType)) {
+      trafficParams.push(deviceType);
+      trafficConditions.push(`s.device_type = $${trafficParams.length}`);
+    }
+
+    const trafficWhere = `WHERE ${trafficConditions.join(" AND ")}`;
+    const orderWhere = `WHERE ${orderConditions.join(" AND ")}`;
+
+    const [
+      realtimeRes,
+      trafficSummaryRes,
+      trendRes,
+      ordersSummaryRes,
+      paymentBreakdownRes,
+      topProductsRes,
+    ] = await Promise.all([
+      pool.query(
+        `SELECT COUNT(DISTINCT visitor_key)::int AS active_visitors_5m
+         FROM public.analytics_daily_visitors
+         WHERE store_key = $1
+           AND last_seen_at >= NOW() - INTERVAL '5 minutes'`,
+        [store.store_id]
+      ),
+      pool.query(
+        `SELECT
+           COALESCE(SUM(s.page_views), 0)::int AS total_views,
+           COALESCE(SUM(s.unique_visitors), 0)::int AS unique_visitors,
+           COALESCE(SUM(CASE WHEN s.device_type = 'mobile' THEN s.page_views ELSE 0 END), 0)::int AS mobile_views,
+           COALESCE(SUM(CASE WHEN s.device_type = 'desktop' THEN s.page_views ELSE 0 END), 0)::int AS desktop_views,
+           COALESCE(SUM(CASE WHEN s.device_type = 'tablet' THEN s.page_views ELSE 0 END), 0)::int AS tablet_views
+         FROM public.analytics_daily_stats s
+         ${trafficWhere}`,
+        trafficParams
+      ),
+      pool.query(
+        `SELECT
+           TO_CHAR(s.stat_date, 'YYYY-MM-DD') AS date,
+           COALESCE(SUM(s.page_views), 0)::int AS views,
+           COALESCE(SUM(s.unique_visitors), 0)::int AS unique_visitors
+         FROM public.analytics_daily_stats s
+         ${trafficWhere}
+         GROUP BY s.stat_date
+         ORDER BY s.stat_date ASC
+         LIMIT 60`,
+        trafficParams
+      ),
+      pool.query(
+        `SELECT
+           COUNT(*)::int AS orders_count,
+           COALESCE(SUM(o.total_amount), 0)::numeric(12,2) AS total_revenue,
+           COALESCE(SUM(CASE WHEN o.fulfillment_type = 'delivery' THEN 1 ELSE 0 END), 0)::int AS delivery_orders,
+           COALESCE(SUM(CASE WHEN o.fulfillment_type = 'pickup' THEN 1 ELSE 0 END), 0)::int AS pickup_orders
+         FROM public.customer_orders o
+         ${orderWhere}`,
+        orderParams
+      ),
+      pool.query(
+        `SELECT
+           COALESCE(NULLIF(TRIM(o.payment_method), ''), 'Other') AS payment_method,
+           COUNT(*)::int AS orders_count,
+           COALESCE(SUM(o.total_amount), 0)::numeric(12,2) AS revenue
+         FROM public.customer_orders o
+         ${orderWhere}
+         GROUP BY COALESCE(NULLIF(TRIM(o.payment_method), ''), 'Other')
+         ORDER BY orders_count DESC`,
+        orderParams
+      ),
+      pool.query(
+        `SELECT
+           COALESCE(oi.product_name, 'Product') AS product_name,
+           COALESCE(SUM(oi.quantity), 0)::int AS units_sold,
+           COALESCE(SUM(oi.line_total), 0)::numeric(12,2) AS revenue
+         FROM public.customer_order_items oi
+         INNER JOIN public.customer_orders o ON o.order_id = oi.order_id
+         ${orderWhere}
+         GROUP BY COALESCE(oi.product_name, 'Product')
+         ORDER BY units_sold DESC, revenue DESC
+         LIMIT 10`,
+        orderParams
+      ),
+    ]);
+
+    const traffic = trafficSummaryRes.rows[0] || {};
+    const orders = ordersSummaryRes.rows[0] || {};
+    const uniqueVisitors = Number(traffic.unique_visitors || 0);
+    const ordersCount = Number(orders.orders_count || 0);
+    const totalRevenue = Number(orders.total_revenue || 0);
+
+    const conversionRate =
+      uniqueVisitors > 0
+        ? Number(((ordersCount / uniqueVisitors) * 100).toFixed(1))
+        : 0;
+    const avgOrderValue =
+      ordersCount > 0 ? Number((totalRevenue / ordersCount).toFixed(2)) : 0;
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        hasStore: true,
+        store: {
+          store_id: store.store_id,
+          business_name: store.business_name,
+          store_slug: store.store_slug,
+          status: store.status,
+          currency: store.currency,
+        },
+        realtime: {
+          active_visitors_5m: Number(
+            realtimeRes.rows[0]?.active_visitors_5m || 0
+          ),
+        },
+        traffic: {
+          total_views: Number(traffic.total_views || 0),
+          unique_visitors: uniqueVisitors,
+          mobile_views: Number(traffic.mobile_views || 0),
+          desktop_views: Number(traffic.desktop_views || 0),
+          tablet_views: Number(traffic.tablet_views || 0),
+        },
+        sales: {
+          orders_count: ordersCount,
+          total_revenue: totalRevenue,
+          avg_order_value: avgOrderValue,
+          conversion_rate: conversionRate,
+          delivery_orders: Number(orders.delivery_orders || 0),
+          pickup_orders: Number(orders.pickup_orders || 0),
+        },
+        dailyTrend: trendRes.rows || [],
+        paymentBreakdown: paymentBreakdownRes.rows || [],
+        topProducts: topProductsRes.rows || [],
+      },
+    });
+  } catch (error) {
+    console.error("Store Owner Analytics Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load store analytics.",
     });
   }
 };

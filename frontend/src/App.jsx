@@ -27,6 +27,7 @@ import { Profile } from "./pages/Profile";
 import { Subscriptions } from "./pages/Subscriptions";
 import { Orders } from "./pages/Orders";
 import Customers from "./pages/Customers";
+import { StoreAnalytics } from "./pages/StoreAnalytics";
 
 import StoreFront from "./pages/StoreFront";
 import Checkout from "./pages/Checkout";
@@ -95,14 +96,19 @@ function AppToaster() {
 }
 
 function App() {
-  // Silently wake up the Render backend as soon as the app opens
+  // Silently wake up the Render backend once per browser session
   useEffect(() => {
     const backendUrl = import.meta.env.VITE_BACKEND_URL;
-    if (backendUrl) {
-      fetch(`${backendUrl}/api/health`, { method: "GET", keepalive: true }).catch(
-        () => {}
-      );
+    if (!backendUrl) return;
+    try {
+      if (sessionStorage.getItem("cg_health_pinged")) return;
+      sessionStorage.setItem("cg_health_pinged", "1");
+    } catch {
+      // Ignore storage errors
     }
+    fetch(`${backendUrl}/api/health`, { method: "GET", keepalive: true }).catch(
+      () => {}
+    );
   }, []);
 
   return (
@@ -136,6 +142,7 @@ function App() {
           <Route path="/store" element={<ProtectedRoute><StoreManagementPage /></ProtectedRoute>} />
           <Route path="/orders" element={<ProtectedRoute><Orders /></ProtectedRoute>} />
           <Route path="/customers" element={<ProtectedRoute><Customers /></ProtectedRoute>} />
+          <Route path="/analytics" element={<ProtectedRoute><StoreAnalytics /></ProtectedRoute>} />
           <Route path="/subscription" element={<ProtectedRoute><Subscriptions /></ProtectedRoute>} />
           <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
 

@@ -156,6 +156,8 @@ const StoreManagementPage = () => {
         isOpen: settings.isOpen,
         bannerTitle: settings.bannerTitle,
         bannerSubtitle: settings.bannerSubtitle,
+        announcementEnabled: Boolean(settings.announcementEnabled),
+        announcementText: settings.announcementText || "",
         hours: settings.hours,
         deliveryAvailable: settings.deliveryAvailable,
         pickupAvailable: settings.pickupAvailable,
@@ -210,14 +212,16 @@ const StoreManagementPage = () => {
     }
   }, [backendUrl, token]);
 
-  // Fetch store settings whenever the store ID is available.
+  // Fetch store settings only when the Settings tab is opened (and not yet loaded).
   useEffect(() => {
-    if (storeId && backendUrl && token) {
-      fetchStoreSettings(storeId);
-    } else {
+    if (!storeId || !backendUrl || !token) {
       setStoreSettings(null);
+      return;
     }
-  }, [storeId, backendUrl, token]);
+    if (activeTab === "settings" && storeSettings === null) {
+      fetchStoreSettings(storeId);
+    }
+  }, [storeId, activeTab, storeSettings, backendUrl, token]);
 
   // Create a new store or update the existing store.
   const handleSaveStore = async (form) => {
@@ -360,13 +364,17 @@ const StoreManagementPage = () => {
                 <div className="py-10 text-center text-sm text-ink-light dark:text-paper/60">
                   Please save your store information first to manage products.
                 </div>
-              ) : (
+              ) : null
+            )}
+
+            {!loading && storeId && (
+              <div className={activeTab === "products" ? "" : "hidden"}>
                 <ProductsManager
                   storeId={storeId}
                   backendUrl={backendUrl}
                   token={token}
                 />
-              )
+              </div>
             )}
 
             {activeTab === "settings" && (

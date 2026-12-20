@@ -15,7 +15,14 @@ import {
   CalendarDays,
   CreditCard,
   MapPin,
+  Download,
+  Lock,
 } from "lucide-react";
+import {
+  downloadCsv,
+  formatCsvFullDate,
+  slugifyFilenamePart,
+} from "@/utils/csvExport";
 
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import Sidebar from "@/components/SideBar";
@@ -50,6 +57,60 @@ export default function Customers() {
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [customerDetails, setCustomerDetails] = useState(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
+  const [hasCsvExport, setHasCsvExport] = useState(false);
+
+  useEffect(() => {
+    if (!backendUrl || !token) return;
+    axios
+      .get(`${backendUrl}/api/subscriptions/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then(({ data }) => {
+        const sub = data?.data?.subscription || data?.subscription;
+        if (data?.success && sub) {
+          setHasCsvExport(Boolean(sub.hasCsvExport));
+        }
+      })
+      .catch(() => {});
+  }, [backendUrl, token]);
+
+  const handleExportCustomersCsv = () => {
+    if (!hasCsvExport) {
+      toast.error(
+        "CSV Export is available on Free Trial and Paid Plans. Upgrade in Subscriptions."
+      );
+      return;
+    }
+    if (filteredCustomers.length === 0) {
+      toast.error("No customers available to export.");
+      return;
+    }
+
+    const storePart = slugifyFilenamePart(
+      customers[0]?.store_name || "store"
+    );
+
+    downloadCsv({
+      filename: `${storePart}-customers-${new Date().toISOString().slice(0, 10)}.csv`,
+      headers: [
+        "Name",
+        "Email",
+        "Phone",
+        "Total Orders",
+        "Total Spent",
+        "Last Order Date",
+      ],
+      rows: filteredCustomers.map((c) => [
+        c.full_name || c.customer_name || "",
+        c.email || c.customer_email || "",
+        c.phone || c.customer_phone || "",
+        Number(c.total_orders || 0),
+        Number(c.total_spent || 0),
+        formatCsvFullDate(c.last_order_date),
+      ]),
+    });
+    toast.success(`Exported ${filteredCustomers.length} customer(s) to CSV.`);
+  };
 
   const fetchCustomers = async () => {
     if (!backendUrl || !token) {
@@ -187,17 +248,38 @@ const closeCustomerDetails = () => {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={fetchCustomers}
-                  disabled={loading}
-                  className="flex shrink-0 items-center gap-2 rounded-xl border border-ink/10 px-3 py-2 text-xs font-medium hover:bg-ink/5 disabled:opacity-50 dark:border-paper/15 dark:hover:bg-paper/10 sm:px-4 sm:py-2.5 sm:text-sm"
-                >
-                  <RefreshCw
-                    className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
-                  />
-                  Refresh
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExportCustomersCsv}
+                    disabled={loading}
+                    className="flex items-center gap-1.5 rounded-xl border border-ink/10 px-3 py-2 text-xs font-medium hover:bg-ink/5 disabled:opacity-50 dark:border-paper/15 dark:hover:bg-paper/10 sm:px-3.5 sm:py-2.5 sm:text-sm"
+                    title={
+                      hasCsvExport
+                        ? "Export customers to CSV"
+                        : "Available on Free Trial and Paid Plans"
+                    }
+                  >
+                    {hasCsvExport ? (
+                      <Download className="h-4 w-4" />
+                    ) : (
+                      <Lock className="h-3.5 w-3.5 text-ink/50 dark:text-paper/50" />
+                    )}
+                    <span className="hidden sm:inline">Export CSV</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={fetchCustomers}
+                    disabled={loading}
+                    className="flex shrink-0 items-center gap-2 rounded-xl border border-ink/10 px-3 py-2 text-xs font-medium hover:bg-ink/5 disabled:opacity-50 dark:border-paper/15 dark:hover:bg-paper/10 sm:px-4 sm:py-2.5 sm:text-sm"
+                  >
+                    <RefreshCw
+                      className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+                    />
+                    Refresh
+                  </button>
+                </div>
               </div>
             </div>
 
