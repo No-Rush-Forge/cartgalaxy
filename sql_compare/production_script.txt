@@ -336,3 +336,22 @@ CREATE INDEX IF NOT EXISTS idx_analytics_daily_visitors_last_seen
   ON public.analytics_daily_visitors (last_seen_at DESC);
 
 COMMIT;
+
+
+-- ============================================================================
+-- [2026-12-20] Add product original_price (MRP strike-through) and
+--              storefront announcement strip columns
+-- ============================================================================
+BEGIN;
+
+ALTER TABLE public.products
+  ADD COLUMN IF NOT EXISTS original_price NUMERIC(10, 2);
+
+ALTER TABLE public.store_settings
+  ADD COLUMN IF NOT EXISTS announcement_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS announcement_text VARCHAR(160);
+
+COMMIT;
+
+-- Done till this on 20-12-2026
+

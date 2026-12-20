@@ -1,6 +1,7 @@
 import express from "express";
 
 import * as storeController from "../controllers/storeController.js";
+import { getStoreOwnerAnalytics } from "../controllers/analyticsController.js";
 import validate from "../middleware/validate.js";
 import authMiddleware from "../middleware/authMiddleware.js";
 
@@ -17,6 +18,8 @@ router.get(
 // ==========================================
 
 router.get("/my-stores", authMiddleware, storeController.getMyStores);
+
+router.get("/analytics", authMiddleware, getStoreOwnerAnalytics);
 
 router.get(
   "/:storeId/settings",

@@ -38,6 +38,14 @@ export function AdminAnalytics() {
   const [deviceType, setDeviceType] = useState("all");
   const [storeId, setStoreId] = useState("all");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -85,7 +93,7 @@ export function AdminAnalytics() {
             pageType,
             deviceType,
             storeId,
-            search: search.trim() || undefined,
+            search: debouncedSearch || undefined,
           },
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -116,19 +124,11 @@ export function AdminAnalytics() {
         setRefreshing(false);
       }
     },
-    [backendUrl, token, range, startDate, endDate, pageType, deviceType, storeId, search]
+    [backendUrl, token, range, startDate, endDate, pageType, deviceType, storeId, debouncedSearch]
   );
 
   useEffect(() => {
     fetchAnalytics();
-  }, [fetchAnalytics]);
-
-  // Auto-refresh every 15 seconds for live visitor monitoring
-  useEffect(() => {
-    const interval = setInterval(() => {
-      fetchAnalytics({ silent: true });
-    }, 15000);
-    return () => clearInterval(interval);
   }, [fetchAnalytics]);
 
   const maxTrendViews = useMemo(
@@ -187,7 +187,7 @@ export function AdminAnalytics() {
         </div>
         {lastUpdated && (
           <p className="text-xs text-ink-light dark:text-paper/55">
-            Auto-updates every 15s · Last synced {lastUpdated.toLocaleTimeString()}
+            Last synced {lastUpdated.toLocaleTimeString()}
           </p>
         )}
       </div>

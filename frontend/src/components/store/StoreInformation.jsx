@@ -155,8 +155,9 @@ const StoreInformation = ({
   // Check Store URL availability while the user types.
   useEffect(() => {
     const slug = String(form.customUrl || "").trim().toLowerCase();
+    const savedSlug = String(store?.customUrl || "").trim().toLowerCase();
 
-    if (!slug) {
+    if (!slug || (storeId && slug === savedSlug)) {
       setSlugAvailability({
         status: "idle",
         message: "",

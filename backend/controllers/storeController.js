@@ -2,12 +2,26 @@ import pool from "../config/db.js";
 import supabase from "../config/supabase.js";
 import { getPlatformSettings } from "../services/platformSettingsService.js";
 import { ensureUserSubscription } from "../services/subscriptionService.js";
+
+let storeEnhancementsReady = false;
+async function ensureStoreEnhancementColumns() {
+  if (storeEnhancementsReady) return;
+  await pool.query(`
+    ALTER TABLE public.store_settings
+      ADD COLUMN IF NOT EXISTS announcement_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS announcement_text VARCHAR(160);
+    ALTER TABLE public.products
+      ADD COLUMN IF NOT EXISTS original_price NUMERIC(10, 2);
+  `);
+  storeEnhancementsReady = true;
+}
 // ==========================================
 // GET PUBLIC STORE
 // GET /api/store/:businessName
 // ==========================================
 export const getStore = async (req, res) => {
   try {
+    await ensureStoreEnhancementColumns();
     const platformSettings = await getPlatformSettings();
     if (platformSettings.maintenanceMode) {
       return res.status(503).json({
@@ -52,7 +66,9 @@ export const getStore = async (req, res) => {
         ss.payment_methods,
         ss.contact_links,
         ss.seo_title,
-        ss.seo_description
+        ss.seo_description,
+        COALESCE(ss.announcement_enabled, FALSE) AS announcement_enabled,
+        ss.announcement_text
       FROM public.stores s
       LEFT JOIN public.store_settings ss
         ON ss.store_id = s.store_id
@@ -116,6 +132,7 @@ export const getStore = async (req, res) => {
 // ==========================================
 export const getStoreProducts = async (req, res) => {
   try {
+    await ensureStoreEnhancementColumns();
     const { businessName } = req.params;
 
     // 1. Verify that the store exists and is published.
@@ -152,6 +169,7 @@ export const getStoreProducts = async (req, res) => {
         p.slug,
         p.description,
         p.price,
+        p.original_price,
         p.is_available,
         p.status,
         p.created_at,
@@ -634,7 +652,11 @@ export const updateStoreSettings = async (req, res) => {
       contact,
       seoTitle,
       seoDescription,
+      announcementEnabled,
+      announcementText,
     } = req.body;
+
+    await ensureStoreEnhancementColumns();
 
     if (!["Draft", "Published"].includes(status)) {
       return res.status(400).json({
@@ -733,8 +755,10 @@ if (
       contact_links = $12::jsonb,
       seo_title = $13,
       seo_description = $14,
+      announcement_enabled = $15,
+      announcement_text = $16,
       updated_at = CURRENT_TIMESTAMP
-    WHERE store_id = $15
+    WHERE store_id = $17
   `,
   [
     isOpen,
@@ -751,6 +775,8 @@ if (
     JSON.stringify(contact || {}),
     seoTitle || null,
     seoDescription || null,
+    Boolean(announcementEnabled),
+    announcementText ? String(announcementText).trim().slice(0, 160) : null,
     storeId,
   ],
 );

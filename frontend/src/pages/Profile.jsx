@@ -1,5 +1,7 @@
 import { useState, useContext, useEffect, useRef } from "react";
-import { Upload, Trash2, UserX } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import axios from "axios";
+import { Upload, Trash2, UserX, Lock } from "lucide-react";
 import { Sheet, SheetContent } from "../components/ui/sheet";
 import Sidebar from "../components/SideBar";
 import { MobileNavbar } from "../components/MobileNavbar";
@@ -56,6 +58,7 @@ export function Profile() {
 
   console.log(user);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const navigate = useNavigate();
   const {
     theme,
     themeMode,
@@ -261,7 +264,24 @@ export function Profile() {
   const [language, setLanguage] = useState("English");
   const [pushNotifications, setPushNotifications] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
+  const [hasPushAccess, setHasPushAccess] = useState(false);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+  const skipNextPreferenceSaveRef = useRef(false);
+
+  useEffect(() => {
+    if (!backendUrl || !token) return;
+    axios
+      .get(`${backendUrl}/api/subscriptions/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then(({ data }) => {
+        const sub = data?.data?.subscription || data?.subscription;
+        if (data?.success && sub) {
+          setHasPushAccess(Boolean(sub.hasPushNotifications));
+        }
+      })
+      .catch(() => {});
+  }, [backendUrl, token]);
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -293,6 +313,7 @@ export function Profile() {
       if (!isMounted) return;
 
       if (preferences) {
+        skipNextPreferenceSaveRef.current = true;
         setThemeMode(preferences.theme_mode || "system");
 
         setAccentColor(
@@ -319,6 +340,10 @@ export function Profile() {
   // Automatically save preferences whenever they change
   useEffect(() => {
     if (!preferencesLoaded) return;
+    if (skipNextPreferenceSaveRef.current) {
+      skipNextPreferenceSaveRef.current = false;
+      return;
+    }
 
     const savePreferences = async () => {
       await updateUserPreferences({
@@ -341,6 +366,13 @@ export function Profile() {
 
   const handleTogglePush = async (nextVal) => {
     if (pushBusy) return;
+
+    if (nextVal && !hasPushAccess) {
+      toast.error(
+        "Push notifications are available on Paid Plans only. Upgrade in Subscriptions."
+      );
+      return;
+    }
 
     if (nextVal) {
       if (!isPushSupported()) {
@@ -873,12 +905,36 @@ export function Profile() {
 
             {/* Notifications */}
             <SectionCard title="Notifications">
-              <Toggle
-                checked={pushNotifications}
-                onChange={handleTogglePush}
-                label="Push Notifications"
-                description="Real-time alerts on your device for new orders and subscription updates."
-              />
+              {hasPushAccess ? (
+                <Toggle
+                  checked={pushNotifications}
+                  onChange={handleTogglePush}
+                  label="Push Notifications"
+                  description="Real-time alerts on your device for new orders and subscription updates."
+                />
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ink/10 bg-ink/[0.02] p-4 dark:border-paper/10 dark:bg-paper/[0.02]">
+                  <div className="flex items-start gap-3">
+                    <Lock className="mt-0.5 h-4.5 w-4.5 shrink-0 text-teal-500" />
+                    <div>
+                      <p className="text-sm font-semibold text-ink dark:text-paper">
+                        Push Notifications (Paid Plan Feature)
+                      </p>
+                      <p className="mt-0.5 text-xs text-ink-light dark:text-paper/60">
+                        Upgrade to any Paid Plan to receive instant real-time
+                        push alerts on your device for new orders.
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => navigate("/subscription")}
+                  >
+                    View Plans
+                  </Button>
+                </div>
+              )}
             </SectionCard>
 
             {/* Danger Zone */}

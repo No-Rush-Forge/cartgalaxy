@@ -19,6 +19,8 @@ const INITIAL_SETTINGS = {
   isOpen: true,
   bannerTitle: "Handmade, with heart.",
   bannerSubtitle: "Home decor crafted by local artisans.",
+  announcementEnabled: false,
+  announcementText: "",
   about: "We create handmade home decor pieces inspired by Indian craft traditions.",
   hours: DAYS.reduce((acc, day) => {
     acc[day] = { open: "09:00", close: "19:00", closed: day === "Sunday" };
@@ -97,6 +99,12 @@ export function StoreSettings({
 
       bannerSubtitle:
         initialSettings.banner_subtitle ?? INITIAL_SETTINGS.bannerSubtitle,
+
+      announcementEnabled:
+        initialSettings.announcement_enabled ?? INITIAL_SETTINGS.announcementEnabled,
+
+      announcementText:
+        initialSettings.announcement_text ?? INITIAL_SETTINGS.announcementText,
 
       about: initialSettings.about ?? INITIAL_SETTINGS.about,
 
@@ -328,6 +336,24 @@ deliveryNotes:
             className="mt-2.5"
           />
         </Field>
+        <div className="space-y-3 border-t border-ink/8 pt-4 dark:border-paper/10">
+          <Toggle
+            checked={settings.announcementEnabled}
+            onChange={(val) => set("announcementEnabled", val)}
+            label="Show Announcement Strip on Storefront"
+          />
+          {settings.announcementEnabled && (
+            <Field label="Announcement Text (Max 160 characters)">
+              <input
+                className={inputClass}
+                maxLength={160}
+                value={settings.announcementText}
+                onChange={(e) => set("announcementText", e.target.value)}
+                placeholder="e.g. Free delivery on orders above ₹499 | Same-day dispatch"
+              />
+            </Field>
+          )}
+        </div>
       </SettingsCard>
 
       {/* About */}

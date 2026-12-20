@@ -15,6 +15,7 @@ import {
   removeUserPushSubscription,
   saveUserPushSubscription,
 } from "../services/pushNotificationService.js";
+import { ensureUserSubscription } from "../services/subscriptionService.js";
 
 const BUCKET_NAME = "profile-pictures";
 
@@ -972,6 +973,16 @@ const getPushVapidPublicKey = async (req, res) => {
 
 const subscribePushNotifications = async (req, res) => {
   try {
+    const subscription = await ensureUserSubscription(req.user.user_id);
+    if (!subscription.hasPushNotifications) {
+      return res.status(403).json({
+        success: false,
+        locked: true,
+        message:
+          "Push notifications are available on Paid Plans only. Upgrade in Subscriptions to enable real-time alerts.",
+      });
+    }
+
     await saveUserPushSubscription(
       req.user.user_id,
       req.body?.subscription,

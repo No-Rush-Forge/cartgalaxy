@@ -8,13 +8,16 @@ import {
   Package,
   ChevronLeft,
   ChevronRight,
+  Share2,
 } from "lucide-react";
+import toast from "react-hot-toast";
 
 import { Button } from "@/components/ui/button";
 import { CATEGORY_ICONS } from "@/components/storefront/ProductCard";
 
 export function ProductDetails({
   product,
+  storeName = "",
   open,
   onOpenChange,
   onAddToCart,
@@ -265,15 +268,56 @@ export function ProductDetails({
               )}
             </div>
 
-            <Dialog.Title
-              className="
-                mt-2 font-display text-xl
-                font-semibold text-ink
-                dark:text-paper
-              "
-            >
-              {product.name}
-            </Dialog.Title>
+            <div className="mt-2 flex items-start justify-between gap-3">
+              <Dialog.Title
+                className="
+                  font-display text-xl
+                  font-semibold text-ink
+                  dark:text-paper
+                "
+              >
+                {product.name}
+              </Dialog.Title>
+
+              <button
+                type="button"
+                aria-label="Share product"
+                title="Share product"
+                onClick={async () => {
+                  const shareUrl = `${window.location.origin}${
+                    window.location.pathname
+                  }?product=${encodeURIComponent(product.id)}`;
+                  const shareData = {
+                    title: product.name,
+                    text: `Check out ${product.name} for ₹${Number(
+                      product.price || 0
+                    ).toLocaleString("en-IN")}${
+                      storeName ? ` at ${storeName}` : ""
+                    }!`,
+                    url: shareUrl,
+                  };
+                  try {
+                    if (navigator.share) {
+                      await navigator.share(shareData);
+                    } else {
+                      await navigator.clipboard.writeText(shareUrl);
+                      toast.success("Product link copied!");
+                    }
+                  } catch (err) {
+                    if (err?.name === "AbortError") return;
+                    try {
+                      await navigator.clipboard.writeText(shareUrl);
+                      toast.success("Product link copied!");
+                    } catch {
+                      toast.error("Unable to share product link.");
+                    }
+                  }
+                }}
+                className="shrink-0 rounded-full border border-ink/10 p-2 text-ink/70 transition hover:bg-ink/5 hover:text-teal-600 dark:border-paper/15 dark:text-paper/70 dark:hover:bg-paper/10 dark:hover:text-teal-400"
+              >
+                <Share2 className="h-4 w-4" />
+              </button>
+            </div>
 
             <div className="mt-2 flex items-baseline gap-2">
               <span

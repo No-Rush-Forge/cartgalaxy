@@ -19,6 +19,8 @@ export default async function handler(req, res) {
     }
 
     const businessName = req.query.businessName;
+    const productId =
+      typeof req.query.product === "string" ? req.query.product.trim() : "";
 
     if (!businessName || typeof businessName !== "string") {
       return res.status(400).send("Missing store name");
@@ -36,10 +38,15 @@ export default async function handler(req, res) {
       return res.status(500).send("Backend configuration missing");
     }
 
-    // Fetch published store details.
-    const storeResponse = await fetch(
-      `${backendUrl}/api/store/${encodeURIComponent(businessName)}`
-    );
+    // Fetch published store details (and products if a specific product is shared).
+    const [storeResponse, productsResponse] = await Promise.all([
+      fetch(`${backendUrl}/api/store/${encodeURIComponent(businessName)}`),
+      productId
+        ? fetch(
+            `${backendUrl}/api/store/${encodeURIComponent(businessName)}/products`
+          ).catch(() => null)
+        : Promise.resolve(null),
+    ]);
 
     if (!storeResponse.ok) {
       console.error("Store API returned:", storeResponse.status);
@@ -53,22 +60,45 @@ export default async function handler(req, res) {
       return res.status(404).send("Store not found");
     }
 
-    // Store-specific metadata.
-    const title =
-      store.seo_title ||
-      store.business_name ||
-      "CartGalaxy";
+    let matchedProduct = null;
+    if (productId && productsResponse?.ok) {
+      try {
+        const prodData = await productsResponse.json();
+        matchedProduct = (prodData?.products || []).find(
+          (p) => String(p.product_id) === String(productId)
+        );
+      } catch {
+        matchedProduct = null;
+      }
+    }
 
-    const description =
-      store.seo_description ||
-      store.short_description ||
-      store.about ||
-      "Visit this store on CartGalaxy.";
+    const productImages = Array.isArray(matchedProduct?.images)
+      ? matchedProduct.images
+      : [];
+    const primaryProductImage =
+      productImages.find((img) => img?.is_primary)?.image_url ||
+      productImages[0]?.image_url ||
+      "";
+
+    // Product-specific metadata when ?product= is present, else store metadata.
+    const title = matchedProduct
+      ? `${matchedProduct.name} — ₹${Number(
+          matchedProduct.price || 0
+        ).toLocaleString("en-IN")} | ${store.business_name || "CartGalaxy"}`
+      : store.seo_title || store.business_name || "CartGalaxy";
+
+    const description = matchedProduct
+      ? matchedProduct.description ||
+        `Buy ${matchedProduct.name} from ${
+          store.business_name || "this store"
+        } on CartGalaxy.`
+      : store.seo_description ||
+        store.short_description ||
+        store.about ||
+        "Visit this store on CartGalaxy.";
 
     const image =
-      store.banner_image_url ||
-      store.logo_url ||
-      "";
+      primaryProductImage || store.banner_image_url || store.logo_url || "";
 
     // Get the current Vercel deployment URL.
     const host =
@@ -81,9 +111,13 @@ export default async function handler(req, res) {
 
     const origin = `${protocol}://${host}`;
 
-    // Correct public storefront URL, not the API URL.
+    // Correct public storefront/product URL, not the API URL.
     const storeUrl = new URL(
-      `/store/${encodeURIComponent(businessName)}`,
+      matchedProduct
+        ? `/store/${encodeURIComponent(businessName)}?product=${encodeURIComponent(
+            productId
+          )}`
+        : `/store/${encodeURIComponent(businessName)}`,
       origin
     ).toString();
 
