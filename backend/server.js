@@ -16,6 +16,7 @@ import cartRoutes from "./routes/cartRouter.js";
 import orderRoutes from "./routes/orderRouter.js";
 import customerOrderRoutes from "./routes/customerOrderRouter.js";
 import subscriptionRoutes from "./routes/subscriptionRouter.js";
+import analyticsRoutes from "./routes/analyticsRouter.js";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -140,6 +141,9 @@ app.use("/api/products", productRoutes);
 
 // Subscription routes
 app.use("/api/subscriptions", subscriptionRoutes);
+
+// Public analytics tracking route
+app.use("/api/analytics", analyticsRoutes);
 
 // Global error handler
 app.use((err, req, res, next) => {

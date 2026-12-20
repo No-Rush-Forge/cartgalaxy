@@ -27,11 +27,15 @@ import {
   removeModerationImage,
   rescanPendingModerationImages,
 } from "../controllers/adminController.js";
+import { getAdminAnalytics } from "../controllers/analyticsController.js";
 
 const router = express.Router();
 
 // Admin Overview
 router.get("/overview", authMiddleware, adminMiddleware, getAdminOverview);
+
+// Admin Analytics
+router.get("/analytics", authMiddleware, adminMiddleware, getAdminAnalytics);
 
 // Test Admin Route
 router.get("/users", authMiddleware, adminMiddleware, getAdminUsers);
