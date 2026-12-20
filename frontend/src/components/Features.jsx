@@ -3,11 +3,11 @@ import {
   PackagePlus,
   Smartphone,
   MessageCircle,
-  Users,
+  BarChart3,
   Truck,
   Palette,
   ShieldCheck,
-  MapPin,
+  FileDown,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { useContext } from "react";
@@ -16,48 +16,57 @@ import { AuthContext } from "../context/AuthContext";
 const FEATURES = [
   {
     icon: Store,
-    title: "Storefront & QR Sharing",
-    description: "Customize your business profile, logo, banner, opening hours, custom store URL, and downloadable QR code.",
+    title: "Storefront, Announcement & QR",
+    description:
+      "Customize your logo, banner, opening hours, storefront announcement strip, custom URL, and downloadable QR code.",
   },
   {
     icon: PackagePlus,
-    title: "Products & Categories",
-    description: "Organize products by category, upload up to 3 images per item, reorder primary photos, and toggle availability anytime.",
+    title: "Products, MRP Offers & Categories",
+    description:
+      "Organize by category, add MRP strike-through pricing (% OFF badge), upload up to 3 photos per item (1 on Free Forever), and toggle availability.",
   },
   {
     icon: Smartphone,
-    title: "Responsive Storefront",
-    description: "Give customers a fast, mobile-ready shopping experience with live search, category filters, and a slide-out cart.",
+    title: "Mobile-First Store & Product Share",
+    description:
+      "Customers search, filter, and share individual product links with rich WhatsApp previews that open directly to that product.",
   },
   {
     icon: MessageCircle,
-    title: "WhatsApp & CartGalaxy Orders",
-    description: "Every order is saved in your CartGalaxy dashboard and can be sent straight to your WhatsApp with full item details.",
+    title: "WhatsApp Orders & Push Alerts",
+    description:
+      "Receive structured orders on WhatsApp and your dashboard on every plan — plus instant mobile/desktop push alerts on Paid plans.",
   },
   {
-    icon: Users,
-    title: "Order & Customer Tracking",
-    description: "Update order statuses from pending to delivered and view customer profiles, order history, and total spend.",
+    icon: BarChart3,
+    title: "Store Analytics & Live Visitors",
+    description:
+      "Track live storefront visitors, daily views, mobile vs desktop traffic, conversion rate, and top-selling products (Paid plans).",
+  },
+  {
+    icon: FileDown,
+    title: "CSV Export & PDF Invoices",
+    description:
+      "Export Orders and Customers to Excel-ready CSV and let both you and your customers download tax-free PDF invoices (Trial & Paid).",
   },
   {
     icon: Truck,
-    title: "Delivery, Pickup & Offline Pay",
-    description: "Configure delivery charges, free-delivery thresholds, store pickup, and Cash, UPI, or Bank Transfer options.",
+    title: "Delivery, Pickup & Cash / UPI / COD",
+    description:
+      "Configure delivery charges, free-delivery thresholds, store pickup, and Cash, UPI, Bank Transfer, or Cash on Delivery.",
   },
   {
     icon: Palette,
     title: "Custom Brand Theme & Colors",
-    description: "Pick your preferred accent color and light or dark mode — automatically applied across your dashboard and storefront.",
-  },
-  {
-    icon: MapPin,
-    title: "Customer Accounts & Saved Addresses",
-    description: "Shoppers can sign up with email or mobile, save delivery addresses, and track every order in My Orders.",
+    description:
+      "Pick your preferred brand accent color and light or dark mode across your merchant dashboard and storefront — included on all plans.",
   },
   {
     icon: ShieldCheck,
     title: "OTP Verification & Image Safety",
-    description: "Email OTP verification protects registrations, while automated image optimization and safety checks keep every storefront clean.",
+    description:
+      "Email OTP verification protects registrations, while automated image optimization and safety checks keep every storefront clean.",
   },
 ];
 
