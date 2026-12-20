@@ -5,7 +5,7 @@ const TONE_CLASSES = {
   gold: "bg-gold-100 text-gold-600 dark:bg-gold-500/10 dark:text-gold-400",
 };
 
-export function SummaryCard({ icon: Icon, title, value, tone = "teal" }) {
+export function SummaryCard({ icon: Icon, title, value, subtitle = "", tone = "teal" }) {
   return (
     <Card className="p-5">
       <div className="flex items-center gap-4">
@@ -18,6 +18,11 @@ export function SummaryCard({ icon: Icon, title, value, tone = "teal" }) {
         <div className="min-w-0">
           <p className="truncate text-lg font-semibold text-ink dark:text-paper">{value}</p>
           <p className="text-xs text-ink-light dark:text-paper/60">{title}</p>
+          {subtitle && (
+            <p className="mt-0.5 truncate text-[11px] text-ink-light/80 dark:text-paper/50">
+              {subtitle}
+            </p>
+          )}
         </div>
       </div>
     </Card>
