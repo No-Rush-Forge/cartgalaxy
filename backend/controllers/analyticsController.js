@@ -269,10 +269,10 @@ export const getAdminAnalytics = async (req, res) => {
              COALESCE(ord.orders_count, 0)::int AS orders_count
            FROM public.analytics_daily_stats s
            INNER JOIN public.stores st ON st.store_id = s.store_id
-           LEFT JOIN public.users u ON u.user_id = st.user_id
+           LEFT JOIN public.users u ON u.user_id = st.owner_user_id
            LEFT JOIN (
              SELECT store_id, COUNT(*) AS orders_count
-             FROM public.orders
+             FROM public.customer_orders
              GROUP BY store_id
            ) ord ON ord.store_id = st.store_id
            ${whereClause}
