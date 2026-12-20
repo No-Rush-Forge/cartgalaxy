@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { AuthContext } from "@/context/AuthContext";
 import { setDocumentFavicon } from "@/utils/favicon";
 import { applyRouteSeo } from "@/utils/seo";
+import { initAnalytics, trackPageView } from "@/utils/analytics";
 
 const PUBLIC_ROUTE_SEO = {
   "/": {
@@ -116,8 +117,12 @@ const MERCHANT_ROUTES = new Set([
 ]);
 
 export function PageTitleUpdater() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { storeLogoUrl } = useContext(AuthContext);
+
+  useEffect(() => {
+    initAnalytics();
+  }, []);
 
   useEffect(() => {
     if (pathname.startsWith("/store/")) {
@@ -125,6 +130,7 @@ export function PageTitleUpdater() {
       if (slug) {
         document.title = `${decodeURIComponent(slug)} | CartGalaxy`;
       }
+      trackPageView(`${pathname}${search}`, document.title);
       return;
     }
 
@@ -142,7 +148,8 @@ export function PageTitleUpdater() {
     }
 
     setDocumentFavicon(MERCHANT_ROUTES.has(pathname) ? storeLogoUrl : "");
-  }, [pathname, storeLogoUrl]);
+    trackPageView(`${pathname}${search}`, document.title);
+  }, [pathname, search, storeLogoUrl]);
 
   return null;
 }
