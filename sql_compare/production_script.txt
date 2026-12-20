@@ -295,3 +295,44 @@ CREATE INDEX IF NOT EXISTS idx_push_sub_user_id
   ON public.push_subscriptions USING btree (user_id);
 
 COMMIT;
+
+
+-- ============================================================================
+-- [2026-12-20] Add privacy-safe, storage-efficient analytics tables
+-- ============================================================================
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS public.analytics_daily_stats (
+  stat_date DATE NOT NULL,
+  page_type VARCHAR(30) NOT NULL,
+  page_path VARCHAR(255) NOT NULL,
+  store_id UUID REFERENCES public.stores(store_id) ON DELETE CASCADE,
+  store_key UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'::uuid,
+  device_type VARCHAR(20) NOT NULL DEFAULT 'desktop',
+  page_views INTEGER NOT NULL DEFAULT 0,
+  unique_visitors INTEGER NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (stat_date, page_path, store_key, device_type)
+);
+
+CREATE INDEX IF NOT EXISTS idx_analytics_daily_stats_date
+  ON public.analytics_daily_stats (stat_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_analytics_daily_stats_store
+  ON public.analytics_daily_stats (store_id, stat_date DESC);
+
+CREATE TABLE IF NOT EXISTS public.analytics_daily_visitors (
+  visit_date DATE NOT NULL,
+  visitor_key VARCHAR(64) NOT NULL,
+  page_path VARCHAR(255) NOT NULL,
+  store_key UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'::uuid,
+  device_type VARCHAR(20) NOT NULL DEFAULT 'desktop',
+  page_type VARCHAR(30) NOT NULL DEFAULT 'landing',
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (visit_date, visitor_key, page_path, store_key, device_type)
+);
+
+CREATE INDEX IF NOT EXISTS idx_analytics_daily_visitors_last_seen
+  ON public.analytics_daily_visitors (last_seen_at DESC);
+
+COMMIT;

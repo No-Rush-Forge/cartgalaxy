@@ -2,6 +2,7 @@ import { useContext } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
+  BarChart3,
   Users,
   Store,
   CreditCard,
@@ -16,6 +17,7 @@ import cartGalaxyLogo from "@/assets/cartgalaxy-logo.jpg";
 
 export const ADMIN_NAV_ITEMS = [
   { label: "Overview", icon: LayoutDashboard, href: "/admin" },
+  { label: "Analytics", icon: BarChart3, href: "/admin/analytics" },
   { label: "Users", icon: Users, href: "/admin/users" },
   { label: "Stores", icon: Store, href: "/admin/stores" },
   { label: "Subscriptions", icon: CreditCard, href: "/admin/subscriptions" },
