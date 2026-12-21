@@ -1,19 +1,11 @@
 import { useState, useContext, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
-import axios from "axios";
-import { Upload, Trash2, UserX, Lock } from "lucide-react";
+import { Upload, Trash2, UserX } from "lucide-react";
 import { Sheet, SheetContent } from "../components/ui/sheet";
 import Sidebar from "../components/SideBar";
 import { MobileNavbar } from "../components/MobileNavbar";
 import { SectionCard } from "../components/SectionCard";
 import { Button } from "../components/ui/button";
-import Toggle from "../components/ui/Toggle";
 import { ImageUploadHelp } from "../components/ImageUploadHelp";
-import {
-  disableBrowserPush,
-  enableBrowserPush,
-  isPushSupported,
-} from "../utils/pushNotifications";
 import { useTheme } from "../hooks/useTheme";
 import { AuthContext } from "../context/AuthContext";
 import toast from "react-hot-toast";
@@ -58,7 +50,6 @@ export function Profile() {
 
   console.log(user);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const navigate = useNavigate();
   const {
     theme,
     themeMode,
@@ -263,25 +254,8 @@ export function Profile() {
 
   const [language, setLanguage] = useState("English");
   const [pushNotifications, setPushNotifications] = useState(false);
-  const [pushBusy, setPushBusy] = useState(false);
-  const [hasPushAccess, setHasPushAccess] = useState(false);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const skipNextPreferenceSaveRef = useRef(false);
-
-  useEffect(() => {
-    if (!backendUrl || !token) return;
-    axios
-      .get(`${backendUrl}/api/subscriptions/me`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      .then(({ data }) => {
-        const sub = data?.data?.subscription || data?.subscription;
-        if (data?.success && sub) {
-          setHasPushAccess(Boolean(sub.hasPushNotifications));
-        }
-      })
-      .catch(() => {});
-  }, [backendUrl, token]);
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -363,46 +337,6 @@ export function Profile() {
     language,
     pushNotifications,
   ]);
-
-  const handleTogglePush = async (nextVal) => {
-    if (pushBusy) return;
-
-    if (nextVal && !hasPushAccess) {
-      toast.error(
-        "Push notifications are available on Paid Plans only. Upgrade in Subscriptions."
-      );
-      return;
-    }
-
-    if (nextVal) {
-      if (!isPushSupported()) {
-        toast.error("Push notifications are not supported on this browser.");
-        return;
-      }
-      try {
-        setPushBusy(true);
-        await enableBrowserPush({ backendUrl, token });
-        setPushNotifications(true);
-        toast.success("Push notifications enabled on this device.");
-      } catch (err) {
-        setPushNotifications(false);
-        toast.error(err?.response?.data?.message || err?.message || "Unable to enable push notifications.");
-      } finally {
-        setPushBusy(false);
-      }
-    } else {
-      try {
-        setPushBusy(true);
-        await disableBrowserPush({ backendUrl, token });
-        setPushNotifications(false);
-        toast.success("Push notifications disabled.");
-      } catch (err) {
-        toast.error(err?.response?.data?.message || "Unable to disable push notifications.");
-      } finally {
-        setPushBusy(false);
-      }
-    }
-  };
 
   const handleSaveProfile = async () => {
     await updateProfile({
@@ -901,40 +835,6 @@ export function Profile() {
                   ))}
                 </select>
               </Field>
-            </SectionCard>
-
-            {/* Notifications */}
-            <SectionCard title="Notifications">
-              {hasPushAccess ? (
-                <Toggle
-                  checked={pushNotifications}
-                  onChange={handleTogglePush}
-                  label="Push Notifications"
-                  description="Real-time alerts on your device for new orders and subscription updates."
-                />
-              ) : (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ink/10 bg-ink/[0.02] p-4 dark:border-paper/10 dark:bg-paper/[0.02]">
-                  <div className="flex items-start gap-3">
-                    <Lock className="mt-0.5 h-4.5 w-4.5 shrink-0 text-teal-500" />
-                    <div>
-                      <p className="text-sm font-semibold text-ink dark:text-paper">
-                        Push Notifications (Paid Plan Feature)
-                      </p>
-                      <p className="mt-0.5 text-xs text-ink-light dark:text-paper/60">
-                        Upgrade to any Paid Plan to receive instant real-time
-                        push alerts on your device for new orders.
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => navigate("/subscription")}
-                  >
-                    View Plans
-                  </Button>
-                </div>
-              )}
             </SectionCard>
 
             {/* Danger Zone */}

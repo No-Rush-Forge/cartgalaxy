@@ -68,7 +68,7 @@ const Hero = ({ onGetStarted, onLearnMore }) => {
             online store in minutes — starting at <strong>₹0 forever</strong>.
           </p>
 
-          <div className="mt-9 flex flex-wrap items-center gap-4">
+          <div className="mt-9 flex flex-wrap items-center justify-center gap-4 md:justify-start">
             <Button size="lg" onClick={onGetStarted} className="group">
               Start Free Forever
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />

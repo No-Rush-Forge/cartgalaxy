@@ -27,6 +27,7 @@ export const plansData = [
       "Up to 3 Images per Product",
       "Orders & Customers CSV Export",
       "One-Click PDF Order Invoices",
+      "Installable Mobile & Desktop App",
     ],
   },
   {
@@ -43,6 +44,7 @@ export const plansData = [
       "Instant Push Order Alerts",
       "Orders & Customers CSV Export",
       "One-Click PDF Order Invoices",
+      "Installable Mobile & Desktop App",
     ],
   },
   {
@@ -60,6 +62,7 @@ export const plansData = [
       "Instant Push Order Alerts",
       "Orders & Customers CSV Export",
       "One-Click PDF Order Invoices",
+      "Installable Mobile & Desktop App",
     ],
   },
   {
@@ -76,6 +79,7 @@ export const plansData = [
       "Instant Push Order Alerts",
       "Orders & Customers CSV Export",
       "One-Click PDF Order Invoices",
+      "Installable Mobile & Desktop App",
     ],
   },
   {
@@ -92,6 +96,7 @@ export const plansData = [
       "Instant Push Order Alerts",
       "Orders & Customers CSV Export",
       "One-Click PDF Order Invoices",
+      "Installable Mobile & Desktop App",
     ],
   },
 ];
