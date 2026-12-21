@@ -438,4 +438,80 @@ WHERE plan_id = 'growth-3m';
 
 COMMIT;
 
--- Done till this on 20-12-2026
+
+-- ============================================================================
+-- [2026-12-21] Add Installable Mobile & Desktop App to Free Trial & Paid Plans
+-- ============================================================================
+BEGIN;
+
+UPDATE public.subscription_plans
+SET features = '[
+  "Everything in Free Forever, plus:",
+  "Up to 50 Products (30 Days)",
+  "Up to 3 Images per Product",
+  "Orders & Customers CSV Export",
+  "One-Click PDF Order Invoices",
+  "Installable Mobile & Desktop App"
+]'::jsonb,
+updated_at = NOW()
+WHERE plan_id = 'free-trial';
+
+UPDATE public.subscription_plans
+SET features = '[
+  "Everything in Free Forever, plus:",
+  "Up to 50 Products (30 Days)",
+  "Up to 3 Images per Product",
+  "Store Analytics & Live Visitors",
+  "Instant Push Order Alerts",
+  "Orders & Customers CSV Export",
+  "One-Click PDF Order Invoices",
+  "Installable Mobile & Desktop App"
+]'::jsonb,
+updated_at = NOW()
+WHERE plan_id = 'starter-monthly';
+
+UPDATE public.subscription_plans
+SET features = '[
+  "Everything in Free Forever, plus:",
+  "Up to 100 Products (30 Days)",
+  "Up to 3 Images per Product",
+  "Store Analytics & Live Visitors",
+  "Instant Push Order Alerts",
+  "Orders & Customers CSV Export",
+  "One-Click PDF Order Invoices",
+  "Installable Mobile & Desktop App"
+]'::jsonb,
+updated_at = NOW()
+WHERE plan_id = 'growth-monthly';
+
+UPDATE public.subscription_plans
+SET features = '[
+  "Everything in Free Forever, plus:",
+  "Up to 50 Products (Full 3 Months)",
+  "Up to 3 Images per Product",
+  "Store Analytics & Live Visitors",
+  "Instant Push Order Alerts",
+  "Orders & Customers CSV Export",
+  "One-Click PDF Order Invoices",
+  "Installable Mobile & Desktop App"
+]'::jsonb,
+updated_at = NOW()
+WHERE plan_id = 'starter-3m';
+
+UPDATE public.subscription_plans
+SET features = '[
+  "Everything in Free Forever, plus:",
+  "Up to 100 Products (Full 3 Months)",
+  "Up to 3 Images per Product",
+  "Store Analytics & Live Visitors",
+  "Instant Push Order Alerts",
+  "Orders & Customers CSV Export",
+  "One-Click PDF Order Invoices",
+  "Installable Mobile & Desktop App"
+]'::jsonb,
+updated_at = NOW()
+WHERE plan_id = 'growth-3m';
+
+COMMIT;
+
+-- Done till this on 21-12-2026
