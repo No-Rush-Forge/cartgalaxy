@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Menu, Moon, Search, ShoppingCart, Store, Sun } from "lucide-react";
+import { Download, Menu, Moon, Search, ShoppingCart, Store, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useTheme } from "@/hooks/useTheme";
+import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { useNavigate } from "react-router-dom";
 
 export function StoreHeader({
@@ -20,6 +21,7 @@ export function StoreHeader({
   onLogoutClick,
 }) {
   const { theme, toggleTheme } = useTheme();
+  const { canInstall, promptInstall } = usePwaInstall();
   const navigate = useNavigate();
 
   const handleMyOrders = () => {
@@ -74,6 +76,27 @@ export function StoreHeader({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          {canInstall && (
+            <button
+              type="button"
+              onClick={promptInstall}
+              aria-label={`Install ${storeName || "Store"} app`}
+              title={`Install ${storeName || "CartGalaxy"} App`}
+              className="flex h-9 items-center gap-1.5 rounded-full border border-ink/10 px-2.5 text-xs font-semibold text-ink transition hover:bg-ink/5 dark:border-paper/15 dark:text-paper dark:hover:bg-paper/10"
+            >
+              {logoUrl ? (
+                <img
+                  src={logoUrl}
+                  alt=""
+                  className="h-5 w-5 shrink-0 rounded-full bg-white object-cover"
+                />
+              ) : (
+                <Download className="h-3.5 w-3.5 text-teal-500" />
+              )}
+              <span className="hidden sm:inline">Install App</span>
+            </button>
+          )}
+
           <button
             onClick={toggleTheme}
             aria-label="Toggle theme"

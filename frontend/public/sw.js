@@ -11,8 +11,8 @@ self.addEventListener("push", (event) => {
   const title = data.title || "CartGalaxy";
   const options = {
     body: data.body || "",
-    icon: "/favicon.ico",
-    badge: "/favicon.ico",
+    icon: "/cartgalaxy-logo.jpg",
+    badge: "/cartgalaxy-logo.jpg",
     tag: data.tag || "cartgalaxy-alert",
     renotify: true,
     data: {

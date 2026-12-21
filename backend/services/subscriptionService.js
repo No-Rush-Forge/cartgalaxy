@@ -41,6 +41,7 @@ export const DEFAULT_SUBSCRIPTION_PLANS = [
       "Up to 3 Images per Product",
       "Orders & Customers CSV Export",
       "One-Click PDF Order Invoices",
+      "Installable Mobile & Desktop App",
     ],
     isFree: true,
     highlighted: false,
@@ -63,6 +64,7 @@ export const DEFAULT_SUBSCRIPTION_PLANS = [
       "Instant Push Order Alerts",
       "Orders & Customers CSV Export",
       "One-Click PDF Order Invoices",
+      "Installable Mobile & Desktop App",
     ],
     isFree: false,
     highlighted: false,
@@ -85,6 +87,7 @@ export const DEFAULT_SUBSCRIPTION_PLANS = [
       "Instant Push Order Alerts",
       "Orders & Customers CSV Export",
       "One-Click PDF Order Invoices",
+      "Installable Mobile & Desktop App",
     ],
     isFree: false,
     highlighted: true,
@@ -107,6 +110,7 @@ export const DEFAULT_SUBSCRIPTION_PLANS = [
       "Instant Push Order Alerts",
       "Orders & Customers CSV Export",
       "One-Click PDF Order Invoices",
+      "Installable Mobile & Desktop App",
     ],
     isFree: false,
     highlighted: false,
@@ -129,6 +133,7 @@ export const DEFAULT_SUBSCRIPTION_PLANS = [
       "Instant Push Order Alerts",
       "Orders & Customers CSV Export",
       "One-Click PDF Order Invoices",
+      "Installable Mobile & Desktop App",
     ],
     isFree: false,
     highlighted: false,
@@ -659,6 +664,7 @@ function formatSubscriptionState(sub) {
   const hasPushNotifications = isPaidPlan;
   const hasCsvExport = !isFreeForever && !isExpired;
   const hasInvoiceDownload = !isFreeForever && !isExpired;
+  const hasAppInstall = !isFreeForever && !isExpired;
   const effectiveProductLimit =
     isFreeForever || isExpired
       ? FREE_FOREVER_LIMIT
@@ -681,6 +687,7 @@ function formatSubscriptionState(sub) {
     hasPushNotifications,
     hasCsvExport,
     hasInvoiceDownload,
+    hasAppInstall,
     maxImagesPerProduct,
     effectiveProductLimit,
     hasClaimedFreeTrial: Boolean(sub.has_claimed_free_trial),

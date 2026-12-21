@@ -1,4 +1,6 @@
 import { useRef, useState, useEffect, useContext } from "react";
+import { useNavigate } from "react-router-dom";
+import axios from "axios";
 import QRCode from "qrcode";
 import toast from "react-hot-toast";
 import { AuthContext } from "@/context/AuthContext";
@@ -9,10 +11,17 @@ import {
   Download,
   Store as StoreIcon,
   Share2,
+  Lock,
 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import Toggle from "@/components/ui/Toggle";
 import { ImageUploadHelp } from "@/components/ImageUploadHelp";
+import {
+  disableBrowserPush,
+  enableBrowserPush,
+  isPushSupported,
+} from "@/utils/pushNotifications";
 
 const EMPTY_STORE = {
   logoInitials: "",
@@ -61,7 +70,87 @@ const StoreInformation = ({
     message: "",
   });
 
-  const { setStoreLogoUrl } = useContext(AuthContext);
+  const { setStoreLogoUrl, getUserPreferences, updateUserPreferences } = useContext(AuthContext);
+  const navigate = useNavigate();
+
+  const [pushNotifications, setPushNotifications] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [hasPushAccess, setHasPushAccess] = useState(false);
+
+  useEffect(() => {
+    if (!backendUrl || !token) return;
+    let active = true;
+
+    Promise.all([
+      getUserPreferences?.().catch(() => null),
+      axios
+        .get(`${backendUrl}/api/subscriptions/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        .catch(() => null),
+    ]).then(([prefs, subRes]) => {
+      if (!active) return;
+      if (prefs) {
+        setPushNotifications(Boolean(prefs.push_notifications));
+      }
+      const sub = subRes?.data?.data?.subscription || subRes?.data?.subscription;
+      if (sub) {
+        setHasPushAccess(Boolean(sub.hasPushNotifications));
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [backendUrl, token]);
+
+  const handleTogglePush = async (nextVal) => {
+    if (pushBusy) return;
+
+    if (nextVal && !hasPushAccess) {
+      toast.error(
+        "Push notifications are available on Paid Plans only. Upgrade in Subscriptions."
+      );
+      return;
+    }
+
+    if (nextVal) {
+      if (!isPushSupported()) {
+        toast.error("Push notifications are not supported on this browser.");
+        return;
+      }
+      try {
+        setPushBusy(true);
+        await enableBrowserPush({ backendUrl, token });
+        await updateUserPreferences?.({ push_notifications: true });
+        setPushNotifications(true);
+        toast.success("Push notifications enabled on this device.");
+      } catch (err) {
+        setPushNotifications(false);
+        toast.error(
+          err?.response?.data?.message ||
+            err?.message ||
+            "Unable to enable push notifications."
+        );
+      } finally {
+        setPushBusy(false);
+      }
+    } else {
+      try {
+        setPushBusy(true);
+        await disableBrowserPush({ backendUrl, token });
+        await updateUserPreferences?.({ push_notifications: false });
+        setPushNotifications(false);
+        toast.success("Push notifications disabled.");
+      } catch (err) {
+        toast.error(
+          err?.response?.data?.message || "Unable to disable push notifications."
+        );
+      } finally {
+        setPushBusy(false);
+      }
+    }
+  };
   const logoInputRef = useRef(null);
   const [logoPreview, setLogoPreview] = useState("");
   const [logoUploading, setLogoUploading] = useState(false);
@@ -529,6 +618,55 @@ const StoreInformation = ({
               placeholder="Street, area, landmark (optional)"
             />
           </Field>
+        </CardContent>
+      </Card>
+
+      {/* Notifications */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Notifications</CardTitle>
+          <CardDescription>
+            Receive instant real-time alerts on your device when new orders arrive.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {hasPushAccess ? (
+            <Toggle
+              checked={pushNotifications}
+              onChange={handleTogglePush}
+              loading={pushBusy}
+              disabled={pushBusy}
+              label="Push Notifications"
+              description={
+                pushBusy
+                  ? "Updating notification settings..."
+                  : "Real-time alerts on your device for new orders and subscription updates."
+              }
+            />
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ink/10 bg-ink/[0.02] p-4 dark:border-paper/10 dark:bg-paper/[0.02]">
+              <div className="flex items-start gap-3">
+                <Lock className="mt-0.5 h-4.5 w-4.5 shrink-0 text-teal-500" />
+                <div>
+                  <p className="text-sm font-semibold text-ink dark:text-paper">
+                    Push Notifications (Paid Plan Feature)
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-light dark:text-paper/60">
+                    Upgrade to any Paid Plan to receive instant real-time push
+                    alerts on your device for new orders.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => navigate("/subscription")}
+              >
+                View Plans
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 
