@@ -276,13 +276,6 @@ export const loginCustomer = async (req, res) => {
 
     const customer = result.rows[0];
 
-    if (!customer.is_active) {
-      return res.status(403).json({
-        success: false,
-        message: "Your customer account is inactive.",
-      });
-    }
-
     const isPasswordValid = await bcrypt.compare(
       password,
       customer.password_hash,
@@ -292,6 +285,13 @@ export const loginCustomer = async (req, res) => {
       return res.status(401).json({
         success: false,
         message: "Invalid email/mobile number or password.",
+      });
+    }
+
+    if (!customer.is_active) {
+      return res.status(403).json({
+        success: false,
+        message: "Your customer account is inactive.",
       });
     }
 
@@ -715,10 +715,11 @@ export const resetCustomerPassword = async (req, res) => {
 
     const resetRecord = tokenResult.rows[0];
 
-    // Update the customer's password.
+    // Update the customer's password and invalidate existing sessions.
     const customerUpdate = await client.query(
       `UPDATE customers
        SET password_hash = $1,
+           password_changed_at = NOW(),
            updated_at = NOW()
        WHERE customer_id = $2
          AND is_active = TRUE

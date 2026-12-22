@@ -627,48 +627,55 @@ const getAdminStores = async (req, res) => {
 };
 
 let storeStatusMigrated = false;
+let storeStatusMigratePromise = null;
 
-async function ensureStoreSuspendedStatus() {
+export async function ensureStoreSuspendedStatus() {
   if (storeStatusMigrated) return;
+  if (!storeStatusMigratePromise) {
+    storeStatusMigratePromise = (async () => {
+      const colRes = await pool.query(
+        `SELECT data_type, udt_name
+         FROM information_schema.columns
+         WHERE table_schema = 'public'
+           AND table_name = 'stores'
+           AND column_name = 'status'
+         LIMIT 1`
+      );
 
-  const colRes = await pool.query(
-    `SELECT data_type, udt_name
-     FROM information_schema.columns
-     WHERE table_schema = 'public'
-       AND table_name = 'stores'
-       AND column_name = 'status'
-     LIMIT 1`
-  );
+      const col = colRes.rows[0];
+      if (col?.data_type === "USER-DEFINED" && col.udt_name) {
+        await pool.query(
+          `ALTER TYPE "${col.udt_name}" ADD VALUE IF NOT EXISTS 'Suspended'`
+        );
+      } else {
+        await pool.query(`
+          DO $$
+          DECLARE r RECORD;
+          BEGIN
+            FOR r IN
+              SELECT conname
+              FROM pg_constraint
+              WHERE conrelid = 'public.stores'::regclass
+                AND contype = 'c'
+                AND pg_get_constraintdef(oid) ILIKE '%status%'
+            LOOP
+              EXECUTE format('ALTER TABLE public.stores DROP CONSTRAINT %I', r.conname);
+            END LOOP;
+          END $$;
+        `);
+        await pool.query(`
+          ALTER TABLE public.stores
+          ADD CONSTRAINT stores_status_check
+          CHECK (status IN ('Draft', 'Published', 'Suspended'))
+        `);
+      }
 
-  const col = colRes.rows[0];
-  if (col?.data_type === "USER-DEFINED" && col.udt_name) {
-    await pool.query(
-      `ALTER TYPE "${col.udt_name}" ADD VALUE IF NOT EXISTS 'Suspended'`
-    );
-  } else {
-    await pool.query(`
-      DO $$
-      DECLARE r RECORD;
-      BEGIN
-        FOR r IN
-          SELECT conname
-          FROM pg_constraint
-          WHERE conrelid = 'public.stores'::regclass
-            AND contype = 'c'
-            AND pg_get_constraintdef(oid) ILIKE '%status%'
-        LOOP
-          EXECUTE format('ALTER TABLE public.stores DROP CONSTRAINT %I', r.conname);
-        END LOOP;
-      END $$;
-    `);
-    await pool.query(`
-      ALTER TABLE public.stores
-      ADD CONSTRAINT stores_status_check
-      CHECK (status IN ('Draft', 'Published', 'Suspended'))
-    `);
+      storeStatusMigrated = true;
+    })().finally(() => {
+      storeStatusMigratePromise = null;
+    });
   }
-
-  storeStatusMigrated = true;
+  await storeStatusMigratePromise;
 }
 
 const updateStoreStatus = async (req, res) => {

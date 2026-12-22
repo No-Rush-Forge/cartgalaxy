@@ -1,7 +1,9 @@
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 import { randomUUID } from "crypto";
 import pool from "../config/db.js";
 import supabase from "../config/supabase.js";
+import { ensureStoreSuspendedStatus } from "./adminController.js";
 import {
   sanitizeAndModerateUpload,
   recordModerationLog,
@@ -483,6 +485,8 @@ const deleteAccount = async (req, res) => {
       storageByBucket.get(targetBucket).add(storagePath);
     };
 
+    await ensureStoreSuspendedStatus();
+
     if (user.profile_picture_path) {
       queueStoragePath(BUCKET_NAME, user.profile_picture_path);
     }
@@ -782,15 +786,29 @@ const changePassword = async (req, res) => {
       UPDATE users
       SET
         password_hash = $1,
+        password_changed_at = NOW(),
         updated_at = NOW()
       WHERE user_id = $2
       `,
       [passwordHash, req.user.user_id],
     );
 
+    const newToken = process.env.JWT_SECRET
+      ? jwt.sign(
+          {
+            user_id: req.user.user_id,
+            email: req.user.email,
+            role: req.user.role,
+          },
+          process.env.JWT_SECRET,
+          { expiresIn: "7d" }
+        )
+      : undefined;
+
     return res.json({
       success: true,
       message: "Password updated successfully.",
+      ...(newToken ? { token: newToken } : {}),
     });
   } catch (error) {
     console.error("Change Password Error:", error);
@@ -906,7 +924,15 @@ export const updateUserPreferences = async (req, res) => {
       email_notifications,
       push_notifications,
       marketing_notifications,
-    } = req.body;
+    } = req.body || {};
+
+    const allowedAccents = ["Violet", "Pink", "Green", "Slate"];
+    if (accent_color !== undefined && !allowedAccents.includes(accent_color)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid accent color.",
+      });
+    }
 
     const result = await pool.query(
       `INSERT INTO public.user_preferences (
@@ -923,12 +949,12 @@ export const updateUserPreferences = async (req, res) => {
 
       ON CONFLICT (user_id)
       DO UPDATE SET
-        theme_mode = EXCLUDED.theme_mode,
-        accent_color = EXCLUDED.accent_color,
-        language = EXCLUDED.language,
-        email_notifications = EXCLUDED.email_notifications,
-        push_notifications = EXCLUDED.push_notifications,
-        marketing_notifications = EXCLUDED.marketing_notifications,
+        theme_mode = COALESCE($8, public.user_preferences.theme_mode),
+        accent_color = COALESCE($9, public.user_preferences.accent_color),
+        language = COALESCE($10, public.user_preferences.language),
+        email_notifications = COALESCE($11, public.user_preferences.email_notifications),
+        push_notifications = COALESCE($12, public.user_preferences.push_notifications),
+        marketing_notifications = COALESCE($13, public.user_preferences.marketing_notifications),
         updated_at = NOW()
 
       RETURNING
@@ -946,6 +972,12 @@ export const updateUserPreferences = async (req, res) => {
         email_notifications ?? true,
         push_notifications ?? true,
         marketing_notifications ?? false,
+        theme_mode ?? null,
+        accent_color ?? null,
+        language ?? null,
+        email_notifications ?? null,
+        push_notifications ?? null,
+        marketing_notifications ?? null,
       ],
     );
 

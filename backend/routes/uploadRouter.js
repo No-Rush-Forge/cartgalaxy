@@ -12,20 +12,11 @@ import {
 
 const router = express.Router();
 
-// Existing generic upload route — retained to avoid changing its current behavior.
-router.post("/", authMiddleware, upload.single("file"), (req, res) => {
-  if (!req.file) {
-    return res.status(422).json({
-      success: false,
-      message: "No file uploaded",
-    });
-  }
-
-  res.status(201).json({
-    success: true,
-    data: {
-      url: req.file.path,
-    },
+// Deprecated legacy upload route — use /api/upload/stores/:storeId/:imageType instead.
+router.post("/", authMiddleware, (req, res) => {
+  return res.status(410).json({
+    success: false,
+    message: "This upload endpoint is deprecated. Use the store or product upload endpoints.",
   });
 });
 
@@ -53,12 +44,24 @@ router.post(
         });
       }
 
-      // Verify that the logged-in user owns this store.
+      if (
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+          storeId || ""
+        )
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid store ID.",
+        });
+      }
+
+      // Verify that the logged-in user owns this store and fetch previous image path.
       const storeResult = await pool.query(
-        `SELECT store_id
-         FROM stores
-         WHERE store_id = $1
-           AND owner_user_id = $2
+        `SELECT s.store_id, s.logo_path, ss.banner_image_path
+         FROM stores s
+         LEFT JOIN store_settings ss ON ss.store_id = s.store_id
+         WHERE s.store_id = $1
+           AND s.owner_user_id = $2
          LIMIT 1`,
         [storeId, req.user.user_id],
       );
@@ -70,6 +73,11 @@ router.post(
             "Store not found or you do not have permission to update it.",
         });
       }
+
+      const previousPath =
+        imageType === "logo"
+          ? storeResult.rows[0].logo_path
+          : storeResult.rows[0].banner_image_path;
 
       const uploadType = imageType === "logo" ? "store_logo" : "store_banner";
 
@@ -143,6 +151,13 @@ if (updateResult.rows.length === 0) {
     success: false,
     message: "Unable to save image path. Store or settings not found.",
   });
+}
+
+if (previousPath && previousPath !== storagePath) {
+  supabase.storage
+    .from(bucketName)
+    .remove([previousPath])
+    .catch(() => {});
 }
 
       const { data: publicUrlData } = supabase.storage

@@ -1,10 +1,16 @@
 import { Navigate } from "react-router-dom";
 
 const AdminRoute = ({ children }) => {
-  const user = JSON.parse(localStorage.getItem("user"));
+  const token = localStorage.getItem("token");
+  let user = null;
+  try {
+    user = JSON.parse(localStorage.getItem("user"));
+  } catch {
+    user = null;
+  }
 
   // User not logged in
-  if (!user) {
+  if (!token || !user) {
     return <Navigate to="/login" replace />;
   }
 

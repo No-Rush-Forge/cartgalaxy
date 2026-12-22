@@ -16,9 +16,13 @@ export const AuthContextProvider = ({ children }) => {
   const frontendUrl = import.meta.env.VITE_FRONTEND_URL;
   const domainName = import.meta.env.VITE_DOMAIN_NAME;
 
-  const [user, setUser] = useState(
-    JSON.parse(localStorage.getItem("user")) || null,
-  );
+  const [user, setUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("user")) || null;
+    } catch {
+      return null;
+    }
+  });
   const [token, setToken] = useState(localStorage.getItem("token") || "");
 
   const [loading, setLoading] = useState(false);
@@ -708,6 +712,8 @@ GET PROFILE
 
         setToken("");
         setUser(null);
+        setStoreLogoUrl("");
+        clearTemporaryTheme();
 
         toast.success(response.data.message || "Account deleted successfully.");
 

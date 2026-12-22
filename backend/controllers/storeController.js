@@ -132,6 +132,15 @@ export const getStore = async (req, res) => {
 // ==========================================
 export const getStoreProducts = async (req, res) => {
   try {
+    const platformSettings = await getPlatformSettings();
+    if (platformSettings.maintenanceMode) {
+      return res.status(503).json({
+        success: false,
+        maintenanceMode: true,
+        message:
+          "Storefronts are temporarily offline for scheduled maintenance. Please check back soon.",
+      });
+    }
     await ensureStoreEnhancementColumns();
     const { businessName } = req.params;
 
@@ -271,15 +280,6 @@ export const getStoreProducts = async (req, res) => {
 // ==========================================
 export const getMyStores = async (req, res) => {
   try {
-    const platformSettings = await getPlatformSettings();
-    if (!platformSettings.allowNewStores) {
-      return res.status(403).json({
-        success: false,
-        message:
-          "Creating new stores is currently paused by the administrator.",
-      });
-    }
-
     const ownerUserId = req.user.user_id;
 
     const result = await pool.query(
@@ -560,10 +560,81 @@ export const updateStore = async (req, res) => {
 // Products implementation step.
 // ==========================================
 export const getStoreProduct = async (req, res) => {
-  return res.status(501).json({
-    success: false,
-    message: "Store product functionality is not implemented yet.",
-  });
+  try {
+    const { businessName, productId } = req.params;
+
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        productId || ""
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID.",
+      });
+    }
+
+    await ensureStoreEnhancementColumns();
+
+    const result = await pool.query(
+      `
+      SELECT
+        p.*,
+        c.name AS category_name,
+        s.business_name,
+        s.store_slug
+      FROM public.products p
+      INNER JOIN public.stores s
+        ON s.store_id = p.store_id
+      LEFT JOIN public.categories c
+        ON c.category_id = p.category_id
+       AND c.store_id = p.store_id
+       AND c.is_active = TRUE
+      WHERE LOWER(TRIM(s.store_slug)) = LOWER(TRIM($1))
+        AND s.status = 'Published'
+        AND p.product_id = $2
+        AND p.status = 'Published'
+      LIMIT 1
+      `,
+      [businessName, productId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found.",
+      });
+    }
+
+    const imagesResult = await pool.query(
+      `SELECT image_id, bucket_name, storage_path, display_order, is_primary
+       FROM public.product_images
+       WHERE product_id = $1
+       ORDER BY display_order ASC, created_at ASC`,
+      [productId]
+    );
+
+    const images = imagesResult.rows.map((img) => {
+      const { data } = supabase.storage
+        .from(img.bucket_name || "product-images")
+        .getPublicUrl(img.storage_path);
+      return { ...img, image_url: data.publicUrl };
+    });
+
+    return res.status(200).json({
+      success: true,
+      product: {
+        ...result.rows[0],
+        images,
+      },
+    });
+  } catch (error) {
+    console.error("Get Public Store Product Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to retrieve product.",
+    });
+  }
 };
 
 // GET STORE SETTINGS
@@ -713,6 +784,32 @@ if (
     }
 
     await client.query("BEGIN");
+
+    const currentStoreRes = await client.query(
+      `SELECT status
+       FROM public.stores
+       WHERE store_id = $1
+         AND owner_user_id = $2
+       FOR UPDATE`,
+      [storeId, ownerUserId]
+    );
+
+    if (currentStoreRes.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({
+        success: false,
+        message: "Store not found or access denied.",
+      });
+    }
+
+    if (currentStoreRes.rows[0].status === "Suspended") {
+      await client.query("ROLLBACK");
+      return res.status(403).json({
+        success: false,
+        message:
+          "This store has been suspended by an administrator and cannot be republished.",
+      });
+    }
 
     const storeResult = await client.query(
       `

@@ -405,7 +405,7 @@ function ProductModal({
                 </label>
 
                 <span className="text-xs font-medium text-ink/45 dark:text-paper/45">
-                  {imageItems.length}/3 selected
+                  {imageItems.length}/{maxImages} selected
                 </span>
               </div>
 
@@ -481,9 +481,9 @@ function ProductModal({
               )}
 
               {/* Upload Area */}
-              {imageItems.length < 3 && !deletingImageId && (
+              {imageItems.length < maxImages && !deletingImageId && (
                 <label className="group relative flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-ink/15 bg-ink/[0.02] px-4 py-3.5 text-center transition hover:border-teal-500/60 hover:bg-teal-500/[0.04] dark:border-paper/15 dark:bg-paper/[0.03] dark:hover:border-teal-400/60">
-                  <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={handleImageChange} className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  <input type="file" accept="image/jpeg,image/png,image/webp" multiple={maxImages > 1} onChange={handleImageChange} className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                   />
 
                   <div className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 transition group-hover:scale-110 dark:text-teal-400">
@@ -491,16 +491,16 @@ function ProductModal({
                   </div>
 
                   <p className="text-sm font-semibold text-ink dark:text-paper">
-                    Click to upload images
+                    Click to upload {maxImages === 1 ? "image" : "images"}
                   </p>
 
                   <p className="mt-0.5 text-[11px] text-ink/45 dark:text-paper/45">
-                    JPEG, PNG or WebP · Max 3 images · 2 MB each
+                    JPEG, PNG or WebP · Max {maxImages} image{maxImages === 1 ? "" : "s"} · 2 MB each
                   </p>
                 </label>
               )}
 
-              {imageItems.length === 3 && (
+              {imageItems.length >= maxImages && (
                 <p className="mt-2 text-xs font-medium text-teal-600 dark:text-teal-400">
                   Maximum image limit reached.
                 </p>

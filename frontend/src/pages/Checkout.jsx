@@ -846,12 +846,16 @@ return (
 
                 <span
                   className={
-                    isFreeDelivery
+                    fulfillmentType === "delivery" && isFreeDelivery
                       ? "font-semibold text-teal-600 dark:text-teal-400"
                       : ""
                   }
                 >
-                  {isFreeDelivery ? "FREE" : formatPrice(deliveryCharge)}
+                  {fulfillmentType === "pickup"
+                    ? "Not applicable"
+                    : isFreeDelivery
+                      ? "FREE"
+                      : formatPrice(deliveryCharge)}
                 </span>
               </div>
 

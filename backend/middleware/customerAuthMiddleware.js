@@ -2,8 +2,18 @@
 import jwt from "jsonwebtoken";
 import pool from "../config/db.js";
 
+let customerPwdColReady = false;
+async function ensureCustomerPasswordChangedCol() {
+  if (customerPwdColReady) return;
+  await pool.query(
+    `ALTER TABLE public.customers ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ;`
+  );
+  customerPwdColReady = true;
+}
+
 const customerAuthMiddleware = async (req, res, next) => {
   try {
+    await ensureCustomerPasswordChangedCol();
     const authHeader = req.headers.authorization;
 
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -43,7 +53,8 @@ const customerAuthMiddleware = async (req, res, next) => {
      delivery_state,
      delivery_postal_code,
      delivery_country,
-     is_active
+     is_active,
+     password_changed_at
    FROM customers
    WHERE customer_id = $1
    LIMIT 1`,
@@ -63,6 +74,17 @@ const customerAuthMiddleware = async (req, res, next) => {
       return res.status(403).json({
         success: false,
         message: "Customer account is inactive.",
+      });
+    }
+
+    if (
+      customer.password_changed_at &&
+      decoded.iat &&
+      decoded.iat * 1000 < new Date(customer.password_changed_at).getTime() - 1000
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Session expired after password reset. Please log in again.",
       });
     }
 

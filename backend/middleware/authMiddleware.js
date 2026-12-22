@@ -1,8 +1,19 @@
 import jwt from "jsonwebtoken";
 import pool from "../config/db.js";
 
+let passwordChangedColReady = false;
+async function ensureUserPasswordChangedCol() {
+  if (passwordChangedColReady) return;
+  await pool.query(
+    `ALTER TABLE public.users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ;`
+  );
+  passwordChangedColReady = true;
+}
+
 const authMiddleware = async (req, res, next) => {
   try {
+    await ensureUserPasswordChangedCol();
+
     // Get Authorization header
     const authHeader = req.headers.authorization;
 
@@ -26,7 +37,8 @@ const authMiddleware = async (req, res, next) => {
         user_id,
         email,
         role,
-        is_active
+        is_active,
+        password_changed_at
       FROM users
       WHERE user_id = $1
       `,
@@ -48,6 +60,18 @@ const authMiddleware = async (req, res, next) => {
       return res.status(403).json({
         success: false,
         message: "Your account is inactive.",
+      });
+    }
+
+    // Invalidate tokens issued before the last password change/reset
+    if (
+      currentUser.password_changed_at &&
+      decoded.iat &&
+      decoded.iat * 1000 < new Date(currentUser.password_changed_at).getTime() - 1000
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Session expired after password change. Please log in again.",
       });
     }
 
