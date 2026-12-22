@@ -467,15 +467,19 @@ const totalCents = subtotalCents + deliveryChargeCents;
 
     let invoiceEnabled = false;
     if (store.owner_user_id) {
-      const ownerSub = await ensureUserSubscription(store.owner_user_id);
-      invoiceEnabled = Boolean(ownerSub?.hasInvoiceDownload);
+      try {
+        const ownerSub = await ensureUserSubscription(store.owner_user_id);
+        invoiceEnabled = Boolean(ownerSub?.hasInvoiceDownload);
 
-      sendPushToUser(store.owner_user_id, {
-        title: `New Order ${order.order_number}`,
-        body: `${order.customer_name || "Customer"} placed an order (${order.currency || "INR"} ${order.total_amount}) on ${store.business_name}.`,
-        url: "/orders",
-        tag: `order-${order.order_number}`,
-      });
+        sendPushToUser(store.owner_user_id, {
+          title: `New Order ${order.order_number}`,
+          body: `${order.customer_name || "Customer"} placed an order (${order.currency || "INR"} ${order.total_amount}) on ${store.business_name}.`,
+          url: "/orders",
+          tag: `order-${order.order_number}`,
+        });
+      } catch (postCommitErr) {
+        console.error("Post-commit order notification/sub error:", postCommitErr);
+      }
     }
 
     return res.status(201).json({
@@ -798,6 +802,8 @@ export const listCustomers = async (req, res) => {
 
         MAX(o.created_at) AS last_order_at,
 
+        MAX(s.business_name) AS store_name,
+
         COUNT(DISTINCT o.store_id)::INTEGER AS total_stores
 
       FROM customers c
@@ -884,6 +890,8 @@ export const getCustomerDetails = async (req, res) => {
         COALESCE(SUM(o.total_amount), 0) AS total_spent,
 
         MAX(o.created_at) AS last_order_at,
+
+        MAX(s.business_name) AS store_name,
 
         COUNT(DISTINCT o.store_id)::INTEGER AS total_stores
 
@@ -1107,6 +1115,13 @@ export const confirmWhatsAppNotification = async (req, res) => {
   try {
     const { orderId } = req.params;
     const customerId = req.customer.customer_id;
+
+    if (!isValidUUID(orderId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order ID.",
+      });
+    }
 
     const result = await pool.query(
       `

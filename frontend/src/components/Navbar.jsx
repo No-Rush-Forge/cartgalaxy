@@ -38,7 +38,7 @@ const Navbar = ({ onLogin, onGetStarted }) => {
     >
       <div className="container flex h-16 items-center justify-between gap-3">
         <NavLink
-          to={isLoggedIn ? "/dashboard" : "/store"}
+          to={isLoggedIn ? "/dashboard" : "/"}
           className="flex items-center gap-2 font-display text-lg font-semibold tracking-tight"
         >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-0.5 ring-1 ring-ink/10 dark:ring-paper/15">

@@ -32,7 +32,36 @@ pool
     console.error(err.message);
   });
 
-app.use(cors());
+const ALLOWED_ORIGINS = new Set(
+  [
+    "https://cartgalaxy.vercel.app",
+    "https://cartgalaxy-git-main-norushforges-projects.vercel.app",
+    "https://cartgalaxy-git-dev-norushforges-projects.vercel.app",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    process.env.FRONTEND_URL,
+    ...(process.env.CORS_ORIGINS || "").split(","),
+  ]
+    .map((o) => String(o || "").trim().replace(/\/+$/, ""))
+    .filter(Boolean)
+);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+      const normalized = origin.replace(/\/+$/, "");
+      if (ALLOWED_ORIGINS.has(normalized)) {
+        return callback(null, true);
+      }
+      const err = new Error("CORS policy: Origin not allowed.");
+      err.status = 403;
+      return callback(err);
+    },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
 app.use(express.json());
 
 // Health check
@@ -151,6 +180,20 @@ app.use((err, req, res, next) => {
 
   if (res.headersSent) {
     return next(err);
+  }
+
+  if (err.status === 403 && err.message?.includes("CORS")) {
+    return res.status(403).json({
+      success: false,
+      message: "Origin not allowed.",
+    });
+  }
+
+  if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid JSON payload.",
+    });
   }
 
   if (err instanceof multer.MulterError) {

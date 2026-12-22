@@ -74,6 +74,7 @@ export function StoreSettings({
 }) {
   const [settings, setSettings] = useState(INITIAL_SETTINGS);
   const [statusUpdating, setStatusUpdating] = useState(false);
+  const [announcementUpdating, setAnnouncementUpdating] = useState(false);
 
   const [bannerImage, setBannerImage] = useState("");
   const [bannerUploading, setBannerUploading] = useState(false);
@@ -243,6 +244,32 @@ deliveryNotes:
     }
   };
 
+  const handleAnnouncementToggle = async (nextVal) => {
+    if (announcementUpdating) return;
+
+    const previousVal = settings.announcementEnabled;
+    const nextSettings = { ...settings, announcementEnabled: nextVal };
+
+    setSettings(nextSettings);
+
+    if (!onSave) return;
+
+    try {
+      setAnnouncementUpdating(true);
+      const ok = await onSave(
+        nextSettings,
+        nextVal
+          ? "Announcement strip enabled."
+          : "Announcement strip hidden."
+      );
+      if (ok === false) {
+        setSettings((prev) => ({ ...prev, announcementEnabled: previousVal }));
+      }
+    } finally {
+      setAnnouncementUpdating(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Store Status */}
@@ -339,8 +366,15 @@ deliveryNotes:
         <div className="space-y-3 border-t border-ink/8 pt-4 dark:border-paper/10">
           <Toggle
             checked={settings.announcementEnabled}
-            onChange={(val) => set("announcementEnabled", val)}
+            onChange={handleAnnouncementToggle}
+            loading={announcementUpdating}
+            disabled={announcementUpdating}
             label="Show Announcement Strip on Storefront"
+            description={
+              announcementUpdating
+                ? "Updating announcement settings..."
+                : undefined
+            }
           />
           {settings.announcementEnabled && (
             <Field label="Announcement Text (Max 160 characters)">

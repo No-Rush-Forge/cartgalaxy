@@ -93,6 +93,7 @@ export const getCart = async (req, res) => {
        LEFT JOIN store_settings ss
          ON ss.store_id = s.store_id
        WHERE s.store_id = $1
+         AND s.status = 'Published'
        LIMIT 1`,
       [storeId]
     );
@@ -157,10 +158,13 @@ export const getCart = async (req, res) => {
            p.price,
            p.is_available,
            p.status,
+           COALESCE(c.name, 'Uncategorized') AS category_name,
            ci.quantity
          FROM customer_cart_items ci
          LEFT JOIN products p
            ON p.product_id = ci.product_id
+         LEFT JOIN categories c
+           ON c.category_id = p.category_id
          WHERE ci.cart_id = $1
          ORDER BY ci.created_at ASC`,
         [cartId]
@@ -196,7 +200,7 @@ export const getCart = async (req, res) => {
           id: item.product_id,
           product_id: item.product_id,
           name: item.name,
-          category: "Uncategorized",
+          category: item.category_name || "Uncategorized",
           price: fromCents(priceCents),
           quantity: item.quantity,
           is_available: isAvailable,
@@ -288,7 +292,7 @@ export const addCartItem = async (req, res) => {
   try {
     await ensureCartItemSchema();
     const { storeId } = req.params;
-    const { productId, quantity = 1 } = req.body;
+    const { productId, quantity = 1 } = req.body || {};
     const customerId = req.customer.customer_id;
 
     if (!isValidUUID(storeId) || !isValidUUID(productId)) {
@@ -298,17 +302,18 @@ export const addCartItem = async (req, res) => {
       });
     }
 
-    if (!Number.isInteger(quantity) || quantity < 1) {
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000) {
       return res.status(400).json({
         success: false,
-        message: "Quantity must be a positive whole number.",
+        message: "Quantity must be a whole number between 1 and 1000.",
       });
     }
 
     const productResult = await pool.query(
-      `SELECT product_id, store_id, name, price, is_available, status
-       FROM products
-       WHERE product_id = $1 AND store_id = $2
+      `SELECT p.product_id, p.store_id, p.name, p.price, p.is_available, p.status, s.status AS store_status
+       FROM products p
+       INNER JOIN stores s ON s.store_id = p.store_id
+       WHERE p.product_id = $1 AND p.store_id = $2
        LIMIT 1`,
       [productId, storeId],
     );
@@ -317,6 +322,13 @@ export const addCartItem = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Product not found in this store.",
+      });
+    }
+
+    if (productResult.rows[0].store_status !== "Published") {
+      return res.status(400).json({
+        success: false,
+        message: "This store is not currently accepting orders.",
       });
     }
 
@@ -360,7 +372,7 @@ export const addCartItem = async (req, res) => {
 export const updateCartItem = async (req, res) => {
   try {
     const { storeId, productId } = req.params;
-    const { quantity } = req.body;
+    const { quantity } = req.body || {};
     const customerId = req.customer.customer_id;
 
     if (!isValidUUID(storeId) || !isValidUUID(productId)) {
@@ -370,10 +382,10 @@ export const updateCartItem = async (req, res) => {
       });
     }
 
-    if (!Number.isInteger(quantity) || quantity < 1) {
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000) {
       return res.status(400).json({
         success: false,
-        message: "Quantity must be a positive whole number.",
+        message: "Quantity must be a whole number between 1 and 1000.",
       });
     }
 

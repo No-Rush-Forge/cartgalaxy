@@ -117,6 +117,7 @@ const CustomerOrders = () => {
 
   const handleViewOrder = async (orderId) => {
     try {
+      setWhatsappOpening(false);
       setDetailsLoading(true);
       setSelectedOrder(null);
       setOrderItems([]);

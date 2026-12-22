@@ -190,8 +190,8 @@ const loginUser = async (req, res) => {
     const result = await pool.query(
       `SELECT *
        FROM users
-       WHERE email = $1`,
-      [email.toLowerCase()],
+       WHERE LOWER(email) = $1`,
+      [String(email).trim().toLowerCase()],
     );
 
     if (result.rows.length === 0) {
@@ -203,20 +203,20 @@ const loginUser = async (req, res) => {
 
     const user = result.rows[0];
 
-    if (user.is_active === false) {
-      return res.status(403).json({
-        success: false,
-        message: "Your account has been suspended. Please contact support.",
-      });
-    }
-
-    // Compare password
+    // Compare password first so suspended status is not leaked on wrong password
     const isMatch = await bcrypt.compare(password, user.password_hash);
 
     if (!isMatch) {
       return res.status(401).json({
         success: false,
         message: "Invalid email or password.",
+      });
+    }
+
+    if (user.is_active === false) {
+      return res.status(403).json({
+        success: false,
+        message: "Your account has been suspended. Please contact support.",
       });
     }
 
@@ -421,10 +421,11 @@ const resetPassword = async (req, res) => {
 
     const resetRecord = result.rows[0];
 
-    // Update password.
+    // Update password and invalidate existing sessions.
     await client.query(
       `UPDATE users
-       SET password_hash = $1
+       SET password_hash = $1,
+           password_changed_at = NOW()
        WHERE user_id = $2`,
       [passwordHash, resetRecord.user_id]
     );
