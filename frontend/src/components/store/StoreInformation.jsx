@@ -792,7 +792,11 @@ const StoreInformation = ({
       <div className="flex flex-wrap gap-3">
         <Button
           onClick={() => {
-            if (slugAvailability.status !== "available") {
+            const currentSlug = String(form.customUrl || "").trim().toLowerCase();
+            const savedSlug = String(store?.customUrl || "").trim().toLowerCase();
+            const isSavedUnchanged = Boolean(storeId && currentSlug && currentSlug === savedSlug);
+
+            if (!isSavedUnchanged && slugAvailability.status !== "available") {
               toast.error(
                 slugAvailability.status === "taken"
                   ? "This Store URL is already taken. Please choose another."
@@ -803,7 +807,15 @@ const StoreInformation = ({
 
             onSave?.(form);
           }}
-          disabled={slugAvailability.status !== "available"}
+          disabled={
+            !(
+              slugAvailability.status === "available" ||
+              (Boolean(storeId) &&
+                Boolean(String(form.customUrl || "").trim()) &&
+                String(form.customUrl || "").trim().toLowerCase() ===
+                  String(store?.customUrl || "").trim().toLowerCase())
+            )
+          }
         >
           Save Store
         </Button>

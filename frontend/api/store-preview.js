@@ -141,11 +141,12 @@ export default async function handler(req, res) {
 
     let html = await htmlResponse.text();
 
-    // Update the page title.
-    html = html.replace(
-      /<title>[\s\S]*?<\/title>/i,
-      `<title>${escapeHtml(title)}</title>`
-    );
+    // Update the page title and strip default homepage OG/Twitter/description tags.
+    html = html
+      .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`)
+      .replace(/<meta\s+[^>]*name=["']description["'][^>]*\/?>/gi, "")
+      .replace(/<meta\s+[^>]*property=["']og:[^"']+["'][^>]*\/?>/gi, "")
+      .replace(/<meta\s+[^>]*name=["']twitter:[^"']+["'][^>]*\/?>/gi, "");
 
     // Generate Open Graph and Twitter metadata.
     const metadata = `

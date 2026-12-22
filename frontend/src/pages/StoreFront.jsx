@@ -195,26 +195,13 @@ function StoreFront() {
 
         setProducts(mappedProducts);
         setCategories(mappedCategories);
-
-        const sharedProductId = new URLSearchParams(
-          routerLocation.search
-        ).get("product");
-        if (sharedProductId) {
-          const matched = mappedProducts.find(
-            (item) => String(item.id) === String(sharedProductId)
-          );
-          if (matched) {
-            setSelectedProduct(matched);
-            setDetailsOpen(true);
-          }
-        }
       } catch (error) {
         console.error("Storefront loading error:", error);
 
         setFetchError(
           error.response?.data?.message ||
-          error.message ||
-          "Failed to load store."
+            error.message ||
+            "Failed to load store."
         );
       } finally {
         setLoading(false);
@@ -222,6 +209,12 @@ function StoreFront() {
     };
 
     if (businessName) {
+      setSearch("");
+      setActiveCategory("All");
+      setSelectedProduct(null);
+      setDetailsOpen(false);
+      setCartOpen(false);
+      setRemovedCartItems([]);
       fetchStoreData();
     }
   }, [businessName]);
@@ -234,10 +227,29 @@ function StoreFront() {
   const [cartItems, setCartItems] = useState([]);
   const [cartPricing, setCartPricing] = useState(null);
 
+  // Open product modal automatically when ?product=<id> is in URL
+  useEffect(() => {
+    const sharedProductId = new URLSearchParams(routerLocation.search).get(
+      "product"
+    );
+    if (!sharedProductId || products.length === 0) return;
+
+    const matched = products.find(
+      (item) => String(item.id) === String(sharedProductId)
+    );
+    if (matched) {
+      setSelectedProduct(matched);
+      setDetailsOpen(true);
+    }
+  }, [products, routerLocation.search]);
+
 
   // Load the customer's cart whenever the store or customer session changes.
   useEffect(() => {
     const fetchCustomerCart = async () => {
+      if (routerLocation.state?.pendingCartItem) {
+        return;
+      }
       if (!store?.store_id || !isCustomerAuthenticated || !customerToken) {
   setCartItems([]);
   setCartPricing(null);

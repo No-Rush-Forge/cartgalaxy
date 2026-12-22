@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, useEffect } from "react";
 import { Mail, AlertCircle } from "lucide-react";
 import { AuthContext } from "@/context/AuthContext";
 import { Card } from "@/components/ui/card";
@@ -9,8 +9,24 @@ import SubmitButton from "@/components/auth/SubmitButton";
 import SuccessBox from "@/components/auth/SuccessBox";
 
 export function ForgotPassword() {
-  const { forgotEmail, setForgotEmail, submitError, loading, resetSent, requestPasswordReset, navigate } =
-    useContext(AuthContext);
+  const {
+    forgotEmail,
+    setForgotEmail,
+    submitError,
+    loading,
+    resetSent,
+    setResetSent,
+    setSubmitError,
+    requestPasswordReset,
+    navigate,
+  } = useContext(AuthContext);
+
+  useEffect(() => {
+    return () => {
+      setResetSent?.(false);
+      setSubmitError?.("");
+    };
+  }, [setResetSent, setSubmitError]);
 
   return (
     <AuthShell topLinkLabel="Log in →" topLinkAction={() => navigate("/login")}>

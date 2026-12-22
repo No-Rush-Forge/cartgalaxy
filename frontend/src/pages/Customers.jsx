@@ -106,7 +106,7 @@ export default function Customers() {
         c.phone || c.customer_phone || "",
         Number(c.total_orders || 0),
         Number(c.total_spent || 0),
-        formatCsvFullDate(c.last_order_date),
+        formatCsvFullDate(c.last_order_at || c.last_order_date),
       ]),
     });
     toast.success(`Exported ${filteredCustomers.length} customer(s) to CSV.`);

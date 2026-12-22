@@ -3,7 +3,7 @@ import { Store } from "lucide-react";
 const QUICK_LINKS = [
   { label: "Home", href: "#home" },
   { label: "Products", href: "#products" },
-  { label: "Categories", href: "#categories" },
+  { label: "About", href: "#about" },
   { label: "Contact", href: "#contact" },
 ];
 

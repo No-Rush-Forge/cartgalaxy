@@ -354,7 +354,7 @@ export function Profile() {
 
   const handleConfirmDeleteAccount = async () => {
     if (!deletePassword.trim()) {
-      toast.warning("Please enter your current password.");
+      toast.error("Please enter your current password.");
       return;
     }
 
@@ -528,6 +528,7 @@ export function Profile() {
                       }))
                     }
                   >
+                    <option value="">Select Gender</option>
                     {["Male", "Female", "Other", "Prefer not to say"].map(
                       (g) => (
                         <option key={g} value={g}>

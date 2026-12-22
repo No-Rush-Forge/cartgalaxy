@@ -30,6 +30,13 @@ const StoreManagementPage = () => {
       : "information";
   });
 
+  useEffect(() => {
+    const requestedTab = searchParams.get("tab");
+    if (["information", "products", "settings"].includes(requestedTab)) {
+      setActiveTab(requestedTab);
+    }
+  }, [searchParams]);
+
   const [store, setStore] = useState(null);
   const [storeId, setStoreId] = useState(null);
   const [storeStatus, setStoreStatus] = useState("Draft");
@@ -105,14 +112,19 @@ const StoreManagementPage = () => {
   };
 
   // Fetch the logged-in owner's store settings.
-  const fetchStoreSettings = async (currentStoreId = storeId) => {
+  const fetchStoreSettings = async (
+    currentStoreId = storeId,
+    { silent = false } = {}
+  ) => {
     if (!currentStoreId || !backendUrl || !token) {
       setStoreSettings(null);
       return;
     }
 
     try {
-      setSettingsLoading(true);
+      if (!silent) {
+        setSettingsLoading(true);
+      }
 
       const response = await axios.get(
         `${backendUrl}/api/store/${currentStoreId}/settings`,
@@ -132,7 +144,9 @@ const StoreManagementPage = () => {
         "Unable to load store settings."
       );
     } finally {
-      setSettingsLoading(false);
+      if (!silent) {
+        setSettingsLoading(false);
+      }
     }
   };
 
@@ -187,7 +201,7 @@ const StoreManagementPage = () => {
 
       setStoreStatus(settings.status);
 
-      await fetchStoreSettings(storeId);
+      await fetchStoreSettings(storeId, { silent: true });
 
       toast.success(
         customSuccessMessage ||
@@ -270,8 +284,14 @@ const StoreManagementPage = () => {
       const savedStore = response.data.store;
 
       setStoreId(savedStore.store_id);
-      setStore(formatStoreData(savedStore));
+      setStore((prev) => ({
+        ...formatStoreData(savedStore),
+        logoUrl: savedStore.logo_url || prev?.logoUrl || "",
+      }));
       setStoreStatus(savedStore.status);
+      setStoreSettings((prev) =>
+        prev ? { ...prev, about: savedStore.about || "" } : prev
+      );
 
       toast.success(response.data.message);
     } catch (error) {

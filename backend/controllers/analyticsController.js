@@ -11,6 +11,10 @@ const isValidUUID = (value) =>
     value || ""
   );
 
+const isValidIsoDate = (value) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(String(value || "").trim()) &&
+  !Number.isNaN(new Date(`${String(value).trim()}T00:00:00Z`).getTime());
+
 let schemaReady = false;
 let lastCleanupAt = 0;
 
@@ -80,11 +84,15 @@ export const trackPageVisit = async (req, res) => {
     let resolvedStoreId = isValidUUID(rawStoreId) ? rawStoreId : null;
 
     if (!resolvedStoreId && cleanPageType === "storefront") {
-      const slugToLookup =
-        storeSlug ||
-        (cleanPath.startsWith("/store/")
-          ? decodeURIComponent(cleanPath.slice("/store/".length).split("/")[0] || "")
-          : "");
+      let slugToLookup = storeSlug || "";
+      if (!slugToLookup && cleanPath.startsWith("/store/")) {
+        const rawSlug = cleanPath.slice("/store/".length).split("/")[0] || "";
+        try {
+          slugToLookup = decodeURIComponent(rawSlug);
+        } catch {
+          slugToLookup = rawSlug;
+        }
+      }
       if (slugToLookup) {
         const storeRes = await pool.query(
           `SELECT store_id FROM public.stores WHERE LOWER(store_slug) = LOWER($1) LIMIT 1`,
@@ -170,6 +178,12 @@ export const getAdminAnalytics = async (req, res) => {
     } else if (range === "30d") {
       conditions.push(`s.stat_date >= CURRENT_DATE - INTERVAL '29 days'`);
     } else if (range === "custom" && startDate && endDate) {
+      if (!isValidIsoDate(startDate) || !isValidIsoDate(endDate)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid custom date range.",
+        });
+      }
       params.push(startDate, endDate);
       conditions.push(`s.stat_date BETWEEN $${params.length - 1}::date AND $${params.length}::date`);
     }
@@ -347,6 +361,7 @@ export const getStoreOwnerAnalytics = async (req, res) => {
        FROM public.stores s
        LEFT JOIN public.store_settings ss ON ss.store_id = s.store_id
        WHERE s.owner_user_id = $1
+       ORDER BY s.created_at ASC
        LIMIT 1`,
       [ownerUserId]
     );
@@ -384,6 +399,12 @@ export const getStoreOwnerAnalytics = async (req, res) => {
       trafficConditions.push(`s.stat_date >= CURRENT_DATE - INTERVAL '29 days'`);
       orderConditions.push(`o.created_at::date >= CURRENT_DATE - INTERVAL '29 days'`);
     } else if (range === "custom" && startDate && endDate) {
+      if (!isValidIsoDate(startDate) || !isValidIsoDate(endDate)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid custom date range.",
+        });
+      }
       trafficParams.push(startDate, endDate);
       trafficConditions.push(
         `s.stat_date BETWEEN $${trafficParams.length - 1}::date AND $${trafficParams.length}::date`
