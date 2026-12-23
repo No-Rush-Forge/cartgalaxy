@@ -6,6 +6,8 @@ const STATUS_STYLES = {
   Cancelled: "bg-ink/5 text-ink/45 dark:bg-paper/10 dark:text-paper/45",
   Active: "bg-teal-50 text-teal-600 dark:bg-teal-500/10 dark:text-teal-100",
   Paid: "bg-teal-50 text-teal-600 dark:bg-teal-500/10 dark:text-teal-100",
+  Failed: "bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400",
+  Refunded: "bg-ink/5 text-ink/55 dark:bg-paper/10 dark:text-paper/60",
   COD: "bg-gold-100 text-gold-600 dark:bg-gold-500/10 dark:text-gold-400",
 };
 

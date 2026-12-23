@@ -125,23 +125,21 @@ export const registerCustomer = async (req, res) => {
       });
     }
 
-    if (!email && !phone) {
+    if (!email) {
       return res.status(400).json({
         success: false,
-        message: "Email or mobile number is required.",
+        message: "Email address is required.",
       });
     }
 
-    if (email) {
-      const emailValidation = await validateEmailAddress(email);
-      if (!emailValidation.valid) {
-        return res.status(400).json({
-          success: false,
-          message: emailValidation.message,
-        });
-      }
-      email = emailValidation.email;
+    const emailValidation = await validateEmailAddress(email);
+    if (!emailValidation.valid) {
+      return res.status(400).json({
+        success: false,
+        message: emailValidation.message,
+      });
     }
+    email = emailValidation.email;
 
     if (phone && !/^\+?\d{7,15}$/.test(phone)) {
       return res.status(400).json({
@@ -181,20 +179,18 @@ export const registerCustomer = async (req, res) => {
       });
     }
 
-    // Require & verify email OTP whenever an email is provided
-    if (email) {
-      const otpResult = await verifyRegistrationOtp({
-        email,
-        accountType: "customer",
-        otp,
-      });
+    // Always require & verify email OTP on customer registration
+    const otpResult = await verifyRegistrationOtp({
+      email,
+      accountType: "customer",
+      otp,
+    });
 
-      if (!otpResult.valid) {
-        return res.status(otpResult.statusCode || 400).json({
-          success: false,
-          message: otpResult.message,
-        });
-      }
+    if (!otpResult.valid) {
+      return res.status(otpResult.statusCode || 400).json({
+        success: false,
+        message: otpResult.message,
+      });
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
@@ -203,7 +199,9 @@ export const registerCustomer = async (req, res) => {
       `INSERT INTO customers
        (full_name, email, phone, password_hash)
        VALUES ($1, $2, $3, $4)
-       RETURNING customer_id, full_name, email, phone, created_at`,
+       RETURNING customer_id, full_name, email, phone,
+         delivery_address, delivery_city, delivery_state,
+         delivery_postal_code, delivery_country, created_at`,
       [fullName, email, phone, passwordHash],
     );
 
@@ -258,6 +256,11 @@ export const loginCustomer = async (req, res) => {
          full_name,
          email,
          phone,
+         delivery_address,
+         delivery_city,
+         delivery_state,
+         delivery_postal_code,
+         delivery_country,
          password_hash,
          is_active
        FROM customers
@@ -309,6 +312,11 @@ export const loginCustomer = async (req, res) => {
       full_name: customer.full_name,
       email: customer.email,
       phone: customer.phone,
+      delivery_address: customer.delivery_address || null,
+      delivery_city: customer.delivery_city || null,
+      delivery_state: customer.delivery_state || null,
+      delivery_postal_code: customer.delivery_postal_code || null,
+      delivery_country: customer.delivery_country || null,
     };
 
     return res.status(200).json({

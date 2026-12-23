@@ -1110,6 +1110,75 @@ export const updateOrderStatus = async (req, res) => {
   }
 };
 
+// =====================================================
+// 8. STORE OWNER: UPDATE PAYMENT STATUS
+// PUT /api/orders/:id/payment-status
+// =====================================================
+
+export const updateOrderPaymentStatus = async (req, res) => {
+  try {
+    const ownerUserId = getOwnerUserId(req);
+    const orderId = req.params.id;
+    const { paymentStatus } = req.body;
+
+    if (!ownerUserId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+    }
+
+    if (!isValidUUID(orderId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order ID.",
+      });
+    }
+
+    const allowedPaymentStatuses = ["pending", "paid", "failed", "refunded"];
+
+    if (!allowedPaymentStatuses.includes(paymentStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid payment status.",
+      });
+    }
+
+    const result = await pool.query(
+      `UPDATE customer_orders o
+       SET
+          payment_status = $1,
+          updated_at = NOW()
+       FROM stores s
+       WHERE o.order_id = $2
+         AND s.store_id = o.store_id
+         AND s.owner_user_id = $3
+       RETURNING o.*`,
+      [paymentStatus, orderId, ownerUserId],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found or access denied.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Payment status updated successfully.",
+      order: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Update Payment Status Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update payment status.",
+    });
+  }
+};
+
 // Confirm that the customer has sent the WhatsApp order notification.
 export const confirmWhatsAppNotification = async (req, res) => {
   try {

@@ -314,42 +314,70 @@ export function AdminSubscriptions() {
       </div>
 
       {/* Main 3-Tab Switcher */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-ink/8 pb-3 dark:border-paper/10">
+      <div
+        role="tablist"
+        aria-label="Admin Subscription Sections"
+        className="grid w-full grid-cols-3 gap-2 rounded-2xl border border-ink/10 bg-ink/[0.03] p-1.5 backdrop-blur-sm dark:border-paper/10 dark:bg-paper/[0.04]"
+      >
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === "verification"}
           onClick={() => setActiveTab("verification")}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+          className={`flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-semibold transition-all duration-200 sm:gap-2 sm:px-4 sm:text-sm ${
             activeTab === "verification"
-              ? "bg-teal-500 text-white shadow-sm shadow-teal-700/20"
-              : "bg-ink/5 text-ink/75 hover:bg-ink/10 dark:bg-paper/10 dark:text-paper/75 dark:hover:bg-paper/15"
+              ? "bg-teal-500 text-white shadow-md shadow-teal-700/20"
+              : "text-ink/65 hover:bg-white/70 hover:text-ink dark:text-paper/65 dark:hover:bg-paper/10 dark:hover:text-paper"
           }`}
         >
-          <CheckCircle2 className="h-3.5 w-3.5" />
-          Payment Verification
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span className="truncate">Payment Verification</span>
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === "current_plans"}
           onClick={() => setActiveTab("current_plans")}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+          className={`flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-semibold transition-all duration-200 sm:gap-2 sm:px-4 sm:text-sm ${
             activeTab === "current_plans"
-              ? "bg-teal-500 text-white shadow-sm shadow-teal-700/20"
-              : "bg-ink/5 text-ink/75 hover:bg-ink/10 dark:bg-paper/10 dark:text-paper/75 dark:hover:bg-paper/15"
+              ? "bg-teal-500 text-white shadow-md shadow-teal-700/20"
+              : "text-ink/65 hover:bg-white/70 hover:text-ink dark:text-paper/65 dark:hover:bg-paper/10 dark:hover:text-paper"
           }`}
         >
-          <CreditCard className="h-3.5 w-3.5" />
-          Current Plan ({activeSubscriptions.length})
+          <CreditCard className="h-4 w-4 shrink-0" />
+          <span className="truncate">Current Plan</span>
+          <span
+            className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
+              activeTab === "current_plans"
+                ? "bg-white/20 text-white"
+                : "bg-ink/10 text-ink/70 dark:bg-paper/10 dark:text-paper/75"
+            }`}
+          >
+            {activeSubscriptions.length}
+          </span>
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === "expiring"}
           onClick={() => setActiveTab("expiring")}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+          className={`flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-semibold transition-all duration-200 sm:gap-2 sm:px-4 sm:text-sm ${
             activeTab === "expiring"
-              ? "bg-teal-500 text-white shadow-sm shadow-teal-700/20"
-              : "bg-ink/5 text-ink/75 hover:bg-ink/10 dark:bg-paper/10 dark:text-paper/75 dark:hover:bg-paper/15"
+              ? "bg-teal-500 text-white shadow-md shadow-teal-700/20"
+              : "text-ink/65 hover:bg-white/70 hover:text-ink dark:text-paper/65 dark:hover:bg-paper/10 dark:hover:text-paper"
           }`}
         >
-          <BellRing className="h-3.5 w-3.5" />
-          Expiring Plans ({expiringUsers.length})
+          <BellRing className="h-4 w-4 shrink-0" />
+          <span className="truncate">Expiring Plans</span>
+          <span
+            className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
+              activeTab === "expiring"
+                ? "bg-white/20 text-white"
+                : "bg-ink/10 text-ink/70 dark:bg-paper/10 dark:text-paper/75"
+            }`}
+          >
+            {expiringUsers.length}
+          </span>
         </button>
       </div>
 

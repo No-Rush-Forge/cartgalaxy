@@ -18,6 +18,7 @@ import {
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { AdminTable } from "@/components/admin/AdminTable";
 import { StatusBadge } from "@/components/StatusBadge";
+import { showConfirmToast } from "@/utils/confirmLogoutToast";
 import { AuthContext } from "@/context/AuthContext";
 
 const inputClass =
@@ -100,8 +101,7 @@ export function AdminStores() {
     fetchStores();
   }, [fetchStores]);
 
-  const handleStatusChange = async (store, nextStatus) => {
-    if (nextStatus === store.status) return;
+  const executeStatusChange = async (store, nextStatus) => {
     try {
       setBusyStoreId(store.store_id);
       const { data } = await axios.patch(
@@ -130,6 +130,34 @@ export function AdminStores() {
     } finally {
       setBusyStoreId(null);
     }
+  };
+
+  const handleStatusChange = (store, nextStatus) => {
+    if (nextStatus === store.status) return;
+
+    const isSuspending = nextStatus === "Suspended";
+    const isUnsuspending = store.status === "Suspended";
+
+    if (!isSuspending && !isUnsuspending) {
+      executeStatusChange(store, nextStatus);
+      return;
+    }
+
+    const storeName = store.business_name || "this store";
+    showConfirmToast({
+      id: `confirm-store-status-${store.store_id}`,
+      title: isSuspending ? `Suspend ${storeName}?` : `Unsuspend ${storeName}?`,
+      warning: isSuspending
+        ? "This storefront will go offline immediately and customers won't be able to view or order from it."
+        : `This store's status will be updated to ${nextStatus}.`,
+      confirmLabel: isSuspending
+        ? "Suspend"
+        : nextStatus === "Published"
+          ? "Publish"
+          : "Move to Draft",
+      confirmVariant: isSuspending ? "danger" : "primary",
+      onConfirm: () => executeStatusChange(store, nextStatus),
+    });
   };
 
   const hasActiveFilters =

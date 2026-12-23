@@ -43,4 +43,17 @@ router.put(
   orderController.updateOrderStatus,
 );
 
+// Update Order Payment Status
+router.put(
+  "/:id/payment-status",
+  authMiddleware,
+  [
+    body("paymentStatus")
+      .isIn(["pending", "paid", "failed", "refunded"])
+      .withMessage("Invalid payment status"),
+  ],
+  validate,
+  orderController.updateOrderPaymentStatus,
+);
+
 export default router;

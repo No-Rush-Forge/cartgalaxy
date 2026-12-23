@@ -64,40 +64,15 @@ const NAV_ITEMS = [
 ];
 
 const Sidebar = ({ onNavigate }) => {
-  const { domainName, logout, user, token, backendUrl } = useContext(AuthContext);
+  const { domainName, logout, user, token, backendUrl, subscription, fetchSubscriptionData } =
+    useContext(AuthContext);
   const { canInstall, promptInstall } = usePwaInstall();
-  const [hasAppInstall, setHasAppInstall] = useState(false);
+  const hasAppInstall = Boolean(subscription?.hasAppInstall);
 
   useEffect(() => {
-    if (!backendUrl || !token) return;
-    try {
-      const cached = sessionStorage.getItem("cg_has_app_install");
-      const cachedAt = Number(sessionStorage.getItem("cg_has_app_install_at") || 0);
-      if (cached !== null && Date.now() - cachedAt < 60000) {
-        setHasAppInstall(cached === "1");
-        return;
-      }
-    } catch {
-      // Ignore storage errors
-    }
-
-    axios
-      .get(`${backendUrl}/api/subscriptions/me`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      .then(({ data }) => {
-        const sub = data?.data?.subscription || data?.subscription;
-        const allowed = Boolean(sub?.hasAppInstall);
-        setHasAppInstall(allowed);
-        try {
-          sessionStorage.setItem("cg_has_app_install", allowed ? "1" : "0");
-          sessionStorage.setItem("cg_has_app_install_at", String(Date.now()));
-        } catch {
-          // Ignore storage errors
-        }
-      })
-      .catch(() => {});
-  }, [backendUrl, token]);
+    if (!backendUrl || !token || subscription) return;
+    fetchSubscriptionData?.();
+  }, [backendUrl, token, subscription, fetchSubscriptionData]);
 
   const handleInstallClick = async () => {
     if (!hasAppInstall) {

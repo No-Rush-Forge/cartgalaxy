@@ -1,7 +1,7 @@
 
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Mail, Lock, Store } from "lucide-react";
+import { Mail, Lock, Store, ShieldCheck } from "lucide-react";
 import toast from "react-hot-toast";
 
 import { Card } from "@/components/ui/card";
@@ -77,26 +77,31 @@ const CustomerLogin = () => {
         />
 
         {storeName && (
-          <div className="my-5 overflow-hidden rounded-xl border border-teal-500/20 bg-gradient-to-br from-teal-500/10 via-teal-500/5 to-transparent">
-            <div className="flex items-start gap-3 p-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-300">
-                <Store size={20} />
+          <div className="my-5 rounded-2xl border border-teal-500/30 bg-teal-500/[0.06] p-4 dark:border-teal-400/25 dark:bg-teal-400/[0.07]">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-300">
+                <Store size={19} />
               </div>
 
               <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-300">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-teal-600 dark:text-teal-300">
                   Current store
                 </p>
-
-                <p className="mt-1 break-words text-sm font-semibold text-foreground">
+                <p className="truncate text-sm font-semibold text-ink dark:text-paper">
                   {storeName}
                 </p>
-
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                  One CartGalaxy account is all you need. Use the same
-                  account to shop at this store and other CartGalaxy stores.
-                </p>
               </div>
+            </div>
+
+            <div className="mt-3 flex items-start gap-2 border-t border-teal-500/15 pt-2.5 dark:border-teal-400/15">
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-300" />
+              <p className="text-xs leading-relaxed text-ink/80 dark:text-paper/80">
+                <span className="font-semibold text-ink dark:text-paper">
+                  One account for every store:
+                </span>{" "}
+                Use this same CartGalaxy account to shop here and at any other
+                CartGalaxy store.
+              </p>
             </div>
           </div>
         )}

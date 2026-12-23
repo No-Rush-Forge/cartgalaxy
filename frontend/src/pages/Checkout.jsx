@@ -16,10 +16,10 @@ const Checkout = () => {
   const { customer, customerToken, isCustomerAuthenticated } =
     useCustomerAuth();
 
-  const { store, cartItems = [], storeName } = location.state || {};
+  const { store, cartItems = [], cartPricing = null, storeName } = location.state || {};
   const [checkoutItems, setCheckoutItems] = useState(cartItems);
-  const [pricing, setPricing] = useState(null);
-  const [pricingLoading, setPricingLoading] = useState(true);
+  const [pricing, setPricing] = useState(cartPricing);
+  const [pricingLoading, setPricingLoading] = useState(!cartPricing);
 
   const initialDeliveryEnabled =
     store?.delivery_enabled ?? store?.deliveryAvailable ?? true;
@@ -56,8 +56,25 @@ const Checkout = () => {
     setPhone(customer.phone || "");
   }, [customer]);
 
-  // Fetch fresh cart items and backend-calculated pricing.
+  // Use passed/quoted pricing when available; otherwise fetch fresh cart pricing.
   useEffect(() => {
+    const quoteKey =
+      fulfillmentType === "pickup" ? "pickup_quote" : "delivery_quote";
+
+    if (pricing && pricing[quoteKey]) {
+      if (pricing.fulfillment !== fulfillmentType) {
+        setPricing((prev) => ({
+          ...prev,
+          fulfillment: fulfillmentType,
+          delivery_charge: prev[quoteKey].delivery_charge,
+          is_free_delivery: prev[quoteKey].is_free_delivery,
+          total: prev[quoteKey].total,
+        }));
+      }
+      setPricingLoading(false);
+      return;
+    }
+
     const fetchCheckoutCart = async () => {
       if (!store?.store_id || !customerToken) {
         setPricingLoading(false);

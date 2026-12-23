@@ -38,6 +38,13 @@ const ORDER_STATUSES = [
   "cancelled",
 ];
 
+const PAYMENT_STATUSES = [
+  "pending",
+  "paid",
+  "failed",
+  "refunded",
+];
+
 const inputClass =
   "w-full rounded-xl border border-ink/10 bg-transparent px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/35 transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-paper/15 dark:text-paper dark:placeholder:text-paper/30";
 
@@ -47,6 +54,17 @@ const formatLabel = (value) => {
   return String(value)
     .replace(/_/g, " ")
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
+};
+
+const formatPaymentMethod = (value) => {
+  if (!value) return "—";
+  const normalized = String(value).trim().toLowerCase();
+  if (normalized === "upi") return "UPI";
+  if (normalized === "cod") return "COD";
+  if (normalized === "banktransfer" || normalized === "bank_transfer") {
+    return "Bank Transfer";
+  }
+  return formatLabel(value);
 };
 
 const formatDate = (value) => {
@@ -82,7 +100,8 @@ const formatAmount = (amount, currency = "INR") => {
 };
 
 export function Orders() {
-  const { backendUrl, token } = useContext(AuthContext);
+  const { backendUrl, token, subscription, fetchSubscriptionData } =
+    useContext(AuthContext);
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [orders, setOrders] = useState([]);
@@ -94,22 +113,13 @@ export function Orders() {
   const [loading, setLoading] = useState(true);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [updatingOrder, setUpdatingOrder] = useState(false);
-  const [hasCsvExport, setHasCsvExport] = useState(false);
+  const [updatingPayment, setUpdatingPayment] = useState(false);
+  const hasCsvExport = Boolean(subscription?.hasCsvExport);
 
   useEffect(() => {
-    if (!backendUrl || !token) return;
-    axios
-      .get(`${backendUrl}/api/subscriptions/me`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      .then(({ data }) => {
-        const sub = data?.data?.subscription || data?.subscription;
-        if (data?.success && sub) {
-          setHasCsvExport(Boolean(sub.hasCsvExport));
-        }
-      })
-      .catch(() => {});
-  }, [backendUrl, token]);
+    if (!backendUrl || !token || subscription) return;
+    fetchSubscriptionData?.();
+  }, [backendUrl, token, subscription, fetchSubscriptionData]);
 
   const handleExportOrdersCsv = () => {
     if (!hasCsvExport) {
@@ -331,6 +341,53 @@ export function Orders() {
     }
   };
 
+  // Update payment status in the backend.
+  const updatePaymentStatus = async (orderId, newPaymentStatus) => {
+    try {
+      setUpdatingPayment(true);
+
+      const response = await axios.put(
+        `${backendUrl}/api/orders/${orderId}/payment-status`,
+        {
+          paymentStatus: newPaymentStatus,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      setOrders((previousOrders) =>
+        previousOrders.map((order) =>
+          order.order_id === orderId
+            ? { ...order, payment_status: newPaymentStatus }
+            : order
+        )
+      );
+
+      setActiveOrder((previousOrder) =>
+        previousOrder?.order_id === orderId
+          ? { ...previousOrder, payment_status: newPaymentStatus }
+          : previousOrder
+      );
+
+      toast.success(
+        response.data.message ||
+        "Payment status updated successfully."
+      );
+    } catch (error) {
+      console.error("Update Payment Status Error:", error);
+
+      toast.error(
+        error.response?.data?.message ||
+        "Unable to update payment status."
+      );
+    } finally {
+      setUpdatingPayment(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-paper text-ink dark:bg-night dark:text-paper">
       <MobileNavbar onMenuClick={() => setMobileNavOpen(true)} />
@@ -457,19 +514,19 @@ export function Orders() {
             />
 
             <Card className="overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
+              <div className="max-h-[480px] overflow-auto">
+                <table className="w-full min-w-[1020px] table-fixed text-left text-sm">
+                  <thead className="sticky top-0 z-10 bg-white dark:bg-night-card">
                     <tr className="border-b border-ink/8 text-xs uppercase tracking-wide text-ink/45 dark:border-paper/10 dark:text-paper/45">
-                      <th className="px-5 py-3.5 font-semibold">Order ID</th>
-                      <th className="px-5 py-3.5 font-semibold">Customer</th>
-                      <th className="px-5 py-3.5 font-semibold">Date</th>
-                      <th className="px-5 py-3.5 font-semibold">Items</th>
-                      <th className="px-5 py-3.5 font-semibold">Amount</th>
-                      <th className="px-5 py-3.5 font-semibold">Fulfillment</th>
-                      <th className="px-5 py-3.5 font-semibold">Payment</th>
-                      <th className="px-5 py-3.5 font-semibold">Status</th>
-                      <th className="px-5 py-3.5 font-semibold">Action</th>
+                      <th className="w-[155px] px-3.5 py-3.5 font-semibold">Order ID</th>
+                      <th className="w-[130px] px-3.5 py-3.5 font-semibold">Customer</th>
+                      <th className="w-[105px] px-3.5 py-3.5 font-semibold">Date</th>
+                      <th className="w-[65px] px-3.5 py-3.5 font-semibold">Items</th>
+                      <th className="w-[105px] px-3.5 py-3.5 font-semibold">Amount</th>
+                      <th className="w-[100px] px-3.5 py-3.5 font-semibold">Fulfillment</th>
+                      <th className="w-[170px] px-3.5 py-3.5 font-semibold">Payment</th>
+                      <th className="w-[115px] px-3.5 py-3.5 font-semibold">Status</th>
+                      <th className="w-[90px] px-3.5 py-3.5 font-semibold">Action</th>
                     </tr>
                   </thead>
 
@@ -477,7 +534,7 @@ export function Orders() {
                     {loading ? (
                       <tr>
                         <td
-                          colSpan={8}
+                          colSpan={9}
                           className="px-5 py-10 text-center text-sm text-ink-light dark:text-paper/55"
                         >
                           Loading orders...
@@ -489,46 +546,51 @@ export function Orders() {
                           key={order.order_id}
                           className="transition-colors hover:bg-ink/[0.02] dark:hover:bg-paper/[0.03]"
                         >
-                          <td className="whitespace-nowrap px-5 py-3.5 font-mono text-xs text-ink-light dark:text-paper/60">
+                          <td className="whitespace-nowrap px-3.5 py-3.5 font-mono text-xs text-ink-light dark:text-paper/60">
                             {order.order_number}
                           </td>
 
-                          <td className="whitespace-nowrap px-5 py-3.5 font-medium text-ink dark:text-paper">
+                          <td className="truncate whitespace-nowrap px-3.5 py-3.5 font-medium text-ink dark:text-paper" title={order.customer_name}>
                             {order.customer_name}
                           </td>
 
-                          <td className="whitespace-nowrap px-5 py-3.5 text-ink-light dark:text-paper/60">
+                          <td className="whitespace-nowrap px-3.5 py-3.5 text-ink-light dark:text-paper/60">
                             {formatDate(order.created_at)}
                           </td>
 
-                          <td className="whitespace-nowrap px-5 py-3.5 text-ink-light dark:text-paper/60">
+                          <td className="whitespace-nowrap px-3.5 py-3.5 text-ink-light dark:text-paper/60">
                             {order.item_count ?? "—"}
                           </td>
 
-                          <td className="whitespace-nowrap px-5 py-3.5 font-mono text-ink dark:text-paper">
+                          <td className="whitespace-nowrap px-3.5 py-3.5 font-mono text-ink dark:text-paper">
                             {formatAmount(
                               order.total_amount,
                               order.currency
                             )}
                           </td>
 
-                          <td className="whitespace-nowrap px-5 py-3.5 text-ink-light dark:text-paper/60">
+                          <td className="whitespace-nowrap px-3.5 py-3.5 text-ink-light dark:text-paper/60">
                             {formatLabel(order.fulfillment_type)}
                           </td>
 
-                          <td className="whitespace-nowrap px-5 py-3.5">
-                            <StatusBadge
-                              status={formatLabel(order.payment_status)}
-                            />
+                          <td className="whitespace-nowrap px-3.5 py-3.5">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate text-xs font-medium text-ink dark:text-paper" title={formatPaymentMethod(order.payment_method)}>
+                                {formatPaymentMethod(order.payment_method)}
+                              </span>
+                              <StatusBadge
+                                status={formatLabel(order.payment_status)}
+                              />
+                            </div>
                           </td>
 
-                          <td className="whitespace-nowrap px-5 py-3.5">
+                          <td className="whitespace-nowrap px-3.5 py-3.5">
                             <StatusBadge
                               status={formatLabel(order.status)}
                             />
                           </td>
 
-                          <td className="whitespace-nowrap px-5 py-3.5">
+                          <td className="whitespace-nowrap px-3.5 py-3.5">
                             <button
                               type="button"
                               onClick={() =>
@@ -712,13 +774,39 @@ export function Orders() {
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between">
-                    <span className="text-ink-light dark:text-paper/65">
-                      Payment status
-                    </span>
-                    <StatusBadge
-                      status={formatLabel(activeOrder.payment_status)}
-                    />
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-ink-light dark:text-paper/65">
+                        Payment status
+                      </span>
+                      <StatusBadge
+                        status={formatLabel(activeOrder.payment_status)}
+                      />
+                    </div>
+
+                    <select
+                      className={inputClass}
+                      value={activeOrder.payment_status || "pending"}
+                      disabled={updatingPayment}
+                      onChange={(event) =>
+                        updatePaymentStatus(
+                          activeOrder.order_id,
+                          event.target.value
+                        )
+                      }
+                    >
+                      {PAYMENT_STATUSES.map((status) => (
+                        <option key={status} value={status}>
+                          {formatLabel(status)}
+                        </option>
+                      ))}
+                    </select>
+
+                    {updatingPayment && (
+                      <p className="text-xs text-ink-light dark:text-paper/55">
+                        Updating payment status...
+                      </p>
+                    )}
                   </div>
                 </div>
               </section>

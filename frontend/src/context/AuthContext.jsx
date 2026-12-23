@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { createContext, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import toast from "react-hot-toast";
 import { useTheme } from "@/hooks/useTheme";
@@ -10,7 +10,9 @@ export const AuthContext = createContext(null);
 
 export const AuthContextProvider = ({ children }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { applySavedPreferences, clearTemporaryTheme } = useTheme();
+  const syncedForTokenRef = useRef("");
 
   const backendUrl = import.meta.env.VITE_BACKEND_URL;
   const frontendUrl = import.meta.env.VITE_FRONTEND_URL;
@@ -42,6 +44,18 @@ export const AuthContextProvider = ({ children }) => {
   const [resetSent, setResetSent] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [storeLogoUrl, setStoreLogoUrl] = useState("");
+  const [preferences, setPreferences] = useState(null);
+  const [myStores, setMyStores] = useState(null);
+  const [subscriptionData, setSubscriptionData] = useState(null);
+
+  const preferencesRef = useRef(null);
+  const preferencesPromiseRef = useRef(null);
+  const myStoresRef = useRef(null);
+  const myStoresPromiseRef = useRef(null);
+  const subscriptionDataRef = useRef(null);
+  const subscriptionPromiseRef = useRef(null);
+
+  const subscription = subscriptionData?.subscription || null;
 
   /*
   ========================================
@@ -55,48 +69,112 @@ export const AuthContextProvider = ({ children }) => {
     },
   });
 
-  // Sync saved theme & accent preferences whenever a merchant is logged in.
-  useEffect(() => {
-    if (!token || !backendUrl) return;
+  // Sync saved theme & accent preferences only on merchant/admin routes (once per token).
+  const isMerchantOrAdminRoute =
+    /^\/(dashboard|orders|customers|analytics|subscription|profile|admin)(\/|$)|^\/store\/?$/i.test(
+      location.pathname
+    );
 
+  const fetchSubscriptionData = async ({ force = false } = {}) => {
+    if (!token || !backendUrl) return null;
+    if (!force && subscriptionDataRef.current) {
+      return subscriptionDataRef.current;
+    }
+    if (!force && subscriptionPromiseRef.current) {
+      return subscriptionPromiseRef.current;
+    }
+
+    const req = axios
+      .get(`${backendUrl.replace(/\/$/, "")}/api/subscriptions/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then((res) => {
+        if (res.data?.success && res.data?.data) {
+          subscriptionDataRef.current = res.data.data;
+          setSubscriptionData(res.data.data);
+          return res.data.data;
+        }
+        return null;
+      })
+      .catch(() => null)
+      .finally(() => {
+        subscriptionPromiseRef.current = null;
+      });
+
+    subscriptionPromiseRef.current = req;
+    return req;
+  };
+
+  const refreshMyStores = async ({ force = false } = {}) => {
+    if (!token || !backendUrl) return [];
+    if (!force && myStoresRef.current !== null) {
+      return myStoresRef.current;
+    }
+    if (!force && myStoresPromiseRef.current) {
+      return myStoresPromiseRef.current;
+    }
+
+    const req = axios
+      .get(`${backendUrl.replace(/\/$/, "")}/api/store/my-stores`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then((res) => {
+        if (res.data?.success) {
+          const stores = res.data.stores || [];
+          myStoresRef.current = stores;
+          setMyStores(stores);
+          setStoreLogoUrl(stores[0]?.logo_url || "");
+          return stores;
+        }
+        return [];
+      })
+      .catch(() => [])
+      .finally(() => {
+        myStoresPromiseRef.current = null;
+      });
+
+    myStoresPromiseRef.current = req;
+    return req;
+  };
+
+  useEffect(() => {
+    if (!token) {
+      syncedForTokenRef.current = "";
+      preferencesRef.current = null;
+      myStoresRef.current = null;
+      subscriptionDataRef.current = null;
+      setPreferences(null);
+      setMyStores(null);
+      setSubscriptionData(null);
+      return;
+    }
+    if (!backendUrl || !isMerchantOrAdminRoute) return;
+    if (syncedForTokenRef.current === token) return;
+
+    syncedForTokenRef.current = token;
     let isMounted = true;
 
     const syncPreferences = async () => {
       try {
-        const res = await axios.get(`${backendUrl}/api/users/preferences`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        if (isMounted && res.data?.success && res.data.preferences) {
-          applySavedPreferences(res.data.preferences);
+        const res = await getUserPreferences();
+        if (isMounted && res) {
+          applySavedPreferences(res);
         }
       } catch {
         // Keep current local preferences if preferences fetch fails.
       }
     };
 
-    const syncStoreLogo = async () => {
-      try {
-        const res = await axios.get(`${backendUrl.replace(/\/$/, "")}/api/store/my-stores`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        if (isMounted && res.data?.success) {
-          const stores = res.data.stores || [];
-          setStoreLogoUrl(stores[0]?.logo_url || "");
-        }
-      } catch {
-        // Ignore if user has no store yet.
-      }
-    };
-
     syncPreferences();
-    syncStoreLogo();
+    refreshMyStores();
+    if (!location.pathname.startsWith("/admin")) {
+      fetchSubscriptionData();
+    }
 
     return () => {
       isMounted = false;
     };
-  }, [token, backendUrl, applySavedPreferences]);
+  }, [token, backendUrl, isMerchantOrAdminRoute, applySavedPreferences]);
 
   // Keep auth state synchronized across all open browser tabs.
   useEffect(() => {
@@ -132,7 +210,9 @@ export const AuthContextProvider = ({ children }) => {
         setUser(nextUser);
         if (prevToken) {
           toast("Account switched in another tab.");
-          navigate("/dashboard");
+          const isAdmin =
+            String(nextUser?.role || "").toLowerCase() === "admin";
+          navigate(isAdmin ? "/admin" : "/dashboard");
         }
         return;
       }
@@ -204,8 +284,10 @@ export const AuthContextProvider = ({ children }) => {
       setToken(res.data.token);
       setUser(res.data.user);
 
-      // Navigate to dashboard
-      navigate("/dashboard");
+      // Navigate admins straight to the admin panel; store owners to dashboard.
+      const isAdmin =
+        String(res.data.user?.role || "").toLowerCase() === "admin";
+      navigate(isAdmin ? "/admin" : "/dashboard");
     } catch (err) {
       const msg = err.response?.data?.message || "Login Failed";
       setSubmitError(msg);
@@ -638,28 +720,34 @@ GET PROFILE
   ========================================
   */
 
-  const getUserPreferences = async () => {
-    try {
-      const res = await axios.get(
-        `${backendUrl}/api/users/preferences`,
-        authConfig()
-      );
-
-      if (res.data.success) {
-        return res.data.preferences;
-      }
-
-      return null;
-    } catch (error) {
-      console.error("Get User Preferences Error:", error);
-
-      toast.error(
-        error.response?.data?.message ||
-        "Failed to load user preferences."
-      );
-
-      return null;
+  const getUserPreferences = async ({ force = false } = {}) => {
+    if (!force && preferencesRef.current) {
+      return preferencesRef.current;
     }
+    if (!force && preferencesPromiseRef.current) {
+      return preferencesPromiseRef.current;
+    }
+
+    const req = axios
+      .get(`${backendUrl}/api/users/preferences`, authConfig())
+      .then((res) => {
+        if (res.data.success && res.data.preferences) {
+          preferencesRef.current = res.data.preferences;
+          setPreferences(res.data.preferences);
+          return res.data.preferences;
+        }
+        return null;
+      })
+      .catch((error) => {
+        console.error("Get User Preferences Error:", error);
+        return null;
+      })
+      .finally(() => {
+        preferencesPromiseRef.current = null;
+      });
+
+    preferencesPromiseRef.current = req;
+    return req;
   };
 
 
@@ -669,11 +757,11 @@ GET PROFILE
   ========================================
   */
 
-  const updateUserPreferences = async (preferences) => {
+  const updateUserPreferences = async (nextPreferences) => {
     try {
       const res = await axios.put(
         `${backendUrl}/api/users/preferences`,
-        preferences,
+        nextPreferences,
         authConfig()
       );
 
@@ -681,6 +769,10 @@ GET PROFILE
         toast.error(res.data.message);
         return false;
       }
+
+      const merged = { ...(preferencesRef.current || {}), ...nextPreferences };
+      preferencesRef.current = merged;
+      setPreferences(merged);
 
       return res.data.preferences;
     } catch (error) {
@@ -713,6 +805,12 @@ GET PROFILE
         setToken("");
         setUser(null);
         setStoreLogoUrl("");
+        preferencesRef.current = null;
+        myStoresRef.current = null;
+        subscriptionDataRef.current = null;
+        setPreferences(null);
+        setMyStores(null);
+        setSubscriptionData(null);
         clearTemporaryTheme();
 
         toast.success(response.data.message || "Account deleted successfully.");
@@ -753,6 +851,12 @@ GET PROFILE
         setToken("");
         setUser(null);
         setStoreLogoUrl("");
+        preferencesRef.current = null;
+        myStoresRef.current = null;
+        subscriptionDataRef.current = null;
+        setPreferences(null);
+        setMyStores(null);
+        setSubscriptionData(null);
         clearTemporaryTheme();
         setLoginData({ email: "", password: "" });
         setSignupData({ fullName: "", email: "", password: "" });
@@ -806,6 +910,12 @@ GET PROFILE
 
     getUserPreferences,
     updateUserPreferences,
+    preferences,
+    myStores,
+    refreshMyStores,
+    subscription,
+    subscriptionData,
+    fetchSubscriptionData,
 
     deleteAccount,
 

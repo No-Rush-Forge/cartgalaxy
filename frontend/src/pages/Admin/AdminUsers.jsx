@@ -17,6 +17,7 @@ import { AdminLayout } from "@/components/admin/AdminLayout";
 import { AdminTable } from "@/components/admin/AdminTable";
 import { StatusBadge } from "@/components/StatusBadge";
 import { AuthContext } from "@/context/AuthContext";
+import { showConfirmToast } from "@/utils/confirmLogoutToast";
 
 const inputClass =
   "w-full rounded-xl border border-ink/10 bg-transparent px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/35 transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-paper/15 dark:text-paper dark:placeholder:text-paper/30";
@@ -101,8 +102,7 @@ export function AdminUsers() {
     fetchUsers();
   }, [fetchUsers]);
 
-  const handleToggleStatus = async (targetUser) => {
-    const nextActive = !targetUser.is_active;
+  const executeToggleStatus = async (targetUser, nextActive) => {
     try {
       setBusyUserId(targetUser.user_id);
       const { data } = await axios.patch(
@@ -133,6 +133,22 @@ export function AdminUsers() {
     } finally {
       setBusyUserId(null);
     }
+  };
+
+  const handleToggleStatus = (targetUser) => {
+    const nextActive = !targetUser.is_active;
+    const displayName = targetUser.full_name || targetUser.email || "this user";
+
+    showConfirmToast({
+      id: `confirm-user-status-${targetUser.user_id}`,
+      title: nextActive ? `Activate ${displayName}?` : `Suspend ${displayName}?`,
+      warning: nextActive
+        ? "This user will regain access to sign in and manage their account."
+        : "This user will be blocked from signing in until reactivated.",
+      confirmLabel: nextActive ? "Activate" : "Suspend",
+      confirmVariant: nextActive ? "primary" : "danger",
+      onConfirm: () => executeToggleStatus(targetUser, nextActive),
+    });
   };
 
   const handleRoleChange = async (targetUser, newRole) => {

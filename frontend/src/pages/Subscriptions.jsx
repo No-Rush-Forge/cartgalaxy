@@ -33,7 +33,12 @@ import { AuthContext } from "../context/AuthContext";
 import { plansData as fallbackPlans } from "../data/plansData";
 
 export function Subscriptions() {
-  const { token, backendUrl } = useContext(AuthContext);
+  const {
+    token,
+    backendUrl,
+    subscriptionData: sharedSubscriptionData,
+    fetchSubscriptionData: fetchSharedSubscriptionData,
+  } = useContext(AuthContext);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const [loading, setLoading] = useState(true);
@@ -57,52 +62,53 @@ export function Subscriptions() {
   const [showUtrHelp, setShowUtrHelp] = useState(false);
   const [submittingUtr, setSubmittingUtr] = useState(false);
 
-  const fetchSubscriptionData = useCallback(async () => {
-    if (!token) return;
-    try {
-      setLoading(true);
-      const { data } = await axios.get(`${backendUrl}/api/subscriptions/me`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (data.success && data.data) {
-        setSubscription(data.data.subscription || null);
-        if (data.data.usage) setUsage(data.data.usage);
-        if (Array.isArray(data.data.plans) && data.data.plans.length > 0) {
-          setPlans(
-            data.data.plans.map((p) => ({
-              id: p.id,
-              name: p.name,
-              price: `₹${p.amountInr}`,
-              period: p.periodLabel,
-              amountInr: p.amountInr,
-              isFree: p.isFree,
-              highlighted: p.highlighted,
-              features:
-                Array.isArray(p.features) && p.features.length > 0
-                  ? p.features
-                  : [
-                      `Up to ${p.productLimit} Products`,
-                      `${p.durationDays} Days Validity`,
-                      "Custom Store Link & QR Code",
-                      "WhatsApp & CartGalaxy Orders",
-                      "Zero Payment Gateway Fees",
-                    ],
-            }))
-          );
+  const fetchSubscriptionData = useCallback(
+    async ({ force = true } = {}) => {
+      if (!token) return;
+      try {
+        setLoading(true);
+        const payload = await fetchSharedSubscriptionData({ force });
+        if (payload) {
+          setSubscription(payload.subscription || null);
+          if (payload.usage) setUsage(payload.usage);
+          if (Array.isArray(payload.plans) && payload.plans.length > 0) {
+            setPlans(
+              payload.plans.map((p) => ({
+                id: p.id,
+                name: p.name,
+                price: `₹${p.amountInr}`,
+                period: p.periodLabel,
+                amountInr: p.amountInr,
+                isFree: p.isFree,
+                highlighted: p.highlighted,
+                features:
+                  Array.isArray(p.features) && p.features.length > 0
+                    ? p.features
+                    : [
+                        `Up to ${p.productLimit} Products`,
+                        `${p.durationDays} Days Validity`,
+                        "Custom Store Link & QR Code",
+                        "WhatsApp & CartGalaxy Orders",
+                        "Zero Payment Gateway Fees",
+                      ],
+              }))
+            );
+          }
+          setRequests(payload.requests || []);
         }
-        setRequests(data.data.requests || []);
+      } catch (error) {
+        toast.error(
+          error.response?.data?.message || "Failed to load subscription details."
+        );
+      } finally {
+        setLoading(false);
       }
-    } catch (error) {
-      toast.error(
-        error.response?.data?.message || "Failed to load subscription details."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [backendUrl, token]);
+    },
+    [token, fetchSharedSubscriptionData]
+  );
 
   useEffect(() => {
-    fetchSubscriptionData();
+    fetchSubscriptionData({ force: !sharedSubscriptionData });
   }, [fetchSubscriptionData]);
 
   const hasActivePaidPlan = Boolean(
@@ -448,9 +454,9 @@ export function Subscriptions() {
                   Payment & Verification History
                 </h2>
               </div>
-              <div className="overflow-x-auto">
+              <div className="max-h-[480px] overflow-auto">
                 <table className="w-full text-left text-sm">
-                  <thead>
+                  <thead className="sticky top-0 z-10 bg-white dark:bg-night-card">
                     <tr className="border-b border-ink/8 text-xs uppercase tracking-wide text-ink/45 dark:border-paper/10 dark:text-paper/45">
                       <th className="px-4 py-3 font-semibold">Reference</th>
                       <th className="px-4 py-3 font-semibold">Plan</th>

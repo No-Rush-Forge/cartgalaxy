@@ -1,5 +1,6 @@
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import axios from "axios";
 import toast from "react-hot-toast";
 import { showLogoutConfirmToast } from "@/utils/confirmLogoutToast";
@@ -9,6 +10,9 @@ const CustomerAuthContext = createContext(null);
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
 export const CustomerAuthProvider = ({ children }) => {
+  const location = useLocation();
+  const syncedCustomerTokenRef = useRef("");
+
   const [customer, setCustomer] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem("customer")) || null;
@@ -21,10 +25,20 @@ export const CustomerAuthProvider = ({ children }) => {
     () => localStorage.getItem("customerToken") || null
   );
 
-  // Refresh customer details from backend
-  useEffect(() => {
-    if (!customerToken) return;
+  const isCustomerStorefrontRoute = /^\/(store\/|checkout|customer\/)/i.test(
+    location.pathname
+  );
 
+  // Refresh customer details from backend only on storefront/checkout/customer routes (once per token)
+  useEffect(() => {
+    if (!customerToken) {
+      syncedCustomerTokenRef.current = "";
+      return;
+    }
+    if (!isCustomerStorefrontRoute) return;
+    if (syncedCustomerTokenRef.current === customerToken) return;
+
+    syncedCustomerTokenRef.current = customerToken;
     let isMounted = true;
 
     const fetchCustomerDetails = async () => {
@@ -70,13 +84,14 @@ export const CustomerAuthProvider = ({ children }) => {
     return () => {
       isMounted = false;
     };
-  }, [customerToken]);
+  }, [customerToken, isCustomerStorefrontRoute]);
 
   // Save customer authentication separately
   const saveCustomerSession = (data) => {
     localStorage.setItem("customerToken", data.token);
     localStorage.setItem("customer", JSON.stringify(data.customer));
 
+    syncedCustomerTokenRef.current = data.token;
     setCustomerToken(data.token);
     setCustomer(data.customer);
   };

@@ -1,4 +1,4 @@
-export default function FormField({ id, label, icon: Icon, placeholder, value, onChange, type = "text", autoComplete }) {
+export default function FormField({ id, label, icon: Icon, placeholder, value, onChange, type = "text", autoComplete, helperText }) {
   return (
     <div>
       <label
@@ -23,6 +23,11 @@ export default function FormField({ id, label, icon: Icon, placeholder, value, o
           }`}
         />
       </div>
+      {helperText && (
+        <p className="mt-1.5 text-xs text-ink-light dark:text-paper/55">
+          {helperText}
+        </p>
+      )}
     </div>
   );
 }
