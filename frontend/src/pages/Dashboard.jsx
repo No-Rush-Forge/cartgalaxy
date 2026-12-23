@@ -16,14 +16,21 @@ import { useNavigate } from "react-router-dom";
 
 const Dashboard = () => {
   const navigate = useNavigate();
-  const { user, backendUrl, token } = useContext(AuthContext);
+  const {
+    user,
+    backendUrl,
+    token,
+    refreshMyStores,
+    subscription: sharedSubscription,
+    fetchSubscriptionData,
+  } = useContext(AuthContext);
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [store, setStore] = useState(null);
   const [storeLoading, setStoreLoading] = useState(true);
   const [profile, setProfile] = useState(null);
   const [profileLoading, setProfileLoading] = useState(true);
-  const [subscription, setSubscription] = useState(null);
+  const subscription = sharedSubscription;
 
   const hasStore = Boolean(store);
 
@@ -34,20 +41,7 @@ const Dashboard = () => {
       try {
         setStoreLoading(true);
 
-        const response = await axios.get(
-          `${backendUrl.replace(/\/$/, "")}/api/store/my-stores`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
-
-        if (!response.data.success) {
-          throw new Error("Unable to retrieve your store.");
-        }
-
-        const stores = response.data.stores || [];
+        const stores = await refreshMyStores();
 
         if (isMounted) {
           if (stores.length > 0) {
@@ -174,24 +168,9 @@ useEffect(() => {
 }, [backendUrl, token]);
 
   useEffect(() => {
-    let isMounted = true;
-    if (!backendUrl || !token) return undefined;
-
-    axios
-      .get(`${backendUrl.replace(/\/$/, "")}/api/subscriptions/me`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      .then(({ data }) => {
-        if (isMounted && data?.success && data?.data?.subscription) {
-          setSubscription(data.data.subscription);
-        }
-      })
-      .catch(() => {});
-
-    return () => {
-      isMounted = false;
-    };
-  }, [backendUrl, token]);
+    if (!backendUrl || !token || sharedSubscription) return;
+    fetchSubscriptionData?.();
+  }, [backendUrl, token, sharedSubscription, fetchSubscriptionData]);
 
   const daysUntilExpiry =
     subscription?.expires_at && !subscription?.isFreeForever

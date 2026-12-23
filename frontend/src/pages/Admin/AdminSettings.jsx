@@ -171,27 +171,17 @@ export function AdminSettings() {
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Platform Name">
             <input
-              className={inputClass}
+              className={`${inputClass} cursor-not-allowed opacity-70`}
               value={general.platformName}
-              onChange={(e) =>
-                setGeneral((prev) => ({
-                  ...prev,
-                  platformName: e.target.value,
-                }))
-              }
+              readOnly
             />
           </Field>
           <Field label="Support Email">
             <input
               type="email"
-              className={inputClass}
+              className={`${inputClass} cursor-not-allowed opacity-70`}
               value={general.supportEmail}
-              onChange={(e) =>
-                setGeneral((prev) => ({
-                  ...prev,
-                  supportEmail: e.target.value,
-                }))
-              }
+              readOnly
             />
           </Field>
           <Field label="Platform Status" className="max-w-sm sm:col-span-2">

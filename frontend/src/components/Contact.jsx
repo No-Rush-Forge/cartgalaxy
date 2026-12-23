@@ -1,8 +1,6 @@
 /* eslint-disable no-unused-vars */
 import { Mail, Phone, Clock } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { useContext } from "react";
-import { AuthContext } from "../context/AuthContext";
 
 const CONTACT_ITEMS = [
   { icon: Mail, label: "Email", value: "nrf.cartgalaxy@gmail.com" },
@@ -10,10 +8,7 @@ const CONTACT_ITEMS = [
   { icon: Clock, label: "Business Hours", value: "7:00 AM – 11:00 PM IST (All days)" },
 ];
 
-const Contact = ()=> {
-
-  const {domainName} = useContext(AuthContext)
-
+const Contact = () => {
   return (
     <section id="contact" className="py-20 md:py-28">
       <div className="container">

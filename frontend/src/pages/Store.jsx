@@ -14,7 +14,7 @@ import { AuthContext } from "@/context/AuthContext";
 import { useSearchParams } from "react-router-dom";
 
 const StoreManagementPage = () => {
-  const { backendUrl, token } = useContext(AuthContext);
+  const { backendUrl, token, refreshMyStores } = useContext(AuthContext);
 
   const [searchParams] = useSearchParams();
 
@@ -29,6 +29,16 @@ const StoreManagementPage = () => {
       ? requestedTab
       : "information";
   });
+
+  const [hasVisitedProducts, setHasVisitedProducts] = useState(
+    () => searchParams.get("tab") === "products"
+  );
+
+  useEffect(() => {
+    if (activeTab === "products") {
+      setHasVisitedProducts(true);
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     const requestedTab = searchParams.get("tab");
@@ -71,21 +81,12 @@ const StoreManagementPage = () => {
     customUrl: data.store_slug || "",
   });
 
-  // Fetch the logged-in owner's stores.
-  const fetchMyStore = async () => {
+  // Fetch the logged-in owner's stores (uses cached stores on initial load).
+  const fetchMyStore = async (force = false) => {
     try {
       setLoading(true);
 
-      const response = await axios.get(
-        `${backendUrl}/api/store/my-stores`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
-      const stores = response.data.stores || [];
+      const stores = await refreshMyStores({ force });
 
       if (stores.length > 0) {
         // Current Store Information UI displays one store.
@@ -292,6 +293,7 @@ const StoreManagementPage = () => {
       setStoreSettings((prev) =>
         prev ? { ...prev, about: savedStore.about || "" } : prev
       );
+      refreshMyStores({ force: true });
 
       toast.success(response.data.message);
     } catch (error) {
@@ -370,7 +372,7 @@ const StoreManagementPage = () => {
                   backendUrl={backendUrl}
                   token={token}
                   onSave={handleSaveStore}
-                  onCancel={fetchMyStore}
+                  onCancel={() => fetchMyStore(true)}
                 />
               )
             )}
@@ -387,7 +389,7 @@ const StoreManagementPage = () => {
               ) : null
             )}
 
-            {!loading && storeId && (
+            {!loading && storeId && hasVisitedProducts && (
               <div className={activeTab === "products" ? "" : "hidden"}>
                 <ProductsManager
                   storeId={storeId}

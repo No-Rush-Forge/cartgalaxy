@@ -134,7 +134,6 @@ export function PageTitleUpdater() {
         document.title = `${decodeURIComponent(slug)} | CartGalaxy`;
       }
       trackPageView(`${pathname}${search}`, document.title);
-      trackInternalPageView(pathname);
       return;
     }
 
@@ -152,8 +151,11 @@ export function PageTitleUpdater() {
     }
 
     trackPageView(`${pathname}${search}`, document.title);
-    trackInternalPageView(pathname);
   }, [pathname, search]);
+
+  useEffect(() => {
+    trackInternalPageView(pathname);
+  }, [pathname]);
 
   useEffect(() => {
     setDocumentFavicon(MERCHANT_ROUTES.has(pathname) ? storeLogoUrl : "");

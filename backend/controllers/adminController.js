@@ -900,15 +900,9 @@ const updateAdminSettings = async (req, res) => {
     );
     const current = existing.rows[0] || {};
 
-    const nextPlatformName =
-      general?.platformName !== undefined
-        ? String(general.platformName).trim() || "CartGalaxy"
-        : current.platform_name || "CartGalaxy";
+    const nextPlatformName = current.platform_name || "CartGalaxy";
 
-    const nextSupportEmail =
-      general?.supportEmail !== undefined
-        ? String(general.supportEmail).trim() || "support@cartgalaxy.app"
-        : current.support_email || "support@cartgalaxy.app";
+    const nextSupportEmail = current.support_email || "support@cartgalaxy.app";
 
     const nextPlatformStatus =
       general?.platformStatus !== undefined

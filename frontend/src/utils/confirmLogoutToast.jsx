@@ -10,6 +10,7 @@ export function showLogoutConfirmToast({
   title = "Log out of your account?",
   warning,
   confirmLabel = "Log out",
+  confirmVariant = "danger",
   onConfirm,
 }) {
   toast.custom(
@@ -58,7 +59,11 @@ export function showLogoutConfirmToast({
                     toast.remove(t.id);
                     onConfirm?.();
                   }}
-                  className="rounded-lg bg-red-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-red-700"
+                  className={`rounded-lg px-3 py-1 text-xs font-semibold text-white transition ${
+                    confirmVariant === "primary"
+                      ? "bg-teal-600 hover:bg-teal-700"
+                      : "bg-red-600 hover:bg-red-700"
+                  }`}
                 >
                   {confirmLabel}
                 </button>

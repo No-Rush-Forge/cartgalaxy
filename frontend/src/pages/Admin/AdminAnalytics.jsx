@@ -146,6 +146,16 @@ export function AdminAnalytics() {
       ? Math.round((Number(summary.mobile_views || 0) / totalDeviceViews) * 100)
       : 0;
 
+  const desktopPct =
+    totalDeviceViews > 0
+      ? Math.round((Number(summary.desktop_views || 0) / totalDeviceViews) * 100)
+      : 0;
+
+  const tabletPct =
+    totalDeviceViews > 0
+      ? Math.round((Number(summary.tablet_views || 0) / totalDeviceViews) * 100)
+      : 0;
+
   return (
     <AdminLayout
       title="Analytics"
@@ -374,15 +384,21 @@ export function AdminAnalytics() {
                 Desktop
               </span>
               <span className="font-mono font-semibold text-ink dark:text-paper">
-                {Number(summary.desktop_views || 0).toLocaleString()}
+                {Number(summary.desktop_views || 0).toLocaleString()} ({desktopPct}%)
               </span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-ink/10 dark:bg-paper/10">
+              <div
+                className="h-full rounded-full bg-indigo-500 transition-all"
+                style={{ width: `${desktopPct}%` }}
+              />
             </div>
 
             {Number(summary.tablet_views || 0) > 0 && (
               <div className="flex items-center justify-between text-sm">
                 <span className="text-ink-light dark:text-paper/70">Tablet</span>
                 <span className="font-mono font-semibold text-ink dark:text-paper">
-                  {Number(summary.tablet_views || 0).toLocaleString()}
+                  {Number(summary.tablet_views || 0).toLocaleString()} ({tabletPct}%)
                 </span>
               </div>
             )}
@@ -439,9 +455,9 @@ export function AdminAnalytics() {
             No storefront visits recorded for the selected filters.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="max-h-[480px] overflow-auto">
             <table className="w-full min-w-[680px] text-left text-sm">
-              <thead>
+              <thead className="sticky top-0 z-10 bg-white dark:bg-night-card">
                 <tr className="border-b border-ink/10 text-xs uppercase tracking-wider text-ink-light dark:border-paper/10 dark:text-paper/55">
                   <th className="pb-3 pr-4">Store</th>
                   <th className="pb-3 pr-4">Status</th>
@@ -513,9 +529,9 @@ export function AdminAnalytics() {
             No page views recorded for the selected filters.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="max-h-[480px] overflow-auto">
             <table className="w-full min-w-[480px] text-left text-sm">
-              <thead>
+              <thead className="sticky top-0 z-10 bg-white dark:bg-night-card">
                 <tr className="border-b border-ink/10 text-xs uppercase tracking-wider text-ink-light dark:border-paper/10 dark:text-paper/55">
                   <th className="pb-3 pr-4">Path</th>
                   <th className="pb-3 pr-4">Type</th>

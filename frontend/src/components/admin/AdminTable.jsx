@@ -3,9 +3,9 @@ import { Card } from "@/components/ui/card";
 export function AdminTable({ columns, children, isEmpty, emptyMessage = "No results found." }) {
   return (
     <Card className="overflow-hidden">
-      <div className="overflow-x-auto">
+      <div className="max-h-[480px] overflow-auto">
         <table className="w-full text-left text-sm">
-          <thead>
+          <thead className="sticky top-0 z-10 bg-white dark:bg-night-card">
             <tr className="border-b border-ink/8 text-xs uppercase tracking-wide text-ink/45 dark:border-paper/10 dark:text-paper/45">
               {columns.map((column) => (
                 <th key={column} className="whitespace-nowrap px-3 py-3 font-semibold">

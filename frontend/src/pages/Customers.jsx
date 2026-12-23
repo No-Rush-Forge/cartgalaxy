@@ -48,7 +48,8 @@ const formatDate = (value) => {
 };
 
 export default function Customers() {
-  const { backendUrl, token } = useContext(AuthContext);
+  const { backendUrl, token, subscription, fetchSubscriptionData } =
+    useContext(AuthContext);
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [customers, setCustomers] = useState([]);
@@ -57,22 +58,12 @@ export default function Customers() {
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [customerDetails, setCustomerDetails] = useState(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
-  const [hasCsvExport, setHasCsvExport] = useState(false);
+  const hasCsvExport = Boolean(subscription?.hasCsvExport);
 
   useEffect(() => {
-    if (!backendUrl || !token) return;
-    axios
-      .get(`${backendUrl}/api/subscriptions/me`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      .then(({ data }) => {
-        const sub = data?.data?.subscription || data?.subscription;
-        if (data?.success && sub) {
-          setHasCsvExport(Boolean(sub.hasCsvExport));
-        }
-      })
-      .catch(() => {});
-  }, [backendUrl, token]);
+    if (!backendUrl || !token || subscription) return;
+    fetchSubscriptionData?.();
+  }, [backendUrl, token, subscription, fetchSubscriptionData]);
 
   const handleExportCustomersCsv = () => {
     if (!hasCsvExport) {
@@ -344,9 +335,9 @@ const closeCustomerDetails = () => {
 
             {/* Customers Table */}
             <Card className="overflow-hidden">
-              <div className="overflow-x-auto">
+              <div className="max-h-[480px] overflow-auto">
                 <table className="w-full text-left text-sm">
-                  <thead>
+                  <thead className="sticky top-0 z-10 bg-white dark:bg-night-card">
                     <tr className="border-b border-ink/8 text-xs uppercase tracking-wide text-ink/45 dark:border-paper/10 dark:text-paper/45">
                       <th className="px-5 py-4">Customer</th>
                       <th className="px-5 py-4">Contact</th>

@@ -53,6 +53,204 @@ const getOrCreateCart = async (customerId, storeId) => {
   return existingCart.rows[0]?.cart_id;
 };
 
+// Build full cart + pricing payload (shared by GET and cart mutations)
+const buildCartPayload = async (customerId, storeId, requestedFulfillment) => {
+  if (
+    requestedFulfillment !== undefined &&
+    !["delivery", "pickup"].includes(requestedFulfillment)
+  ) {
+    return { ok: false, status: 400, message: "Invalid fulfillment type." };
+  }
+
+  // Fetch store delivery and pickup settings.
+  const storeResult = await pool.query(
+    `SELECT
+       s.store_id,
+       COALESCE(ss.delivery_enabled, FALSE) AS delivery_enabled,
+       COALESCE(ss.pickup_enabled, TRUE) AS pickup_enabled,
+       COALESCE(ss.delivery_charge, 0) AS delivery_charge,
+       ss.free_delivery_threshold,
+       COALESCE(ss.currency, 'INR') AS currency
+     FROM stores s
+     LEFT JOIN store_settings ss
+       ON ss.store_id = s.store_id
+     WHERE s.store_id = $1
+       AND s.status = 'Published'
+     LIMIT 1`,
+    [storeId]
+  );
+
+  if (storeResult.rows.length === 0) {
+    return { ok: false, status: 404, message: "Store not found." };
+  }
+
+  const store = storeResult.rows[0];
+
+  if (!store.delivery_enabled && !store.pickup_enabled) {
+    return {
+      ok: false,
+      status: 400,
+      message: "This store is currently not accepting delivery or pickup orders.",
+    };
+  }
+
+  // Auto-select pickup when fulfillment is omitted and delivery is disabled.
+  const fulfillment =
+    requestedFulfillment ||
+    (store.delivery_enabled ? "delivery" : "pickup");
+
+  if (fulfillment === "delivery" && !store.delivery_enabled) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Delivery is not available for this store.",
+    };
+  }
+
+  if (fulfillment === "pickup" && !store.pickup_enabled) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Store pickup is not available for this store.",
+    };
+  }
+
+  // Find the customer's cart.
+  const cartResult = await pool.query(
+    `SELECT cart_id
+     FROM customer_carts
+     WHERE customer_id = $1 AND store_id = $2
+     LIMIT 1`,
+    [customerId, storeId]
+  );
+
+  let items = [];
+  let removedDeletedItems = [];
+
+  if (cartResult.rows.length > 0) {
+    const cartId = cartResult.rows[0].cart_id;
+
+    const itemsResult = await pool.query(
+      `SELECT
+         ci.cart_item_id,
+         ci.product_id,
+         COALESCE(p.name, ci.product_name, 'Deleted product') AS name,
+         p.price,
+         p.is_available,
+         p.status,
+         COALESCE(c.name, 'Uncategorized') AS category_name,
+         ci.quantity
+       FROM customer_cart_items ci
+       LEFT JOIN products p
+         ON p.product_id = ci.product_id
+       LEFT JOIN categories c
+         ON c.category_id = p.category_id
+       WHERE ci.cart_id = $1
+       ORDER BY ci.created_at ASC`,
+      [cartId]
+    );
+
+    const deletedIds = [];
+    const activeRows = [];
+
+    for (const row of itemsResult.rows) {
+      if (!row.product_id) {
+        deletedIds.push(row.cart_item_id);
+        removedDeletedItems.push({ name: row.name });
+      } else {
+        activeRows.push(row);
+      }
+    }
+
+    if (deletedIds.length > 0) {
+      await pool.query(
+        `DELETE FROM customer_cart_items WHERE cart_item_id = ANY($1::uuid[])`,
+        [deletedIds]
+      );
+    }
+
+    items = activeRows.map((item) => {
+      const isAvailable =
+        item.is_available === true && item.status === "Published";
+      const priceCents = toCents(item.price);
+      const lineTotalCents = isAvailable ? priceCents * item.quantity : 0;
+
+      return {
+        id: item.product_id,
+        product_id: item.product_id,
+        name: item.name,
+        category: item.category_name || "Uncategorized",
+        price: fromCents(priceCents),
+        quantity: item.quantity,
+        is_available: isAvailable,
+        line_total: fromCents(lineTotalCents),
+      };
+    });
+  }
+
+  const hasUnavailableItems = items.some((item) => !item.is_available);
+  const subtotalCents = items.reduce(
+    (total, item) =>
+      item.is_available ? total + toCents(item.line_total) : total,
+    0
+  );
+
+  const deliveryChargeSettingCents = toCents(store.delivery_charge);
+  const thresholdCents =
+    store.free_delivery_threshold == null
+      ? null
+      : toCents(store.free_delivery_threshold);
+
+  const deliveryQualifiesFree =
+    store.delivery_enabled &&
+    thresholdCents !== null &&
+    thresholdCents > 0 &&
+    subtotalCents >= thresholdCents;
+
+  const deliveryOnlyChargeCents =
+    store.delivery_enabled && !deliveryQualifiesFree
+      ? deliveryChargeSettingCents
+      : 0;
+
+  const isFreeDelivery = fulfillment === "delivery" && deliveryQualifiesFree;
+  const deliveryChargeCents =
+    fulfillment === "delivery" ? deliveryOnlyChargeCents : 0;
+  const totalCents = subtotalCents + deliveryChargeCents;
+
+  return {
+    ok: true,
+    data: {
+      items,
+      removed_deleted_items: removedDeletedItems,
+      has_unavailable_items: hasUnavailableItems,
+      pricing: {
+        fulfillment,
+        currency: store.currency,
+        subtotal: fromCents(subtotalCents),
+        delivery_charge: fromCents(deliveryChargeCents),
+        free_delivery_threshold:
+          thresholdCents === null ? null : fromCents(thresholdCents),
+        is_free_delivery: isFreeDelivery,
+        total: fromCents(totalCents),
+        delivery_quote: {
+          delivery_charge: fromCents(deliveryOnlyChargeCents),
+          is_free_delivery: deliveryQualifiesFree,
+          total: fromCents(subtotalCents + deliveryOnlyChargeCents),
+        },
+        pickup_quote: {
+          delivery_charge: 0,
+          is_free_delivery: false,
+          total: fromCents(subtotalCents),
+        },
+      },
+      fulfillment_options: {
+        delivery_enabled: store.delivery_enabled,
+        pickup_enabled: store.pickup_enabled,
+      },
+    },
+  };
+};
+
 // GET /api/cart/:storeId
 
 export const getCart = async (req, res) => {
@@ -61,18 +259,6 @@ export const getCart = async (req, res) => {
     const { storeId } = req.params;
     const customerId = req.customer.customer_id;
 
-    const requestedFulfillment = req.query.fulfillment;
-
-    if (
-      requestedFulfillment !== undefined &&
-      !["delivery", "pickup"].includes(requestedFulfillment)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid fulfillment type.",
-      });
-    }
-
     if (!isValidUUID(storeId)) {
       return res.status(400).json({
         success: false,
@@ -80,201 +266,22 @@ export const getCart = async (req, res) => {
       });
     }
 
-    // Fetch store delivery and pickup settings.
-    const storeResult = await pool.query(
-      `SELECT
-         s.store_id,
-         COALESCE(ss.delivery_enabled, FALSE) AS delivery_enabled,
-         COALESCE(ss.pickup_enabled, TRUE) AS pickup_enabled,
-         COALESCE(ss.delivery_charge, 0) AS delivery_charge,
-         ss.free_delivery_threshold,
-         COALESCE(ss.currency, 'INR') AS currency
-       FROM stores s
-       LEFT JOIN store_settings ss
-         ON ss.store_id = s.store_id
-       WHERE s.store_id = $1
-         AND s.status = 'Published'
-       LIMIT 1`,
-      [storeId]
+    const result = await buildCartPayload(
+      customerId,
+      storeId,
+      req.query.fulfillment
     );
 
-    if (storeResult.rows.length === 0) {
-      return res.status(404).json({
+    if (!result.ok) {
+      return res.status(result.status).json({
         success: false,
-        message: "Store not found.",
+        message: result.message,
       });
     }
-
-    const store = storeResult.rows[0];
-
-    if (!store.delivery_enabled && !store.pickup_enabled) {
-      return res.status(400).json({
-        success: false,
-        message: "This store is currently not accepting delivery or pickup orders.",
-      });
-    }
-
-    // Auto-select pickup when fulfillment is omitted and delivery is disabled.
-    const fulfillment =
-      requestedFulfillment ||
-      (store.delivery_enabled ? "delivery" : "pickup");
-
-    // Validate whether the selected fulfillment method is enabled.
-    if (fulfillment === "delivery" && !store.delivery_enabled) {
-      return res.status(400).json({
-        success: false,
-        message: "Delivery is not available for this store.",
-      });
-    }
-
-    if (fulfillment === "pickup" && !store.pickup_enabled) {
-      return res.status(400).json({
-        success: false,
-        message: "Store pickup is not available for this store.",
-      });
-    }
-
-    // Find the customer's cart.
-    const cartResult = await pool.query(
-      `SELECT cart_id
-       FROM customer_carts
-       WHERE customer_id = $1 AND store_id = $2
-       LIMIT 1`,
-      [customerId, storeId]
-    );
-
-    let items = [];
-    let removedDeletedItems = [];
-
-    // Load cart products when a cart exists.
-    if (cartResult.rows.length > 0) {
-      const cartId = cartResult.rows[0].cart_id;
-
-      const itemsResult = await pool.query(
-        `SELECT
-           ci.cart_item_id,
-           ci.product_id,
-           COALESCE(p.name, ci.product_name, 'Deleted product') AS name,
-           p.price,
-           p.is_available,
-           p.status,
-           COALESCE(c.name, 'Uncategorized') AS category_name,
-           ci.quantity
-         FROM customer_cart_items ci
-         LEFT JOIN products p
-           ON p.product_id = ci.product_id
-         LEFT JOIN categories c
-           ON c.category_id = p.category_id
-         WHERE ci.cart_id = $1
-         ORDER BY ci.created_at ASC`,
-        [cartId]
-      );
-
-      const deletedIds = [];
-      const activeRows = [];
-
-      for (const row of itemsResult.rows) {
-        if (!row.product_id) {
-          deletedIds.push(row.cart_item_id);
-          removedDeletedItems.push({ name: row.name });
-        } else {
-          activeRows.push(row);
-        }
-      }
-
-      if (deletedIds.length > 0) {
-        await pool.query(
-          `DELETE FROM customer_cart_items WHERE cart_item_id = ANY($1::uuid[])`,
-          [deletedIds]
-        );
-      }
-
-      // Calculate each product's line total on the backend.
-      items = activeRows.map((item) => {
-        const isAvailable =
-          item.is_available === true && item.status === "Published";
-        const priceCents = toCents(item.price);
-        const lineTotalCents = isAvailable ? priceCents * item.quantity : 0;
-
-        return {
-          id: item.product_id,
-          product_id: item.product_id,
-          name: item.name,
-          category: item.category_name || "Uncategorized",
-          price: fromCents(priceCents),
-          quantity: item.quantity,
-          is_available: isAvailable,
-          line_total: fromCents(lineTotalCents),
-        };
-      });
-    }
-
-    const hasUnavailableItems = items.some((item) => !item.is_available);
-
-    // Calculate subtotal on the backend (only available items).
-    const subtotalCents = items.reduce(
-      (total, item) =>
-        item.is_available ? total + toCents(item.line_total) : total,
-      0
-    );
-
-    const deliveryChargeSettingCents = toCents(
-      store.delivery_charge
-    );
-
-    const thresholdCents =
-      store.free_delivery_threshold == null
-        ? null
-        : toCents(store.free_delivery_threshold);
-
-    // Check whether the customer qualifies for free delivery.
-    const isFreeDelivery =
-      fulfillment === "delivery" &&
-      store.delivery_enabled &&
-      thresholdCents !== null &&
-      thresholdCents > 0 &&
-      subtotalCents >= thresholdCents;
-
-    // Calculate delivery charge.
-    const deliveryChargeCents =
-      fulfillment === "delivery" &&
-      store.delivery_enabled &&
-      !isFreeDelivery
-        ? deliveryChargeSettingCents
-        : 0;
-
-    // Calculate final total.
-    const totalCents = subtotalCents + deliveryChargeCents;
 
     return res.status(200).json({
       success: true,
-
-      items,
-      removed_deleted_items: removedDeletedItems,
-      has_unavailable_items: hasUnavailableItems,
-
-      pricing: {
-        fulfillment,
-        currency: store.currency,
-
-        subtotal: fromCents(subtotalCents),
-
-        delivery_charge: fromCents(deliveryChargeCents),
-
-        free_delivery_threshold:
-          thresholdCents === null
-            ? null
-            : fromCents(thresholdCents),
-
-        is_free_delivery: isFreeDelivery,
-
-        total: fromCents(totalCents),
-      },
-
-      fulfillment_options: {
-        delivery_enabled: store.delivery_enabled,
-        pickup_enabled: store.pickup_enabled,
-      },
+      ...result.data,
     });
   } catch (error) {
     console.error("Get Cart Error:", error);
@@ -355,9 +362,12 @@ export const addCartItem = async (req, res) => {
       [cartId, productId, productResult.rows[0].name, quantity],
     );
 
+    const cartPayload = await buildCartPayload(customerId, storeId);
+
     return res.status(200).json({
       success: true,
       message: "Product added to cart.",
+      ...(cartPayload.ok ? cartPayload.data : {}),
     });
   } catch (error) {
     console.error("Add Cart Item Error:", error);
@@ -408,9 +418,12 @@ export const updateCartItem = async (req, res) => {
       });
     }
 
+    const cartPayload = await buildCartPayload(customerId, storeId);
+
     return res.status(200).json({
       success: true,
       message: "Cart quantity updated.",
+      ...(cartPayload.ok ? cartPayload.data : {}),
     });
   } catch (error) {
     console.error("Update Cart Item Error:", error);
@@ -452,9 +465,12 @@ export const removeCartItem = async (req, res) => {
       });
     }
 
+    const cartPayload = await buildCartPayload(customerId, storeId);
+
     return res.status(200).json({
       success: true,
       message: "Product removed from cart.",
+      ...(cartPayload.ok ? cartPayload.data : {}),
     });
   } catch (error) {
     console.error("Remove Cart Item Error:", error);

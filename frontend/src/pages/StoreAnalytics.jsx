@@ -150,6 +150,16 @@ export function StoreAnalytics() {
       ? Math.round((Number(traffic.mobile_views || 0) / totalDeviceViews) * 100)
       : 0;
 
+  const desktopPct =
+    totalDeviceViews > 0
+      ? Math.round((Number(traffic.desktop_views || 0) / totalDeviceViews) * 100)
+      : 0;
+
+  const tabletPct =
+    totalDeviceViews > 0
+      ? Math.round((Number(traffic.tablet_views || 0) / totalDeviceViews) * 100)
+      : 0;
+
   return (
     <div className="min-h-screen bg-paper text-ink dark:bg-night dark:text-paper">
       <MobileNavbar
@@ -409,8 +419,15 @@ export function StoreAnalytics() {
                           Desktop
                         </span>
                         <span className="font-mono font-semibold text-ink dark:text-paper">
-                          {Number(traffic.desktop_views || 0).toLocaleString()}
+                          {Number(traffic.desktop_views || 0).toLocaleString()} (
+                          {desktopPct}%)
                         </span>
+                      </div>
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-ink/10 dark:bg-paper/10">
+                        <div
+                          className="h-full rounded-full bg-indigo-500 transition-all"
+                          style={{ width: `${desktopPct}%` }}
+                        />
                       </div>
 
                       {Number(traffic.tablet_views || 0) > 0 && (
@@ -419,7 +436,8 @@ export function StoreAnalytics() {
                             Tablet
                           </span>
                           <span className="font-mono font-semibold text-ink dark:text-paper">
-                            {Number(traffic.tablet_views || 0).toLocaleString()}
+                            {Number(traffic.tablet_views || 0).toLocaleString()} (
+                            {tabletPct}%)
                           </span>
                         </div>
                       )}
@@ -542,9 +560,9 @@ export function StoreAnalytics() {
                       No product sales recorded in this period yet.
                     </p>
                   ) : (
-                    <div className="overflow-x-auto">
+                    <div className="max-h-[480px] overflow-auto">
                       <table className="w-full min-w-[460px] text-left text-sm">
-                        <thead>
+                        <thead className="sticky top-0 z-10 bg-white dark:bg-night-card">
                           <tr className="border-b border-ink/10 text-xs uppercase tracking-wider text-ink-light dark:border-paper/10 dark:text-paper/55">
                             <th className="pb-3 pr-4">Product</th>
                             <th className="pb-3 pr-4 text-right">Units Sold</th>

@@ -85,7 +85,7 @@ export function AdminSidebar({ onNavigate }) {
         <button
           type="button"
           onClick={logout}
-          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink/60 transition-colors hover:bg-ink/5 hover:text-ink dark:text-paper/60 dark:hover:bg-paper/10 dark:hover:text-paper"
+          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink/70 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-paper/70 dark:hover:bg-red-500/10 dark:hover:text-red-400"
         >
           <LogOut className="h-4.5 w-4.5" strokeWidth={2.1} />
           Logout
