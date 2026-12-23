@@ -1,4 +1,5 @@
 import pool from "../config/db.js";
+import { getPlatformSettings } from "../services/platformSettingsService.js";
 import {
   claimFreeTrialPlan,
   ensureSubscriptionTables,
@@ -10,10 +11,17 @@ import {
 
 export const getPublicSubscriptionPlans = async (req, res) => {
   try {
-    const plans = await getActiveSubscriptionPlans();
+    const [plans, platform] = await Promise.all([
+      getActiveSubscriptionPlans(),
+      getPlatformSettings(),
+    ]);
     return res.status(200).json({
       success: true,
       data: plans,
+      platform: {
+        supportEmail: platform.supportEmail,
+        platformStatus: platform.platformStatus,
+      },
     });
   } catch (error) {
     console.error("Get Public Subscription Plans Error:", error);

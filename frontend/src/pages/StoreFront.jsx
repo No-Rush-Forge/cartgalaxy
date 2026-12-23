@@ -384,7 +384,7 @@ function StoreFront() {
     try {
       const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
-      await axios.post(
+      const response = await axios.post(
         `${backendUrl}/api/cart/${store.store_id}/items`,
         {
           productId: product.id,
@@ -397,19 +397,9 @@ function StoreFront() {
         }
       );
 
-      // Refresh the cart from the database.
-      const cartResponse = await axios.get(
-        `${backendUrl}/api/cart/${store.store_id}`,
-        {
-          headers: {
-            Authorization: `Bearer ${customerToken}`,
-          },
-        }
-      );
-
-      if (cartResponse.data.success) {
-        setCartItems(cartResponse.data.items || []);
-        setCartPricing(cartResponse.data.pricing || null);
+      if (response.data.success) {
+        setCartItems(response.data.items || []);
+        setCartPricing(response.data.pricing || null);
         setCartOpen(true);
       }
     } catch (error) {
@@ -459,18 +449,9 @@ function StoreFront() {
     try {
       const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
-      await axios.patch(
+      const response = await axios.patch(
         `${backendUrl}/api/cart/${store.store_id}/items/${id}`,
         { quantity },
-        {
-          headers: {
-            Authorization: `Bearer ${customerToken}`,
-          },
-        }
-      );
-
-      const response = await axios.get(
-        `${backendUrl}/api/cart/${store.store_id}`,
         {
           headers: {
             Authorization: `Bearer ${customerToken}`,
@@ -518,17 +499,8 @@ function StoreFront() {
     try {
       const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
-      await axios.delete(
+      const response = await axios.delete(
         `${backendUrl}/api/cart/${store.store_id}/items/${id}`,
-        {
-          headers: {
-            Authorization: `Bearer ${customerToken}`,
-          },
-        }
-      );
-
-      const response = await axios.get(
-        `${backendUrl}/api/cart/${store.store_id}`,
         {
           headers: {
             Authorization: `Bearer ${customerToken}`,
@@ -586,6 +558,7 @@ function StoreFront() {
       state: {
         store,
         cartItems,
+        cartPricing,
         storeName: businessName,
       },
     });

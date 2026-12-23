@@ -70,12 +70,18 @@ const StoreInformation = ({
     message: "",
   });
 
-  const { setStoreLogoUrl, getUserPreferences, updateUserPreferences } = useContext(AuthContext);
+  const {
+    setStoreLogoUrl,
+    getUserPreferences,
+    updateUserPreferences,
+    subscription,
+    fetchSubscriptionData,
+  } = useContext(AuthContext);
   const navigate = useNavigate();
 
   const [pushNotifications, setPushNotifications] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
-  const [hasPushAccess, setHasPushAccess] = useState(false);
+  const hasPushAccess = Boolean(subscription?.hasPushNotifications);
 
   useEffect(() => {
     if (!backendUrl || !token) return;
@@ -83,26 +89,18 @@ const StoreInformation = ({
 
     Promise.all([
       getUserPreferences?.().catch(() => null),
-      axios
-        .get(`${backendUrl}/api/subscriptions/me`, {
-          headers: { Authorization: `Bearer ${token}` },
-        })
-        .catch(() => null),
-    ]).then(([prefs, subRes]) => {
+      subscription ? Promise.resolve(subscription) : fetchSubscriptionData?.(),
+    ]).then(([prefs]) => {
       if (!active) return;
       if (prefs) {
         setPushNotifications(Boolean(prefs.push_notifications));
-      }
-      const sub = subRes?.data?.data?.subscription || subRes?.data?.subscription;
-      if (sub) {
-        setHasPushAccess(Boolean(sub.hasPushNotifications));
       }
     });
 
     return () => {
       active = false;
     };
-  }, [backendUrl, token]);
+  }, [backendUrl, token, subscription]);
 
   const handleTogglePush = async (nextVal) => {
     if (pushBusy) return;

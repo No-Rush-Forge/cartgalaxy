@@ -748,9 +748,8 @@ export function Profile() {
               title="Account Information"
               description="Read-only details tied to your account."
             >
-              <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+              <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
                 {[
-                  { label: "User ID", value: user?.user_id },
                   { label: "Role", value: user?.role },
                   {
                     label: "Created Date",
@@ -821,7 +820,7 @@ export function Profile() {
               </Field>
             </SectionCard>
 
-            {/* Language */}
+            {/* Language (hidden until multi-language support is implemented)
             <SectionCard title="Language">
               <Field label="Display Language" className="max-w-xs">
                 <select
@@ -837,6 +836,7 @@ export function Profile() {
                 </select>
               </Field>
             </SectionCard>
+            */}
 
             {/* Danger Zone */}
             <SectionCard

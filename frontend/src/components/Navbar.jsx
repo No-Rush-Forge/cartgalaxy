@@ -18,6 +18,8 @@ const NAV_LINKS = [
 const Navbar = ({ onLogin, onGetStarted }) => {
   const { domainName, user, token, logout, navigate } = useContext(AuthContext);
   const isLoggedIn = Boolean(token && user);
+  const isAdmin = String(user?.role || "").toLowerCase() === "admin";
+  const workspacePath = isAdmin ? "/admin" : "/dashboard";
 
   const { theme, toggleTheme } = useTheme();
   const [scrolled, setScrolled] = useState(false);
@@ -38,7 +40,7 @@ const Navbar = ({ onLogin, onGetStarted }) => {
     >
       <div className="container flex h-16 items-center justify-between gap-3">
         <NavLink
-          to={isLoggedIn ? "/dashboard" : "/"}
+          to={isLoggedIn ? workspacePath : "/"}
           className="flex items-center gap-2 font-display text-lg font-semibold tracking-tight"
         >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-0.5 ring-1 ring-ink/10 dark:ring-paper/15">
@@ -88,7 +90,7 @@ const Navbar = ({ onLogin, onGetStarted }) => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => navigate("/dashboard")}
+                onClick={() => navigate(workspacePath)}
                 className="max-w-[200px] gap-2"
               >
                 <User className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
@@ -182,10 +184,10 @@ const Navbar = ({ onLogin, onGetStarted }) => {
                     <Button
                       onClick={() => {
                         setOpen(false);
-                        navigate("/dashboard");
+                        navigate(workspacePath);
                       }}
                     >
-                      Go to Dashboard
+                      {isAdmin ? "Go to Admin Panel" : "Go to Dashboard"}
                     </Button>
                     <Button
                       variant="outline"

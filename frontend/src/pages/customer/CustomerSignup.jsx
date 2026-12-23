@@ -51,8 +51,14 @@ const CustomerSignup = () => {
       return;
     }
 
-    if (!formData.email.trim() && !formData.phone.trim()) {
-      toast.error("Enter either email or mobile number.");
+    if (!formData.email.trim()) {
+      toast.error("Please enter your email address.");
+      return;
+    }
+
+    const cleanedPhone = formData.phone.trim().replace(/[^\d+]/g, "");
+    if (cleanedPhone && !/^\+?\d{7,15}$/.test(cleanedPhone)) {
+      toast.error("Please enter a valid mobile number.");
       return;
     }
 
@@ -61,7 +67,7 @@ const CustomerSignup = () => {
       return;
     }
 
-    if (formData.email.trim() && step === 1) {
+    if (step === 1) {
       try {
         setLoading(true);
         const result = await sendCustomerRegisterOtp(formData);
@@ -82,7 +88,7 @@ const CustomerSignup = () => {
       return;
     }
 
-    if (formData.email.trim() && step === 2 && !/^\d{6}$/.test(otp.trim())) {
+    if (step === 2 && !/^\d{6}$/.test(otp.trim())) {
       toast.error("Please enter a valid 6-digit verification code.");
       return;
     }
@@ -90,9 +96,7 @@ const CustomerSignup = () => {
     try {
       setLoading(true);
 
-      await registerCustomer(
-        formData.email.trim() ? { ...formData, otp: otp.trim() } : formData
-      );
+      await registerCustomer({ ...formData, otp: otp.trim() });
 
       toast.success("Your account has been created!");
 
@@ -183,27 +187,31 @@ const CustomerSignup = () => {
         )}
 
         {storeName && (
-          <div className="my-5 overflow-hidden rounded-xl border border-teal-500/20 bg-gradient-to-br from-teal-500/10 via-teal-500/5 to-transparent">
-            <div className="flex items-start gap-3 p-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-300">
-                <Store size={20} />
+          <div className="my-5 rounded-2xl border border-teal-500/30 bg-teal-500/[0.06] p-4 dark:border-teal-400/25 dark:bg-teal-400/[0.07]">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-300">
+                <Store size={19} />
               </div>
 
               <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-300">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-teal-600 dark:text-teal-300">
                   Shopping at
                 </p>
-
-                <p className="mt-1 break-words text-sm font-semibold text-foreground">
+                <p className="truncate text-sm font-semibold text-ink dark:text-paper">
                   {storeName}
                 </p>
-
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                  Create one CartGalaxy account and use it everywhere. You can
-                  shop at this store and other CartGalaxy stores without
-                  creating multiple accounts.
-                </p>
               </div>
+            </div>
+
+            <div className="mt-3 flex items-start gap-2 border-t border-teal-500/15 pt-2.5 dark:border-teal-400/15">
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-300" />
+              <p className="text-xs leading-relaxed text-ink/80 dark:text-paper/80">
+                <span className="font-semibold text-ink dark:text-paper">
+                  One account for every store:
+                </span>{" "}
+                Use this same CartGalaxy account to shop here and at any other
+                CartGalaxy store.
+              </p>
             </div>
           </div>
         )}
@@ -228,11 +236,12 @@ const CustomerSignup = () => {
 
               <FormField
                 id="customer-signup-email"
-                label="Email (Optional)"
+                label="Email"
                 icon={Mail}
                 placeholder="Enter your email"
                 value={formData.email}
                 autoComplete="email"
+                helperText="We'll send a 6-digit verification code to this email."
                 onChange={(e) => {
                   setAccountExists(false);
                   setFormData((previous) => ({
@@ -249,6 +258,7 @@ const CustomerSignup = () => {
                 placeholder="Enter your mobile number"
                 value={formData.phone}
                 autoComplete="tel"
+                helperText="Used for delivery updates and WhatsApp orders."
                 onChange={(e) => {
                   setAccountExists(false);
                   setFormData((previous) => ({
@@ -257,10 +267,6 @@ const CustomerSignup = () => {
                   }));
                 }}
               />
-
-              <p className="-mt-3 text-xs text-ink-light dark:text-paper/65">
-                Provide at least one: email address or mobile number.
-              </p>
 
               <PasswordField
                 id="customer-signup-password"
@@ -278,13 +284,8 @@ const CustomerSignup = () => {
                 }
               />
 
-              <SubmitButton
-                loading={loading}
-                loadingLabel={
-                  formData.email.trim() ? "Sending OTP..." : "Creating account..."
-                }
-              >
-                {formData.email.trim() ? "Continue" : "Create account"}
+              <SubmitButton loading={loading} loadingLabel="Sending OTP...">
+                Continue
               </SubmitButton>
             </>
           ) : (

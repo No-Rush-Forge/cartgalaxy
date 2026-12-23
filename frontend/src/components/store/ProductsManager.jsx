@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef } from "react";
+import { useContext, useEffect, useState, useRef } from "react";
+import { AuthContext } from "@/context/AuthContext";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   Search,
@@ -924,23 +925,14 @@ export function ProductsManager({ storeId, backendUrl, token }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const { subscription, fetchSubscriptionData } = useContext(AuthContext);
   const [deletingProductId, setDeletingProductId] = useState(null);
-  const [maxImagesPerProduct, setMaxImagesPerProduct] = useState(3);
+  const maxImagesPerProduct = Number(subscription?.maxImagesPerProduct || 3);
 
   useEffect(() => {
-    if (!backendUrl || !token) return;
-    axios
-      .get(`${backendUrl}/api/subscriptions/me`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      .then(({ data }) => {
-        const sub = data?.data?.subscription || data?.subscription;
-        if (data?.success && sub?.maxImagesPerProduct) {
-          setMaxImagesPerProduct(Number(sub.maxImagesPerProduct));
-        }
-      })
-      .catch(() => {});
-  }, [backendUrl, token]);
+    if (!backendUrl || !token || subscription) return;
+    fetchSubscriptionData?.();
+  }, [backendUrl, token, subscription, fetchSubscriptionData]);
 
   const fetchProducts = async () => {
     if (!storeId || !backendUrl || !token) return;

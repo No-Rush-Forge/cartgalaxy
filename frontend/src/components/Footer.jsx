@@ -21,7 +21,7 @@ const SOCIALS = [
 
 const Footer = () => {
 
-  const {domainName} = useContext(AuthContext)
+  const { domainName } = useContext(AuthContext);
   
 
   return (
