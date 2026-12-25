@@ -1,11 +1,11 @@
-export default function FormField({ id, label, icon: Icon, placeholder, value, onChange, type = "text", autoComplete, helperText }) {
+export default function FormField({ id, label, icon: Icon, placeholder, value, onChange, type = "text", autoComplete, helperText, required = false }) {
   return (
     <div>
       <label
         htmlFor={id}
         className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50"
       >
-        {label}
+        {label} {required && <span className="text-teal-500">*</span>}
       </label>
       <div className="relative">
         {Icon && (

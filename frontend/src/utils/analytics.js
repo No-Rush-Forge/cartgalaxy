@@ -122,9 +122,12 @@ export function trackInternalPageView(pathname) {
     pageType = "marketing";
   } else if (pathname.startsWith("/store/")) {
     pageType = "storefront";
-    storeSlug = decodeURIComponent(
-      pathname.slice("/store/".length).split("/")[0] || ""
-    );
+    const rawSlug = pathname.slice("/store/".length).split("/")[0] || "";
+    try {
+      storeSlug = decodeURIComponent(rawSlug);
+    } catch {
+      storeSlug = rawSlug;
+    }
   }
 
   if (!pageType) return;

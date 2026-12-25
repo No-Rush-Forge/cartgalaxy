@@ -15,6 +15,7 @@ export function CartDrawer({
   onCheckout,
   pricing,
   currency = "INR",
+  isOpen = true,
 }) {
   const hasUnavailableItems = items.some((item) => item.is_available === false);
     const subtotal = Number(pricing?.subtotal || 0);
@@ -178,6 +179,12 @@ const formatPrice = (amount) =>
     </div>
   </div>
 
+  {!isOpen && (
+    <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-300">
+      This store is currently closed and not accepting orders.
+    </p>
+  )}
+
   {hasUnavailableItems && (
     <p className="rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-700 dark:text-red-300">
       Remove unavailable items to proceed to checkout.
@@ -186,7 +193,7 @@ const formatPrice = (amount) =>
 
   <Button
     className="w-full disabled:cursor-not-allowed disabled:opacity-55"
-    disabled={hasUnavailableItems}
+    disabled={hasUnavailableItems || !isOpen}
     onClick={onCheckout}
   >
     Checkout

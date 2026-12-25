@@ -2,6 +2,7 @@ import pool from "../config/db.js";
 import supabase from "../config/supabase.js";
 import { getPlatformSettings } from "../services/platformSettingsService.js";
 import { ensureUserSubscription } from "../services/subscriptionService.js";
+import { isValidUUID } from "../middleware/validateParams.js";
 
 let storeEnhancementsReady = false;
 async function ensureStoreEnhancementColumns() {
@@ -70,10 +71,13 @@ export const getStore = async (req, res) => {
         COALESCE(ss.announcement_enabled, FALSE) AS announcement_enabled,
         ss.announcement_text
       FROM public.stores s
+      INNER JOIN public.users u
+        ON u.user_id = s.owner_user_id
       LEFT JOIN public.store_settings ss
         ON ss.store_id = s.store_id
       WHERE LOWER(TRIM(s.store_slug)) = LOWER(TRIM($1))
         AND s.status = 'Published'
+        AND u.is_active = TRUE
       LIMIT 1
       `,
       [businessName],
@@ -147,10 +151,13 @@ export const getStoreProducts = async (req, res) => {
     // 1. Verify that the store exists and is published.
     const storeResult = await pool.query(
       `
-      SELECT store_id, owner_user_id
-      FROM public.stores
-      WHERE LOWER(TRIM(store_slug)) = LOWER(TRIM($1))
-        AND status = 'Published'
+      SELECT s.store_id, s.owner_user_id
+      FROM public.stores s
+      INNER JOIN public.users u
+        ON u.user_id = s.owner_user_id
+      WHERE LOWER(TRIM(s.store_slug)) = LOWER(TRIM($1))
+        AND s.status = 'Published'
+        AND u.is_active = TRUE
       LIMIT 1
       `,
       [businessName],
@@ -374,6 +381,15 @@ export const createStore = async (req, res) => {
       });
     }
 
+    const cleanSlug = store_slug.trim().toLowerCase();
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSlug) || cleanSlug.length > 80) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Store URL can only contain lowercase letters, numbers, and hyphens (max 80 characters).",
+      });
+    }
+
     await client.query("BEGIN");
 
     const storeResult = await client.query(
@@ -485,6 +501,15 @@ export const updateStore = async (req, res) => {
       });
     }
 
+    const cleanSlug = store_slug.trim().toLowerCase();
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSlug) || cleanSlug.length > 80) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Store URL can only contain lowercase letters, numbers, and hyphens (max 80 characters).",
+      });
+    }
+
     const result = await pool.query(
       `
       UPDATE public.stores
@@ -586,12 +611,15 @@ export const getStoreProduct = async (req, res) => {
       FROM public.products p
       INNER JOIN public.stores s
         ON s.store_id = p.store_id
+      INNER JOIN public.users u
+        ON u.user_id = s.owner_user_id
       LEFT JOIN public.categories c
         ON c.category_id = p.category_id
        AND c.store_id = p.store_id
        AND c.is_active = TRUE
       WHERE LOWER(TRIM(s.store_slug)) = LOWER(TRIM($1))
         AND s.status = 'Published'
+        AND u.is_active = TRUE
         AND p.product_id = $2
         AND p.status = 'Published'
       LIMIT 1
@@ -740,6 +768,30 @@ export const updateStoreSettings = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Invalid store currency.",
+      });
+    }
+
+    if (
+      typeof isOpen !== "boolean" ||
+      typeof deliveryAvailable !== "boolean" ||
+      typeof pickupAvailable !== "boolean"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "isOpen, deliveryAvailable, and pickupAvailable must be booleans.",
+      });
+    }
+
+    const isPlainObject = (val) =>
+      val !== null && typeof val === "object" && !Array.isArray(val);
+
+    if (
+      (hours !== undefined && !isPlainObject(hours)) ||
+      (contact !== undefined && !isPlainObject(contact))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "hours and contact must be JSON objects.",
       });
     }
 
@@ -916,6 +968,12 @@ export const checkStoreSlugAvailability = async (req, res) => {
 
     // Verify ownership when editing an existing store.
     if (storeId) {
+      if (!isValidUUID(storeId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid store ID.",
+        });
+      }
       const ownedStore = await pool.query(
         `SELECT store_id
          FROM public.stores

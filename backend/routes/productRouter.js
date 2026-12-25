@@ -5,8 +5,13 @@ import * as productController from "../controllers/productController.js";
 import authMiddleware from "../middleware/authMiddleware.js";
 
 import productImageUpload from "../middleware/productImageUploadMiddleware.js";
+import { validateUuidParam } from "../middleware/validateParams.js";
 
 const router = express.Router();
+
+["storeId", "productId", "categoryId", "imageId"].forEach((param) =>
+  router.param(param, validateUuidParam(param)),
+);
 
 // ==========================================
 // 1. GET ALL PRODUCTS FOR A STORE

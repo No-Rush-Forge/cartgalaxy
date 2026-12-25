@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Zap, Smartphone, Headphones, Laptop, Music2, Package, Plus } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ export const CATEGORY_ICONS = {
   Audio: Music2,
 };
 
-export function ProductCard({ product, onView, onAddToCart }) {
+export const ProductCard = memo(function ProductCard({ product, onView, onAddToCart }) {
   const Icon = CATEGORY_ICONS[product.category] || Package;
 const productImages = Array.isArray(product.images)
   ? product.images
@@ -31,7 +32,7 @@ const primaryImageUrl =
     : null;
 
   return (
-    <Card className="group flex flex-col overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:border-teal-500/30 hover:shadow-xl hover:shadow-teal-900/10">
+    <Card className="group flex flex-col overflow-hidden bg-white/95 backdrop-blur-none transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-1 hover:border-teal-500/30 hover:shadow-xl hover:shadow-teal-900/10 dark:bg-night-card/95">
       <button
         type="button"
         onClick={() => onView(product)}
@@ -100,4 +101,4 @@ const primaryImageUrl =
       </div>
     </Card>
   );
-}
+});

@@ -72,10 +72,13 @@ const buildCartPayload = async (customerId, storeId, requestedFulfillment) => {
        ss.free_delivery_threshold,
        COALESCE(ss.currency, 'INR') AS currency
      FROM stores s
+     INNER JOIN users u
+       ON u.user_id = s.owner_user_id
      LEFT JOIN store_settings ss
        ON ss.store_id = s.store_id
      WHERE s.store_id = $1
        AND s.status = 'Published'
+       AND u.is_active = TRUE
      LIMIT 1`,
     [storeId]
   );
@@ -317,9 +320,11 @@ export const addCartItem = async (req, res) => {
     }
 
     const productResult = await pool.query(
-      `SELECT p.product_id, p.store_id, p.name, p.price, p.is_available, p.status, s.status AS store_status
+      `SELECT p.product_id, p.store_id, p.name, p.price, p.is_available, p.status,
+              s.status AS store_status, u.is_active AS owner_is_active
        FROM products p
        INNER JOIN stores s ON s.store_id = p.store_id
+       INNER JOIN users u ON u.user_id = s.owner_user_id
        WHERE p.product_id = $1 AND p.store_id = $2
        LIMIT 1`,
       [productId, storeId],
@@ -332,7 +337,10 @@ export const addCartItem = async (req, res) => {
       });
     }
 
-    if (productResult.rows[0].store_status !== "Published") {
+    if (
+      productResult.rows[0].store_status !== "Published" ||
+      !productResult.rows[0].owner_is_active
+    ) {
       return res.status(400).json({
         success: false,
         message: "This store is not currently accepting orders.",

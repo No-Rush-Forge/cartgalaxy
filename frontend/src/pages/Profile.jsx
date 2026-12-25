@@ -22,10 +22,12 @@ const ACCENT_COLORS = [
   { name: "Slate", value: "#64748B" },
 ];
 
-function Field({ label, className = "", children }) {
+function Field({ label, required = false, className = "", children }) {
   return (
     <div className={className}>
-      <label className={labelClass}>{label}</label>
+      <label className={labelClass}>
+        {label} {required && <span className="text-teal-500">*</span>}
+      </label>
       {children}
     </div>
   );
@@ -48,7 +50,6 @@ export function Profile() {
     loading,
   } = useContext(AuthContext);
 
-  console.log(user);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const {
     theme,
@@ -188,9 +189,9 @@ export function Profile() {
       return;
     }
 
-    // Minimum password length
-    if (passwords.next.length < 6) {
-      toast.error("New password must contain at least 6 characters.");
+    // Minimum password length & digit requirement
+    if (passwords.next.length < 8 || !/\d/.test(passwords.next)) {
+      toast.error("New password must be at least 8 characters and include a number.");
       return;
     }
 
@@ -339,6 +340,11 @@ export function Profile() {
   ]);
 
   const handleSaveProfile = async () => {
+    if (!personalInfo.full_name?.trim()) {
+      toast.error("Full name is required.");
+      return;
+    }
+
     await updateProfile({
       full_name: personalInfo.full_name,
       phone: personalInfo.phone,
@@ -466,7 +472,7 @@ export function Profile() {
               }
             >
               <div className="grid gap-5 sm:grid-cols-2">
-                <Field label="Full Name">
+                <Field label="Full Name" required>
                   <input
                     className={inputClass}
                     value={personalInfo?.full_name}
@@ -573,7 +579,7 @@ export function Profile() {
               }
             >
               <div className="grid gap-5 sm:grid-cols-2">
-                <Field label="Current Password" className="sm:col-span-2">
+                <Field label="Current Password" required className="sm:col-span-2">
                   <input
                     type="password"
                     className={inputClass}
@@ -587,7 +593,7 @@ export function Profile() {
                     }
                   />
                 </Field>
-                <Field label="New Password">
+                <Field label="New Password" required>
                   <input
                     type="password"
                     className={inputClass}
@@ -601,7 +607,7 @@ export function Profile() {
                     }
                   />
                 </Field>
-                <Field label="Confirm Password">
+                <Field label="Confirm Password" required>
                   <input
                     type="password"
                     className={inputClass}
@@ -880,7 +886,7 @@ export function Profile() {
                   </p>
 
                   <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">
-                    Enter your current password
+                    Enter your current password <span className="text-teal-500">*</span>
                   </label>
 
                   <input

@@ -28,8 +28,17 @@ import {
   rescanPendingModerationImages,
 } from "../controllers/adminController.js";
 import { getAdminAnalytics } from "../controllers/analyticsController.js";
+import {
+  validateIntParam,
+  validateUuidParam,
+} from "../middleware/validateParams.js";
 
 const router = express.Router();
+
+router.param("userId", validateUuidParam("userId"));
+router.param("storeId", validateUuidParam("storeId"));
+router.param("requestId", validateIntParam("requestId"));
+router.param("logId", validateIntParam("logId"));
 
 // Admin Overview
 router.get("/overview", authMiddleware, adminMiddleware, getAdminOverview);

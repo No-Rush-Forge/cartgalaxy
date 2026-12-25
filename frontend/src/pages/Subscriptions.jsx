@@ -207,6 +207,13 @@ export function Subscriptions() {
   const handleSubmitUtr = async (e) => {
     e.preventDefault();
     if (!paymentSession) return;
+    const cleanUtr = utrNumber.trim().toUpperCase();
+    if (!/^[A-Z0-9]{10,22}$/.test(cleanUtr)) {
+      toast.error(
+        "Please enter a valid 10–22 character UPI UTR / Reference Number."
+      );
+      return;
+    }
     try {
       setSubmittingUtr(true);
       const { data } = await axios.post(
@@ -802,7 +809,7 @@ export function Subscriptions() {
               <div>
                 <div className="mb-1 flex items-center justify-between gap-2">
                   <label className="text-xs font-semibold uppercase tracking-wide text-ink/60 dark:text-paper/60">
-                    12-Digit UPI UTR / Reference Number
+                    12-Digit UPI UTR / Reference Number <span className="text-teal-500">*</span>
                   </label>
                   <button
                     type="button"
@@ -837,8 +844,6 @@ export function Subscriptions() {
                 )}
 
                 <input
-                  required
-                  minLength={10}
                   maxLength={22}
                   value={utrNumber}
                   onChange={(e) => setUtrNumber(e.target.value)}
@@ -849,7 +854,7 @@ export function Subscriptions() {
 
               <Button
                 type="submit"
-                disabled={submittingUtr || utrNumber.trim().length < 10}
+                disabled={submittingUtr}
                 className="w-full disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submittingUtr

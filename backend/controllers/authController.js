@@ -166,6 +166,13 @@ const registerUser = async (req, res) => {
   } catch (error) {
     console.error("Register Error:", error);
 
+    if (error.code === "23505") {
+      return res.status(409).json({
+        success: false,
+        message: "Email is already registered.",
+      });
+    }
+
     return res.status(500).json({
       success: false,
       message: "Internal server error.",
@@ -176,10 +183,15 @@ const registerUser = async (req, res) => {
 // Login
 const loginUser = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
     // Validation
-    if (!email || !password) {
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      !email.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
         message: "Email and Password are required.",
@@ -381,11 +393,12 @@ const resetPassword = async (req, res) => {
 
   if (
     typeof newPassword !== "string" ||
-    newPassword.length < 8
+    newPassword.length < 8 ||
+    !/\d/.test(newPassword)
   ) {
     return res.status(400).json({
       success: false,
-      message: "Password must contain at least 8 characters.",
+      message: "Password must be at least 8 characters and include a number.",
     });
   }
 

@@ -415,8 +415,18 @@ export const AuthContextProvider = ({ children }) => {
     setSubmitError("");
     setResetSent(false);
 
-    if (!forgotEmail.trim()) {
-      setSubmitError("Please enter your email address.");
+    const email = forgotEmail.trim();
+    if (!email) {
+      const msg = "Please enter your email address.";
+      setSubmitError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      const msg = "Please enter a valid email address.";
+      setSubmitError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -892,6 +902,7 @@ GET PROFILE
     setForgotEmail,
 
     resetSent,
+    setResetSent,
     submitError,
     setSubmitError,
     requestPasswordReset,

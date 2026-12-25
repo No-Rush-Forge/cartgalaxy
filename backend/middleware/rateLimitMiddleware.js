@@ -1,4 +1,5 @@
 const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
+const MAX_TRACKED_IPS = 10000;
 
 /**
  * Creates a lightweight in-memory IP rate limiter middleware.
@@ -34,6 +35,10 @@ export function createRateLimiter({
     const existing = hits.get(ip);
 
     if (!existing || now >= existing.resetAt) {
+      if (!existing && hits.size >= MAX_TRACKED_IPS) {
+        const oldestKey = hits.keys().next().value;
+        if (oldestKey !== undefined) hits.delete(oldestKey);
+      }
       hits.set(ip, { count: 1, resetAt: now + windowMs });
       return next();
     }

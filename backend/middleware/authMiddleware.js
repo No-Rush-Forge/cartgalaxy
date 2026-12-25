@@ -30,6 +30,13 @@ const authMiddleware = async (req, res, next) => {
     // Verify JWT
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
+    if (decoded?.token_type === "customer" || !decoded?.user_id) {
+      return res.status(403).json({
+        success: false,
+        message: "Merchant or admin authentication required.",
+      });
+    }
+
     // Check current user status from database
     const result = await pool.query(
       `

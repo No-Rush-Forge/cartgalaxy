@@ -29,21 +29,25 @@ export default function ResetPassword() {
     setSubmitError("");
 
     if (!token) {
-      setSubmitError(
-        "Invalid or missing password reset link. Please request a new link."
-      );
+      const msg =
+        "Invalid or missing password reset link. Please request a new link.";
+      setSubmitError(msg);
+      toast.error(msg);
       return;
     }
 
-    if (newPassword.length < 8) {
-      setSubmitError(
-        "Password must contain at least 8 characters."
-      );
+    if (newPassword.length < 8 || !/\d/.test(newPassword)) {
+      const msg =
+        "Password must be at least 8 characters and include a number.";
+      setSubmitError(msg);
+      toast.error(msg);
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setSubmitError("Passwords do not match.");
+      const msg = "Passwords do not match.";
+      setSubmitError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -111,7 +115,7 @@ export default function ResetPassword() {
               htmlFor="new-password"
               className="mb-2 block text-sm font-medium"
             >
-              New Password
+              New Password <span className="text-teal-500">*</span>
             </label>
 
             <input
@@ -121,8 +125,6 @@ export default function ResetPassword() {
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Enter new password"
               autoComplete="new-password"
-              minLength={8}
-              required
               className="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-3 outline-none focus:border-teal-600"
             />
           </div>
@@ -132,7 +134,7 @@ export default function ResetPassword() {
               htmlFor="confirm-password"
               className="mb-2 block text-sm font-medium"
             >
-              Confirm New Password
+              Confirm New Password <span className="text-teal-500">*</span>
             </label>
 
             <input
@@ -142,8 +144,6 @@ export default function ResetPassword() {
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Confirm new password"
               autoComplete="new-password"
-              minLength={8}
-              required
               className="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-3 outline-none focus:border-teal-600"
             />
           </div>

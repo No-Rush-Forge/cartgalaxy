@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Mail, Lock, Store, ShieldCheck } from "lucide-react";
 import toast from "react-hot-toast";
@@ -29,6 +29,16 @@ const CustomerLogin = () => {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (location.state?.passwordResetSuccess) {
+      toast.success("Password reset successful. Please log in with your new password.");
+      navigate(location.pathname, {
+        replace: true,
+        state: { ...location.state, passwordResetSuccess: false },
+      });
+    }
+  }, [location.pathname, location.state, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -110,6 +120,7 @@ const CustomerLogin = () => {
           <FormField
             id="customer-login-identifier"
             label="Email or Mobile Number"
+            required
             icon={Mail}
             placeholder="Enter your email or mobile number"
             value={identifier}
@@ -120,6 +131,7 @@ const CustomerLogin = () => {
           <PasswordField
             id="customer-login-password"
             label="Password"
+            required
             icon={Lock}
             placeholder="Enter your password"
             value={password}
