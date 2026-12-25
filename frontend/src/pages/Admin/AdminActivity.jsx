@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useState } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
-import { Search, RefreshCw, X } from "lucide-react";
+import { Search, RefreshCw, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { AdminActivityList } from "@/components/admin/AdminActivityList";
 import { AuthContext } from "@/context/AuthContext";
@@ -21,10 +21,14 @@ const TYPE_OPTIONS = [
   { value: "moderation", label: "Image Safety" },
 ];
 
+const PAGE_SIZE = 15;
+
 export function AdminActivity() {
   const { token, backendUrl } = useContext(AuthContext);
 
   const [items, setItems] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [typeFilter, setTypeFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -33,6 +37,7 @@ export function AdminActivity() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(search.trim());
+      setPage(1);
     }, 300);
     return () => clearTimeout(timer);
   }, [search]);
@@ -41,11 +46,13 @@ export function AdminActivity() {
     if (!token) return;
     try {
       setLoading(true);
+      const offset = (page - 1) * PAGE_SIZE;
       const { data } = await axios.get(`${backendUrl}/api/admin/activity`, {
         params: {
           type: typeFilter !== "all" ? typeFilter : undefined,
           search: debouncedSearch || undefined,
-          limit: 60,
+          limit: PAGE_SIZE,
+          offset,
         },
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -58,6 +65,7 @@ export function AdminActivity() {
             : "",
         }));
         setItems(formatted);
+        setTotal(Number(data.pagination?.total ?? formatted.length));
       }
     } catch (error) {
       toast.error(
@@ -66,13 +74,16 @@ export function AdminActivity() {
     } finally {
       setLoading(false);
     }
-  }, [backendUrl, debouncedSearch, token, typeFilter]);
+  }, [backendUrl, debouncedSearch, page, token, typeFilter]);
 
   useEffect(() => {
     fetchActivity();
   }, [fetchActivity]);
 
   const hasFilters = typeFilter !== "all" || search.trim() !== "";
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const startItem = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const endItem = Math.min(total, (page - 1) * PAGE_SIZE + items.length);
 
   return (
     <AdminLayout
@@ -94,7 +105,10 @@ export function AdminActivity() {
           <select
             className={selectClass}
             value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
+            onChange={(e) => {
+              setTypeFilter(e.target.value);
+              setPage(1);
+            }}
           >
             {TYPE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -118,13 +132,18 @@ export function AdminActivity() {
 
         <div className="mt-3 flex min-h-[24px] items-center justify-between border-t border-dashed border-ink/8 pt-2.5 text-xs dark:border-paper/10">
           <span className="text-ink-light dark:text-paper/55">
-            {loading ? "Loading..." : `${items.length} event(s) shown`}
+            {loading
+              ? "Loading..."
+              : total === 0
+                ? "0 events"
+                : `Showing ${startItem}–${endItem} of ${total} event(s)`}
           </span>
           <button
             type="button"
             onClick={() => {
               setSearch("");
               setTypeFilter("all");
+              setPage(1);
             }}
             disabled={!hasFilters}
             className={`inline-flex items-center gap-1 font-semibold text-teal-600 transition hover:text-teal-700 dark:text-teal-300 dark:hover:text-teal-200 ${
@@ -140,10 +159,40 @@ export function AdminActivity() {
       <AdminActivityList
         items={items}
         title="Platform Activity"
+        scrollable
         emptyMessage={
           loading
             ? "Loading platform activity..."
             : "No activity matches your filters."
+        }
+        footer={
+          totalPages > 1 ? (
+            <div className="mt-5 flex items-center justify-between border-t border-dashed border-ink/10 pt-4 text-xs dark:border-paper/10">
+              <span className="text-ink-light dark:text-paper/60">
+                Page {page} of {totalPages}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={page <= 1 || loading}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 rounded-xl border border-ink/10 px-3 py-1.5 font-semibold text-ink/75 transition hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-45 dark:border-paper/15 dark:text-paper/75 dark:hover:bg-paper/10"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={page >= totalPages || loading}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex items-center gap-1 rounded-xl border border-ink/10 px-3 py-1.5 font-semibold text-ink/75 transition hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-45 dark:border-paper/15 dark:text-paper/75 dark:hover:bg-paper/10"
+                >
+                  Next
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          ) : null
         }
       />
     </AdminLayout>

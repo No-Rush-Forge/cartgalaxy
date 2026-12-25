@@ -22,6 +22,8 @@ export function AdminActivityList({
   items = [],
   title = "Recent Activity",
   emptyMessage = "No platform activity recorded yet.",
+  scrollable = false,
+  footer = null,
 }) {
   return (
     <Card className="p-6">
@@ -31,7 +33,11 @@ export function AdminActivityList({
           {emptyMessage}
         </p>
       ) : (
-        <ol className="mt-5">
+        <ol
+          className={`mt-5 ${
+            scrollable ? "max-h-[480px] overflow-y-auto pr-2" : ""
+          }`}
+        >
         {items.map((item, i) => {
           const Icon = ICONS[item.type] || CircleDot;
           const isLast = i === items.length - 1;
@@ -53,6 +59,7 @@ export function AdminActivityList({
         })}
         </ol>
       )}
+      {footer}
     </Card>
   );
 }

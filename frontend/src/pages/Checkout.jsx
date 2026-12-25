@@ -133,8 +133,12 @@ const Checkout = () => {
             onClick={() =>
               navigate("/customer/login", {
                 state: {
-                  from: location.pathname,
-                  storeName,
+                  from: store?.store_slug
+                    ? `/store/${encodeURIComponent(store.store_slug)}`
+                    : storeName
+                      ? `/store/${encodeURIComponent(storeName)}`
+                      : "/",
+                  storeName: store?.business_name || storeName || "",
                 },
               })
             }
@@ -171,6 +175,28 @@ const Checkout = () => {
     store.delivery_enabled ?? store.deliveryAvailable ?? true;
 
   const pickupEnabled = store.pickup_enabled ?? store.pickupAvailable ?? true;
+
+  if (store.is_open === false || (!deliveryEnabled && !pickupEnabled)) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-paper p-6 text-center dark:bg-night">
+        <ShoppingBag className="mb-4 h-10 w-10 text-ink/40 dark:text-paper/40" />
+        <h1 className="text-xl font-semibold text-ink dark:text-paper">
+          {store.is_open === false ? "Store is currently closed" : "Store not accepting orders"}
+        </h1>
+        <p className="mt-2 text-sm text-ink-light dark:text-paper/60">
+          {store.is_open === false
+            ? "This store is currently closed and not accepting orders."
+            : "This store is currently not accepting delivery or pickup orders."}
+        </p>
+        <button
+          onClick={() => navigate(-1)}
+          className="mt-6 rounded-xl bg-ink px-6 py-3 text-sm font-semibold text-white dark:bg-paper dark:text-ink"
+        >
+          Back to Store
+        </button>
+      </div>
+    );
+  }
 
   const paymentMethods = Array.isArray(store.payment_methods)
     ? store.payment_methods
@@ -533,7 +559,7 @@ Please acknowledge my order. Thank you!
               onClick={() =>
                 navigate(
                   `/store/${encodeURIComponent(
-                    storeName || store.business_name || "",
+                    store.store_slug || storeName || store.business_name || "",
                   )}`,
                 )
               }
@@ -611,12 +637,11 @@ return (
 
                 <div className="sm:col-span-2">
                   <label className="mb-1.5 block text-sm text-ink dark:text-paper">
-                    Phone number *
+                    Phone number <span className="text-teal-500">*</span>
                   </label>
                   <input
                     value={phone}
                     onChange={(event) => setPhone(event.target.value)}
-                    required
                     className="w-full rounded-xl border border-ink/10 bg-transparent px-4 py-3 text-sm text-ink outline-none focus:border-teal-500 dark:border-paper/15 dark:text-paper"
                     placeholder="Enter your phone number"
                   />
@@ -712,13 +737,12 @@ return (
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
                   <div className="sm:col-span-2">
                     <label className="mb-1.5 block text-sm text-ink dark:text-paper">
-                      Address *
+                      Address <span className="text-teal-500">*</span>
                     </label>
                     <textarea
                       value={address}
                       onChange={(event) => setAddress(event.target.value)}
                       rows={2}
-                      required
                       className="w-full rounded-xl border border-ink/10 bg-transparent px-4 py-3 text-sm text-ink outline-none focus:border-teal-500 dark:border-paper/15 dark:text-paper"
                       placeholder="House number, street, area"
                     />
@@ -726,48 +750,44 @@ return (
 
                   <div>
                     <label className="mb-1.5 block text-sm text-ink dark:text-paper">
-                      City *
+                      City <span className="text-teal-500">*</span>
                     </label>
                     <input
                       value={city}
                       onChange={(event) => setCity(event.target.value)}
-                      required
                       className="w-full rounded-xl border border-ink/10 bg-transparent px-4 py-3 text-sm text-ink outline-none focus:border-teal-500 dark:border-paper/15 dark:text-paper"
                     />
                   </div>
 
                   <div>
                     <label className="mb-1.5 block text-sm text-ink dark:text-paper">
-                      State *
+                      State <span className="text-teal-500">*</span>
                     </label>
                     <input
                       value={state}
                       onChange={(event) => setState(event.target.value)}
-                      required
                       className="w-full rounded-xl border border-ink/10 bg-transparent px-4 py-3 text-sm text-ink outline-none focus:border-teal-500 dark:border-paper/15 dark:text-paper"
                     />
                   </div>
 
                   <div>
                     <label className="mb-1.5 block text-sm text-ink dark:text-paper">
-                      Postal code *
+                      Postal code <span className="text-teal-500">*</span>
                     </label>
                     <input
                       value={postalCode}
                       onChange={(event) => setPostalCode(event.target.value)}
-                      required
                       className="w-full rounded-xl border border-ink/10 bg-transparent px-4 py-3 text-sm text-ink outline-none focus:border-teal-500 dark:border-paper/15 dark:text-paper"
                     />
                   </div>
 
                   <div>
                     <label className="mb-1.5 block text-sm text-ink dark:text-paper">
-                      Country *
+                      Country <span className="text-teal-500">*</span>
                     </label>
                     <input
                       value={country}
                       onChange={(event) => setCountry(event.target.value)}
-                      required
                       className="w-full rounded-xl border border-ink/10 bg-transparent px-4 py-3 text-sm text-ink outline-none focus:border-teal-500 dark:border-paper/15 dark:text-paper"
                     />
                   </div>
@@ -777,7 +797,7 @@ return (
 
             <section className="rounded-2xl border border-ink/10 bg-white p-5 dark:border-paper/10 dark:bg-night sm:p-6">
               <h2 className="text-lg font-semibold text-ink dark:text-paper">
-                Payment method
+                Payment method <span className="text-teal-500">*</span>
               </h2>
 
               {paymentMethods.length > 0 ? (

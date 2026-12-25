@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
 import toast from "react-hot-toast";
@@ -347,10 +347,15 @@ function StoreFront() {
     });
   };
 
-  const openDetails = (product) => {
+  const openDetails = useCallback((product) => {
     setSelectedProduct(product);
     setDetailsOpen(true);
-  };
+  }, []);
+
+  const addToCartRef = useRef(null);
+  const stableAddToCart = useCallback((product, quantity = 1) => {
+    return addToCartRef.current?.(product, quantity);
+  }, []);
 
 
   const addToCart = async (product, quantity = 1) => {
@@ -413,6 +418,8 @@ function StoreFront() {
     }
   };
 
+
+  addToCartRef.current = addToCart;
 
   // Restore pending cart item after customer login/signup.
   useEffect(() => {
@@ -547,6 +554,11 @@ function StoreFront() {
       return;
     }
 
+    if (store?.is_open === false) {
+      toast.error("This store is currently closed and not accepting orders.");
+      return;
+    }
+
     if (cartItems.some((item) => item.is_available === false)) {
       toast.error(
         "Please remove unavailable items from your cart before checking out."
@@ -641,6 +653,7 @@ function StoreFront() {
             navigate("/customer/login", {
               state: {
                 from: routerLocation.pathname + routerLocation.search,
+                storeName: store?.business_name || "",
               },
             });
             return;
@@ -782,7 +795,7 @@ function StoreFront() {
             </p>
           </div>
 
-          <div className="mt-3">
+          <div className="sticky top-16 z-30 -mx-5 mt-3 bg-paper/95 px-5 py-1 backdrop-blur-sm dark:bg-night/95">
             <CategoryList
               categories={categories}
               activeCategory={activeCategory}
@@ -790,11 +803,11 @@ function StoreFront() {
             />
           </div>
 
-          <div className="mt-5">
+          <div className="mt-5 min-h-[320px]">
             <ProductGrid
               products={filteredProducts}
               onView={openDetails}
-              onAddToCart={addToCart}
+              onAddToCart={stableAddToCart}
             />
           </div>
         </div>
@@ -883,6 +896,7 @@ function StoreFront() {
         onCheckout={handleCheckout}
         pricing={cartPricing}
         currency={cartPricing?.currency || store.currency || "INR"}
+        isOpen={store.is_open !== false}
       />
     </div>
   );

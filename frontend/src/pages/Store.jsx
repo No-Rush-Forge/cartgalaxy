@@ -201,6 +201,10 @@ const StoreManagementPage = () => {
       );
 
       setStoreStatus(settings.status);
+      setStore((prev) =>
+        prev ? { ...prev, aboutBusiness: settings.about || "" } : prev
+      );
+      refreshMyStores({ force: true });
 
       await fetchStoreSettings(storeId, { silent: true });
 
@@ -373,6 +377,10 @@ const StoreManagementPage = () => {
                   token={token}
                   onSave={handleSaveStore}
                   onCancel={() => fetchMyStore(true)}
+                  onLogoUploaded={(url) => {
+                    setStore((prev) => (prev ? { ...prev, logoUrl: url } : prev));
+                    refreshMyStores({ force: true });
+                  }}
                 />
               )
             )}
@@ -415,6 +423,11 @@ const StoreManagementPage = () => {
                   token={token}
                   initialSettings={storeSettings}
                   onSave={handleSaveStoreSettings}
+                  onBannerUploaded={(url) =>
+                    setStoreSettings((prev) =>
+                      prev ? { ...prev, banner_image_url: url } : prev
+                    )
+                  }
                   onStatusChange={(nextSettings, nextStatus) =>
                     handleSaveStoreSettings(
                       nextSettings,

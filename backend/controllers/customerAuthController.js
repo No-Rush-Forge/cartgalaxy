@@ -234,9 +234,14 @@ export const registerCustomer = async (req, res) => {
 // CUSTOMER LOGIN
 export const loginCustomer = async (req, res) => {
   try {
-    const { identifier, password } = req.body;
+    const { identifier, password } = req.body || {};
 
-    if (!identifier?.trim() || !password) {
+    if (
+      typeof identifier !== "string" ||
+      typeof password !== "string" ||
+      !identifier.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
         message: "Email/mobile number and password are required.",

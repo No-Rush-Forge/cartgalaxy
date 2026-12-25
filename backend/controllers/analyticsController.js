@@ -351,6 +351,19 @@ export const getStoreOwnerAnalytics = async (req, res) => {
       });
     }
 
+    const requestedStoreId = String(req.query.storeId || "").trim();
+    if (
+      requestedStoreId &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        requestedStoreId
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid storeId.",
+      });
+    }
+
     const storeRes = await pool.query(
       `SELECT
          s.store_id,
@@ -361,9 +374,10 @@ export const getStoreOwnerAnalytics = async (req, res) => {
        FROM public.stores s
        LEFT JOIN public.store_settings ss ON ss.store_id = s.store_id
        WHERE s.owner_user_id = $1
+         AND ($2::uuid IS NULL OR s.store_id = $2::uuid)
        ORDER BY s.created_at ASC
        LIMIT 1`,
-      [ownerUserId]
+      [ownerUserId, requestedStoreId || null]
     );
 
     if (storeRes.rows.length === 0) {

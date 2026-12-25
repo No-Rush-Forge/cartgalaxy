@@ -519,7 +519,7 @@ function ProductModal({
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50">
-                Product Name
+                Product Name <span className="text-teal-500">*</span>
               </label>
               <input
                 className={inputClass}
@@ -532,7 +532,7 @@ function ProductModal({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50">
-                  Selling Price
+                  Selling Price <span className="text-teal-500">*</span>
                 </label>
                 <input
                   className={inputClass}
@@ -556,7 +556,7 @@ function ProductModal({
               </div>
               <div className="sm:col-span-2">
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50">
-                  Category
+                  Category <span className="text-teal-500">*</span>
                 </label>
                 <select
                   className={inputClass}
@@ -833,7 +833,7 @@ function CategoryManagementModal({
                 <div className="mt-4 space-y-4">
                   <div>
                     <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50">
-                      Category Name
+                      Category Name <span className="text-teal-500">*</span>
                     </label>
 
                     <input
@@ -1184,7 +1184,14 @@ export function ProductsManager({ storeId, backendUrl, token }) {
       return false;
     }
 
-    if (!draft.price || Number(draft.price) < 0) {
+    const numericPrice = Number(draft.price);
+    if (
+      draft.price === "" ||
+      draft.price === null ||
+      draft.price === undefined ||
+      Number.isNaN(numericPrice) ||
+      numericPrice < 0
+    ) {
       toast.error("Please enter a valid product price.");
       return false;
     }
@@ -1244,7 +1251,16 @@ export function ProductsManager({ storeId, backendUrl, token }) {
       return false;
     }
 
-    if (!draft.name.trim() || !draft.price || !draft.category_id) {
+    const numericPrice = Number(draft.price);
+    if (
+      !draft.name.trim() ||
+      draft.price === "" ||
+      draft.price === null ||
+      draft.price === undefined ||
+      Number.isNaN(numericPrice) ||
+      numericPrice < 0 ||
+      !draft.category_id
+    ) {
       toast.error("Please fill all required fields");
       return false;
     }
@@ -1431,6 +1447,14 @@ export function ProductsManager({ storeId, backendUrl, token }) {
 
     const newStatus =
       product.status === "Published" ? "Draft" : "Published";
+
+    if (
+      newStatus === "Published" &&
+      (!Array.isArray(product.images) || product.images.length === 0)
+    ) {
+      toast.error("Please upload at least one product image before publishing.");
+      return;
+    }
 
     try {
       const response = await axios.put(

@@ -2,6 +2,7 @@ import { randomBytes } from "crypto";
 import pool from "../config/db.js";
 import { sendPushToUser } from "../services/pushNotificationService.js";
 import { ensureUserSubscription } from "../services/subscriptionService.js";
+import { getPlatformSettings } from "../services/platformSettingsService.js";
 
 // =====================================================
 // COMMON HELPERS
@@ -44,6 +45,16 @@ const getOwnerUserId = (req) => {
 // =====================================================
 
 export const placeOrder = async (req, res) => {
+  const platformSettings = await getPlatformSettings();
+  if (platformSettings.maintenanceMode) {
+    return res.status(503).json({
+      success: false,
+      maintenanceMode: true,
+      message:
+        "Storefronts are temporarily offline for scheduled maintenance. Please check back soon.",
+    });
+  }
+
   const storeId = req.params.storeId;
   const customerId = req.customer?.customer_id;
 
@@ -125,17 +136,21 @@ export const placeOrder = async (req, res) => {
           s.owner_user_id,
           s.business_name,
           s.status,
+          COALESCE(ss.is_open, TRUE) AS is_open,
           COALESCE(ss.delivery_enabled, FALSE) AS delivery_enabled,
           COALESCE(ss.pickup_enabled, TRUE) AS pickup_enabled,
           COALESCE(ss.delivery_charge, 0) AS delivery_charge,
-ss.free_delivery_threshold,
-COALESCE(ss.currency, 'INR') AS currency,
+          ss.free_delivery_threshold,
+          COALESCE(ss.currency, 'INR') AS currency,
           COALESCE(ss.payment_methods, ARRAY[]::text[]) AS payment_methods
        FROM stores s
+       INNER JOIN users u
+          ON u.user_id = s.owner_user_id
        LEFT JOIN store_settings ss
           ON ss.store_id = s.store_id
        WHERE s.store_id = $1
          AND s.status = 'Published'
+         AND u.is_active = TRUE
        FOR SHARE OF s`,
       [storeId],
     );
@@ -151,6 +166,16 @@ COALESCE(ss.currency, 'INR') AS currency,
     }
 
     const store = storeResult.rows[0];
+
+    if (!store.is_open) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
+      return res.status(400).json({
+        success: false,
+        message: "This store is currently closed and not accepting orders.",
+      });
+    }
 
     if (fulfillment === "delivery" && !store.delivery_enabled) {
       await client.query("ROLLBACK");
@@ -423,10 +448,10 @@ const totalCents = subtotalCents + deliveryChargeCents;
         `UPDATE customers
          SET
            delivery_address = $1,
-           delivery_city = $2,
-           delivery_state = $3,
-           delivery_postal_code = $4,
-           delivery_country = $5,
+           delivery_city = COALESCE(NULLIF($2, ''), delivery_city),
+           delivery_state = COALESCE(NULLIF($3, ''), delivery_state),
+           delivery_postal_code = COALESCE(NULLIF($4, ''), delivery_postal_code),
+           delivery_country = COALESCE(NULLIF($5, ''), delivery_country),
            updated_at = NOW()
          WHERE customer_id = $6`,
         [
