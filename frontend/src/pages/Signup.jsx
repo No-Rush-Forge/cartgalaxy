@@ -75,6 +75,7 @@ export function Signup() {
             <FormField
               id="signup-name"
               label="Full Name"
+              required
               icon={User}
               placeholder="Enter your full name"
               value={signupData.fullName}
@@ -87,6 +88,7 @@ export function Signup() {
             <FormField
               id="signup-email"
               label="Email"
+              required
               icon={Mail}
               placeholder="Enter your email"
               value={signupData.email}
@@ -99,6 +101,7 @@ export function Signup() {
             <PasswordField
               id="signup-password"
               label="Password"
+              required
               icon={Lock}
               placeholder="Create a password"
               value={signupData.password}
@@ -131,7 +134,7 @@ export function Signup() {
                 className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50"
               >
                 <ShieldCheck className="h-3.5 w-3.5 text-teal-600 dark:text-teal-300" />
-                6-Digit Verification Code
+                6-Digit Verification Code <span className="text-teal-500">*</span>
               </label>
 
               <input

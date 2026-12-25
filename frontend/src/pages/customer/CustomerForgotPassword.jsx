@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
+import toast from "react-hot-toast";
 
 import { Card } from "@/components/ui/card";
 import AuthShell from "@/components/auth/AuthShell";
@@ -38,7 +39,16 @@ const CustomerForgotPassword = () => {
     setMessage("");
 
     if (!email.trim()) {
-      setError("Please enter your email address.");
+      const msg = "Please enter your email address.";
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      const msg = "Please enter a valid email address.";
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -74,7 +84,9 @@ const CustomerForgotPassword = () => {
     setMessage("");
 
     if (!/^\d{6}$/.test(otp)) {
-      setError("Please enter a valid 6-digit OTP.");
+      const msg = "Please enter a valid 6-digit OTP.";
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -115,17 +127,23 @@ const CustomerForgotPassword = () => {
     setMessage("");
 
     if (newPassword.length < 8) {
-      setError("Password must contain at least 8 characters.");
+      const msg = "Password must contain at least 8 characters.";
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setError("Passwords do not match.");
+      const msg = "Passwords do not match.";
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
     if (!resetToken) {
-      setError("Your password reset session is invalid. Please start again.");
+      const msg = "Your password reset session is invalid. Please start again.";
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -208,7 +226,7 @@ const CustomerForgotPassword = () => {
           <form onSubmit={handleRequestOtp} className="mt-6 space-y-5">
             <div>
               <label className="mb-2 block text-sm font-medium">
-                Registered Email Address
+                Registered Email Address <span className="text-teal-500">*</span>
               </label>
 
               <input
@@ -217,7 +235,6 @@ const CustomerForgotPassword = () => {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your registered email"
                 autoComplete="email"
-                required
                 className="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-3 outline-none focus:border-teal-600"
               />
             </div>
@@ -241,7 +258,7 @@ const CustomerForgotPassword = () => {
 
             <div>
               <label className="mb-2 block text-sm font-medium">
-                Enter OTP
+                Enter OTP <span className="text-teal-500">*</span>
               </label>
 
               <input
@@ -254,7 +271,6 @@ const CustomerForgotPassword = () => {
                   setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
                 }
                 placeholder="Enter 6-digit OTP"
-                required
                 className="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-3 text-center text-lg tracking-[0.35em] outline-none focus:border-teal-600 sm:text-xl sm:tracking-[0.5em]"
               />
             </div>
@@ -286,7 +302,7 @@ const CustomerForgotPassword = () => {
           <form onSubmit={handleResetPassword} className="mt-6 space-y-5">
             <div>
               <label className="mb-2 block text-sm font-medium">
-                New Password
+                New Password <span className="text-teal-500">*</span>
               </label>
 
               <input
@@ -295,15 +311,13 @@ const CustomerForgotPassword = () => {
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Enter new password"
                 autoComplete="new-password"
-                required
-                minLength={8}
                 className="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-3 outline-none focus:border-teal-600"
               />
             </div>
 
             <div>
               <label className="mb-2 block text-sm font-medium">
-                Confirm New Password
+                Confirm New Password <span className="text-teal-500">*</span>
               </label>
 
               <input
@@ -312,8 +326,6 @@ const CustomerForgotPassword = () => {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Confirm new password"
                 autoComplete="new-password"
-                required
-                minLength={8}
                 className="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-3 outline-none focus:border-teal-600"
               />
             </div>

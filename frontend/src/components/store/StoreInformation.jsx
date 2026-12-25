@@ -61,6 +61,7 @@ const StoreInformation = ({
   token,
   onSave,
   onCancel,
+  onLogoUploaded,
 }) => {
   const [form, setForm] = useState({ ...EMPTY_STORE, ...(store || {}) });
   const [copied, setCopied] = useState(false);
@@ -217,6 +218,7 @@ const StoreInformation = ({
 
       setLogoPreview(result.data.url);
       setStoreLogoUrl(result.data.url);
+      onLogoUploaded?.(result.data.url);
 
       toast.success("Store logo uploaded successfully.");
     } catch (error) {
@@ -313,7 +315,7 @@ const StoreInformation = ({
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [form.customUrl, backendUrl, token, storeId]);
+  }, [form.customUrl, store?.customUrl, backendUrl, token, storeId]);
 
   // Generate the actual public storefront URL.
   const storeSlug = String(form.customUrl || "").trim();
@@ -532,7 +534,7 @@ const StoreInformation = ({
                 placeholder="e.g. Meera's Home Store"
               />
             </Field>
-            <Field label="Business Category" required>
+            <Field label="Business Category">
               <input
                 className={inputClass}
                 value={form.businessCategory}
@@ -540,7 +542,7 @@ const StoreInformation = ({
                 placeholder="e.g. Home Decor"
               />
             </Field>
-            <Field label="Business Phone / WhatsApp Number" required>
+            <Field label="Business Phone / WhatsApp Number">
               <input
                 className={inputClass}
                 value={form.businessPhone}
@@ -675,7 +677,7 @@ const StoreInformation = ({
           <CardDescription>Choose a short, memorable link for your store.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <Field label="Custom Store URL">
+          <Field label="Custom Store URL" required>
             <input
               className={inputClass}
               value={form.customUrl}
@@ -790,7 +792,16 @@ const StoreInformation = ({
       <div className="flex flex-wrap gap-3">
         <Button
           onClick={() => {
+            if (!form.businessName?.trim()) {
+              toast.error("Business name is required.");
+              return;
+            }
+
             const currentSlug = String(form.customUrl || "").trim().toLowerCase();
+            if (!currentSlug) {
+              toast.error("Custom Store URL is required.");
+              return;
+            }
             const savedSlug = String(store?.customUrl || "").trim().toLowerCase();
             const isSavedUnchanged = Boolean(storeId && currentSlug && currentSlug === savedSlug);
 

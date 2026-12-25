@@ -4,8 +4,12 @@ import * as storeController from "../controllers/storeController.js";
 import { getStoreOwnerAnalytics } from "../controllers/analyticsController.js";
 import validate from "../middleware/validate.js";
 import authMiddleware from "../middleware/authMiddleware.js";
+import { validateUuidParam } from "../middleware/validateParams.js";
 
 const router = express.Router();
+
+router.param("storeId", validateUuidParam("storeId"));
+router.param("productId", validateUuidParam("productId"));
 
 router.get(
   "/slug-availability",

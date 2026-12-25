@@ -67,6 +67,7 @@ function SettingsCard({ title, description, children }) {
 export function StoreSettings({
   onSave,
   onStatusChange,
+  onBannerUploaded,
   initialSettings,
   storeId,
   backendUrl,
@@ -204,6 +205,7 @@ deliveryNotes:
       );
 
       setBannerImage(response.data.data.url);
+      onBannerUploaded?.(response.data.data.url);
 
       toast.success("Banner uploaded successfully.");
     } catch (error) {
@@ -482,7 +484,7 @@ deliveryNotes:
           />
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Delivery Charge">
+          <Field label="Delivery Charge *">
   <input
     type="number"
     min="0"
@@ -554,7 +556,20 @@ deliveryNotes:
       </SettingsCard>
 
       <div className="flex justify-end">
-        <Button onClick={() => onSave?.(settings)}>
+        <Button
+          onClick={() => {
+            const charge = Number(settings.deliveryCharge);
+            if (
+              settings.deliveryCharge === "" ||
+              !Number.isFinite(charge) ||
+              charge < 0
+            ) {
+              toast.error("Please enter a valid delivery charge (0 or more).");
+              return;
+            }
+            onSave?.(settings);
+          }}
+        >
           Save Delivery, Currency &amp; Payments
         </Button>
       </div>

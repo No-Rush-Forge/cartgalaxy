@@ -286,10 +286,58 @@ async function deleteFlaggedAsset(logRow) {
       [String(logRow.store_id), logRow.storage_path]
     );
   } else if (logRow.upload_type === "product_image") {
-    await pool.query(
-      `DELETE FROM product_images WHERE storage_path = $1`,
+    const deletedRes = await pool.query(
+      `DELETE FROM product_images
+       WHERE storage_path = $1
+       RETURNING product_id, is_primary`,
       [logRow.storage_path]
     );
+    const deletedImg = deletedRes.rows[0];
+    if (deletedImg?.product_id) {
+      if (deletedImg.is_primary) {
+        const nextRes = await pool.query(
+          `SELECT image_id
+           FROM product_images
+           WHERE product_id = $1
+           ORDER BY display_order ASC, created_at ASC
+           LIMIT 1`,
+          [deletedImg.product_id]
+        );
+        if (nextRes.rows.length > 0) {
+          await pool.query(
+            `UPDATE product_images SET is_primary = TRUE WHERE image_id = $1`,
+            [nextRes.rows[0].image_id]
+          );
+        }
+      }
+      await pool.query(
+        `WITH ordered_images AS (
+           SELECT image_id,
+                  ROW_NUMBER() OVER (ORDER BY display_order ASC, created_at ASC) - 1 AS new_order
+           FROM product_images
+           WHERE product_id = $1
+         )
+         UPDATE product_images pi
+         SET display_order = oi.new_order
+         FROM ordered_images oi
+         WHERE pi.image_id = oi.image_id`,
+        [deletedImg.product_id]
+      );
+      const remainingRes = await pool.query(
+        `SELECT COUNT(*)::INTEGER AS total
+         FROM product_images
+         WHERE product_id = $1`,
+        [deletedImg.product_id]
+      );
+      if ((remainingRes.rows[0]?.total || 0) === 0) {
+        await pool.query(
+          `UPDATE products
+           SET status = 'Draft', updated_at = NOW()
+           WHERE product_id = $1 AND status = 'Published'`,
+          [deletedImg.product_id]
+        );
+      }
+    }
   }
 }
 
@@ -735,7 +783,8 @@ const getAdminActivity = async (req, res) => {
 
     const typeFilter = String(req.query.type || "all").trim().toLowerCase();
     const search = String(req.query.search || "").trim();
-    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 150);
+    const limit = Math.min(Math.max(Number(req.query.limit) || 15, 1), 100);
+    const offset = Math.max(Number(req.query.offset) || 0, 0);
 
     const conditions = [];
     const values = [];
@@ -754,7 +803,9 @@ const getAdminActivity = async (req, res) => {
     const whereClause =
       conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-    values.push(limit);
+    values.push(limit, offset);
+    const limitIdx = values.length - 1;
+    const offsetIdx = values.length;
 
     const result = await pool.query(
       `
@@ -809,19 +860,29 @@ const getAdminActivity = async (req, res) => {
           created_at
         FROM image_moderation_logs
       )
-      SELECT id, type, title, description, created_at
+      SELECT id, type, title, description, created_at,
+             COUNT(*) OVER()::INTEGER AS total_count
       FROM all_events
       ${whereClause}
       ORDER BY created_at DESC
-      LIMIT $${values.length}
+      LIMIT $${limitIdx} OFFSET $${offsetIdx}
       `,
       values
     );
 
+    const total = result.rows[0]?.total_count || 0;
+    const rows = result.rows.map(({ total_count, ...rest }) => rest);
+
     return res.status(200).json({
       success: true,
       message: "Platform activity retrieved successfully.",
-      data: result.rows,
+      data: rows,
+      pagination: {
+        total,
+        limit,
+        offset,
+        hasMore: offset + rows.length < total,
+      },
     });
   } catch (error) {
     console.error("Get Admin Activity Error:", error);
@@ -1464,6 +1525,14 @@ const markExpiryReminderSent = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Subscription expiry timestamp is required.",
+      });
+    }
+
+    const parsedExpiry = new Date(expiresAt);
+    if (Number.isNaN(parsedExpiry.getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid subscription expiry timestamp.",
       });
     }
 

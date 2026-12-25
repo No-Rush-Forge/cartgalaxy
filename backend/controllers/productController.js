@@ -4,6 +4,7 @@ import supabase from "../config/supabase.js";
 import { processProductImage } from "../utils/productImageUtils.js";
 import { recordModerationLog } from "../services/imageModerationService.js";
 import { ensureUserSubscription } from "../services/subscriptionService.js";
+import { isValidUUID } from "../middleware/validateParams.js";
 
 const BUCKET_NAME = "product-images";
 const MAX_IMAGES_PER_PRODUCT = 3;
@@ -107,6 +108,10 @@ const verifyStoreOwnership = async (storeId, userId) => {
 const verifyCategory = async (categoryId, storeId) => {
   if (!categoryId) {
     return true;
+  }
+
+  if (!isValidUUID(categoryId)) {
+    return false;
   }
 
   const result = await pool.query(
@@ -352,6 +357,13 @@ export const createProduct = async (req, res) => {
       });
     }
 
+    if (status === "Published" && files.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Please upload at least one product image before publishing.",
+      });
+    }
+
     if (files.length > MAX_IMAGES_PER_PRODUCT) {
       return res.status(400).json({
         success: false,
@@ -417,6 +429,29 @@ export const createProduct = async (req, res) => {
     const slug = `${baseSlug}-${randomUUID().slice(0, 8)}`;
 
     await client.query("BEGIN");
+
+    await client.query(
+      `SELECT user_id FROM users WHERE user_id = $1 FOR UPDATE`,
+      [userId],
+    );
+
+    const lockedProductCountRes = await client.query(
+      `SELECT COUNT(*)::INTEGER AS total
+       FROM products p
+       INNER JOIN stores s ON s.store_id = p.store_id
+       WHERE s.owner_user_id = $1`,
+      [userId],
+    );
+    if ((lockedProductCountRes.rows[0]?.total || 0) >= subscription.effectiveProductLimit) {
+      await client.query("ROLLBACK");
+      return res.status(403).json({
+        success: false,
+        message:
+          subscription.isFreeForever || subscription.isExpired
+            ? `You have reached the Free Forever limit of ${subscription.effectiveProductLimit} products. Claim the 30-day Free Plan or upgrade in Subscriptions to add more.`
+            : `You have reached your plan limit of ${subscription.effectiveProductLimit} products. Upgrade your plan in Subscriptions to add more.`,
+      });
+    }
 
     const productResult = await client.query(
       `
@@ -556,6 +591,12 @@ export const getProducts = async (req, res) => {
     }
 
     if (category_id) {
+      if (!isValidUUID(category_id)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid category_id.",
+        });
+      }
       values.push(category_id);
       conditions.push(`p.category_id = $${values.length}`);
     }
@@ -1227,56 +1268,120 @@ export const updateProduct = async (req, res) => {
       });
     }
 
-    if (updatedStatus === "Published" && existing.status !== "Published") {
-      const publishedCountRes = await pool.query(
+    if (updatedStatus === "Published") {
+      const imageCountRes = await pool.query(
         `SELECT COUNT(*)::INTEGER AS total
-         FROM products p
-         INNER JOIN stores s ON s.store_id = p.store_id
-         WHERE s.owner_user_id = $1
-           AND p.status = 'Published'`,
-        [userId],
+         FROM product_images
+         WHERE product_id = $1 AND store_id = $2`,
+        [productId, storeId],
       );
-      const publishedCount = publishedCountRes.rows[0]?.total || 0;
-      if (publishedCount >= subscription.effectiveProductLimit) {
-        return res.status(403).json({
+      if ((imageCountRes.rows[0]?.total || 0) === 0) {
+        return res.status(400).json({
           success: false,
-          message: `You can only have up to ${subscription.effectiveProductLimit} published products on your current plan. Upgrade in Subscriptions to publish more.`,
+          message: "Please upload at least one product image before publishing.",
         });
       }
     }
 
-    const result = await pool.query(
-      `
-      UPDATE products
-      SET
-        name = $1,
-        description = $2,
-        category_id = $3,
-        sku = $4,
-        price = $5,
-        original_price = $6,
-        is_available = $7,
-        status = $8,
-        updated_at = NOW()
-      WHERE product_id = $9
-        AND store_id = $10
-      RETURNING *
-      `,
-      [
-        updatedName,
-        description !== undefined ? description : existing.description,
-        category_id !== undefined ? category_id || null : existing.category_id,
-        sku !== undefined ? sku.trim() || null : existing.sku,
-        updatedPrice,
-        updatedOriginalPrice,
-        is_available !== undefined
-          ? is_available === true || is_available === "true"
-          : existing.is_available,
-        updatedStatus,
-        productId,
-        storeId,
-      ],
-    );
+    let result;
+    if (updatedStatus === "Published" && existing.status !== "Published") {
+      const txClient = await pool.connect();
+      try {
+        await txClient.query("BEGIN");
+        await txClient.query(
+          `SELECT user_id FROM users WHERE user_id = $1 FOR UPDATE`,
+          [userId],
+        );
+        const publishedCountRes = await txClient.query(
+          `SELECT COUNT(*)::INTEGER AS total
+           FROM products p
+           INNER JOIN stores s ON s.store_id = p.store_id
+           WHERE s.owner_user_id = $1
+             AND p.status = 'Published'`,
+          [userId],
+        );
+        const publishedCount = publishedCountRes.rows[0]?.total || 0;
+        if (publishedCount >= subscription.effectiveProductLimit) {
+          await txClient.query("ROLLBACK");
+          return res.status(403).json({
+            success: false,
+            message: `You can only have up to ${subscription.effectiveProductLimit} published products on your current plan. Upgrade in Subscriptions to publish more.`,
+          });
+        }
+
+        result = await txClient.query(
+          `
+          UPDATE products
+          SET
+            name = $1,
+            description = $2,
+            category_id = $3,
+            sku = $4,
+            price = $5,
+            original_price = $6,
+            is_available = $7,
+            status = $8,
+            updated_at = NOW()
+          WHERE product_id = $9
+            AND store_id = $10
+          RETURNING *
+          `,
+          [
+            updatedName,
+            description !== undefined ? description : existing.description,
+            category_id !== undefined ? category_id || null : existing.category_id,
+            sku !== undefined ? sku.trim() || null : existing.sku,
+            updatedPrice,
+            updatedOriginalPrice,
+            is_available !== undefined
+              ? is_available === true || is_available === "true"
+              : existing.is_available,
+            updatedStatus,
+            productId,
+            storeId,
+          ],
+        );
+        await txClient.query("COMMIT");
+      } catch (txErr) {
+        await txClient.query("ROLLBACK").catch(() => {});
+        throw txErr;
+      } finally {
+        txClient.release();
+      }
+    } else {
+      result = await pool.query(
+        `
+        UPDATE products
+        SET
+          name = $1,
+          description = $2,
+          category_id = $3,
+          sku = $4,
+          price = $5,
+          original_price = $6,
+          is_available = $7,
+          status = $8,
+          updated_at = NOW()
+        WHERE product_id = $9
+          AND store_id = $10
+        RETURNING *
+        `,
+        [
+          updatedName,
+          description !== undefined ? description : existing.description,
+          category_id !== undefined ? category_id || null : existing.category_id,
+          sku !== undefined ? sku.trim() || null : existing.sku,
+          updatedPrice,
+          updatedOriginalPrice,
+          is_available !== undefined
+            ? is_available === true || is_available === "true"
+            : existing.is_available,
+          updatedStatus,
+          productId,
+          storeId,
+        ],
+      );
+    }
 
     const images = await getProductImages(productId);
 
@@ -1463,12 +1568,31 @@ export const addProductImages = async (req, res) => {
 
     await client.query("BEGIN");
 
+    await client.query(
+      `SELECT product_id FROM products WHERE product_id = $1 AND store_id = $2 FOR UPDATE`,
+      [productId, storeId],
+    );
+
+    const lockedCountResult = await client.query(
+      `SELECT COUNT(*)::INTEGER AS total FROM product_images WHERE product_id = $1`,
+      [productId],
+    );
+    const lockedImageCount = lockedCountResult.rows[0].total;
+
+    if (lockedImageCount + files.length > maxAllowedImages) {
+      const limitErr = new Error(
+        `You can upload up to ${maxAllowedImages} image${maxAllowedImages === 1 ? "" : "s"} per product on your current plan. Upgrade in Subscriptions to upload up to 3 images per product.`,
+      );
+      limitErr.statusCode = 403;
+      throw limitErr;
+    }
+
     await saveImageMetadata(
       client,
       images,
       storeId,
       productId,
-      existingImageCount,
+      lockedImageCount,
     );
 
     await client.query("COMMIT");
@@ -1511,6 +1635,8 @@ export const addProductImages = async (req, res) => {
 // 7. DELETE ONE PRODUCT IMAGE
 // ==================================================
 export const deleteProductImage = async (req, res) => {
+  const client = await pool.connect();
+
   try {
     const { storeId, productId, imageId } = req.params;
     const userId = req.user.user_id;
@@ -1524,10 +1650,14 @@ export const deleteProductImage = async (req, res) => {
       });
     }
 
-    const subscription = await ensureUserSubscription(userId);
-    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
+    await client.query("BEGIN");
 
-    const imageResult = await pool.query(
+    await client.query(
+      `SELECT product_id FROM products WHERE product_id = $1 AND store_id = $2 FOR UPDATE`,
+      [productId, storeId],
+    );
+
+    const imageResult = await client.query(
       `
       SELECT *
       FROM product_images
@@ -1540,6 +1670,7 @@ export const deleteProductImage = async (req, res) => {
     );
 
     if (imageResult.rows.length === 0) {
+      await client.query("ROLLBACK");
       return res.status(404).json({
         success: false,
         message: "Product image not found.",
@@ -1548,37 +1679,19 @@ export const deleteProductImage = async (req, res) => {
 
     const image = imageResult.rows[0];
 
-    // Delete the actual image from Supabase Storage first
-    const { error: storageError } = await supabase.storage
-      .from(image.bucket_name)
-      .remove([image.storage_path]);
-
-    if (storageError) {
-      console.error(
-        "Delete Product Image Storage Error:",
-        storageError.message,
-      );
-
-      return res.status(500).json({
-        success: false,
-        message: "Unable to delete image from storage. Please try again.",
-      });
-    }
-
-    // Delete image metadata only after Storage deletion succeeds
-    await pool.query(
+    await client.query(
       `
-  DELETE FROM product_images
-  WHERE image_id = $1
-    AND product_id = $2
-    AND store_id = $3
-  `,
+      DELETE FROM product_images
+      WHERE image_id = $1
+        AND product_id = $2
+        AND store_id = $3
+      `,
       [imageId, productId, storeId],
     );
 
-    // If the deleted image was primary, select the next image.
+    // If the deleted image was primary, promote the next image.
     if (image.is_primary) {
-      const nextImage = await pool.query(
+      const nextImage = await client.query(
         `
         SELECT image_id
         FROM product_images
@@ -1591,7 +1704,7 @@ export const deleteProductImage = async (req, res) => {
       );
 
       if (nextImage.rows.length > 0) {
-        await pool.query(
+        await client.query(
           `
           UPDATE product_images
           SET is_primary = TRUE
@@ -1603,40 +1716,78 @@ export const deleteProductImage = async (req, res) => {
     }
 
     // Normalize display_order after deletion
-    await pool.query(
+    await client.query(
       `
-  WITH ordered_images AS (
-    SELECT
-      image_id,
-      ROW_NUMBER() OVER (
-        ORDER BY display_order ASC, created_at ASC
-      ) - 1 AS new_display_order
-    FROM product_images
-    WHERE product_id = $1
-      AND store_id = $2
-  )
-  UPDATE product_images AS pi
-  SET display_order = oi.new_display_order
-  FROM ordered_images AS oi
-  WHERE pi.image_id = oi.image_id
-  `,
+      WITH ordered_images AS (
+        SELECT
+          image_id,
+          ROW_NUMBER() OVER (
+            ORDER BY display_order ASC, created_at ASC
+          ) - 1 AS new_display_order
+        FROM product_images
+        WHERE product_id = $1
+          AND store_id = $2
+      )
+      UPDATE product_images AS pi
+      SET display_order = oi.new_display_order
+      FROM ordered_images AS oi
+      WHERE pi.image_id = oi.image_id
+      `,
       [productId, storeId],
     );
+
+    const remainingCheck = await client.query(
+      `SELECT COUNT(*)::INTEGER AS total
+       FROM product_images
+       WHERE product_id = $1 AND store_id = $2`,
+      [productId, storeId],
+    );
+    let movedToDraft = false;
+    if ((remainingCheck.rows[0]?.total || 0) === 0) {
+      const draftRes = await client.query(
+        `UPDATE products
+         SET status = 'Draft', updated_at = NOW()
+         WHERE product_id = $1 AND store_id = $2 AND status = 'Published'
+         RETURNING product_id`,
+        [productId, storeId],
+      );
+      movedToDraft = draftRes.rows.length > 0;
+    }
+
+    await client.query("COMMIT");
+
+    // Delete from Supabase Storage after DB transaction succeeds
+    const { error: storageError } = await supabase.storage
+      .from(image.bucket_name)
+      .remove([image.storage_path]);
+
+    if (storageError) {
+      console.error(
+        "Delete Product Image Storage Error:",
+        storageError.message,
+      );
+    }
 
     const remainingImages = await getProductImages(productId);
 
     return res.status(200).json({
       success: true,
-      message: "Product image deleted successfully.",
+      movedToDraft,
+      message: movedToDraft
+        ? "Product image deleted. Product moved to Draft because it has no images."
+        : "Product image deleted successfully.",
       images: remainingImages,
     });
   } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
     console.error("Delete Product Image Error:", error);
 
     return res.status(500).json({
       success: false,
       message: "Failed to delete product image.",
     });
+  } finally {
+    client.release();
   }
 };
 
@@ -1861,63 +2012,5 @@ export const reorderProductImages = async (req, res) => {
     });
   } finally {
     client.release();
-  }
-};
-
-// ==================================================
-// 9. PUBLIC: GET A PUBLISHED STORE PRODUCT
-// ==================================================
-export const getStoreProduct = async (req, res) => {
-  try {
-    const { businessName, productId } = req.params;
-
-    const productResult = await pool.query(
-      `
-      SELECT
-        p.*,
-        c.name AS category_name,
-        s.store_id,
-        s.store_name,
-        s.store_slug
-      FROM products p
-      INNER JOIN stores s
-        ON s.store_id = p.store_id
-      LEFT JOIN categories c
-        ON c.category_id = p.category_id
-       AND c.store_id = p.store_id
-      WHERE s.store_slug = $1
-        AND s.status = 'Published'
-        AND p.product_id = $2
-        AND p.status = 'Published'
-      LIMIT 1
-      `,
-      [businessName, productId],
-    );
-
-    if (productResult.rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "Product not found.",
-      });
-    }
-
-    const product = productResult.rows[0];
-
-    const images = await getProductImages(product.product_id);
-
-    return res.status(200).json({
-      success: true,
-      product: {
-        ...product,
-        images,
-      },
-    });
-  } catch (error) {
-    console.error("Public Store Product Error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Failed to retrieve store product.",
-    });
   }
 };

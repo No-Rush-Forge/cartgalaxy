@@ -142,7 +142,7 @@ const Sidebar = ({ onNavigate }) => {
         ))}
 
         {/* Admin Navigation - Only visible to admins */}
-        {user?.role === "admin" && (
+        {String(user?.role || "").toLowerCase() === "admin" && (
           <NavLink
             to="/admin"
             onClick={onNavigate}

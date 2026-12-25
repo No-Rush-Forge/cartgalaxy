@@ -777,21 +777,6 @@ export async function claimFreeTrialPlan(userId) {
     throw err;
   }
 
-  const emailHash = await getUserEmailHash(uid);
-  if (emailHash) {
-    const emailClaimCheck = await pool.query(
-      `SELECT 1 FROM claimed_free_trial_emails WHERE email_hash = $1 LIMIT 1`,
-      [emailHash]
-    );
-    if (emailClaimCheck.rows.length > 0) {
-      const err = new Error(
-        "This email has already been used to claim the one-time 30-day Free Plan."
-      );
-      err.statusCode = 409;
-      throw err;
-    }
-  }
-
   if (!current.isFreeForever && !current.isExpired && Number(current.amount_inr) > 0) {
     const err = new Error(
       "You already have an active paid plan."
@@ -800,43 +785,92 @@ export async function claimFreeTrialPlan(userId) {
     throw err;
   }
 
-  const trialRes = await pool.query(
-    `SELECT * FROM subscription_plans WHERE plan_id = 'free-trial' LIMIT 1`
-  );
-  const trial =
-    trialRes.rows.length > 0
-      ? formatPlanRow(trialRes.rows[0])
-      : SUBSCRIPTION_PLANS["free-trial"];
+  const emailHash = await getUserEmailHash(uid);
+  const client = await pool.connect();
 
-  const durationDays = Number(trial.durationDays || 30);
-  const productLimit = Number(trial.productLimit || 50);
+  try {
+    await client.query("BEGIN");
 
-  const updated = await pool.query(
-    `UPDATE user_subscriptions
-     SET plan_id = $1,
-         plan_name = $2,
-         amount_inr = 0,
-         product_limit = $3,
-         status = 'active',
-         has_claimed_free_trial = TRUE,
-         starts_at = NOW(),
-         expires_at = NOW() + ($4 || ' days')::INTERVAL,
-         updated_at = NOW()
-     WHERE user_id = $5
-     RETURNING *`,
-    [trial.id, trial.name, productLimit, durationDays, uid]
-  );
-
-  if (emailHash) {
-    await pool.query(
-      `INSERT INTO claimed_free_trial_emails (email_hash)
-       VALUES ($1)
-       ON CONFLICT (email_hash) DO NOTHING`,
-      [emailHash]
+    const lockRes = await client.query(
+      `SELECT * FROM user_subscriptions WHERE user_id = $1 FOR UPDATE`,
+      [uid]
     );
-  }
+    const lockedSub = lockRes.rows[0];
+    if (!lockedSub || lockedSub.has_claimed_free_trial || lockedSub.plan_id === "free-trial") {
+      const err = new Error(
+        "You have already claimed your one-time 30-day Free Plan."
+      );
+      err.statusCode = 409;
+      throw err;
+    }
 
-  return formatSubscriptionState(updated.rows[0]);
+    if (emailHash) {
+      const emailClaimCheck = await client.query(
+        `SELECT 1 FROM claimed_free_trial_emails WHERE email_hash = $1 LIMIT 1`,
+        [emailHash]
+      );
+      if (emailClaimCheck.rows.length > 0) {
+        const err = new Error(
+          "This email has already been used to claim the one-time 30-day Free Plan."
+        );
+        err.statusCode = 409;
+        throw err;
+      }
+    }
+
+    const trialRes = await client.query(
+      `SELECT * FROM subscription_plans WHERE plan_id = 'free-trial' LIMIT 1`
+    );
+    const trial =
+      trialRes.rows.length > 0
+        ? formatPlanRow(trialRes.rows[0])
+        : SUBSCRIPTION_PLANS["free-trial"];
+
+    const durationDays = Number(trial.durationDays || 30);
+    const productLimit = Number(trial.productLimit || 50);
+
+    const updated = await client.query(
+      `UPDATE user_subscriptions
+       SET plan_id = $1,
+           plan_name = $2,
+           amount_inr = 0,
+           product_limit = $3,
+           status = 'active',
+           has_claimed_free_trial = TRUE,
+           starts_at = NOW(),
+           expires_at = NOW() + ($4 || ' days')::INTERVAL,
+           updated_at = NOW()
+       WHERE user_id = $5
+         AND has_claimed_free_trial = FALSE
+       RETURNING *`,
+      [trial.id, trial.name, productLimit, durationDays, uid]
+    );
+
+    if (updated.rows.length === 0) {
+      const err = new Error(
+        "You have already claimed your one-time 30-day Free Plan."
+      );
+      err.statusCode = 409;
+      throw err;
+    }
+
+    if (emailHash) {
+      await client.query(
+        `INSERT INTO claimed_free_trial_emails (email_hash)
+         VALUES ($1)
+         ON CONFLICT (email_hash) DO NOTHING`,
+        [emailHash]
+      );
+    }
+
+    await client.query("COMMIT");
+    return formatSubscriptionState(updated.rows[0]);
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 export async function initiatePlanPayment(userId, planId) {
@@ -950,70 +984,93 @@ export async function submitPlanUtr(
     throw err;
   }
 
-  const reqResult = await pool.query(
-    `SELECT *
-     FROM subscription_payment_requests
-     WHERE request_id = $1 AND user_id = $2
-     LIMIT 1`,
-    [requestId, uid]
-  );
-
-  if (reqResult.rows.length === 0) {
-    const err = new Error("Payment session not found.");
-    err.statusCode = 404;
-    throw err;
-  }
-
-  const paymentReq = reqResult.rows[0];
-
-  if (paymentReq.status !== "awaiting_utr") {
-    const err = new Error(
-      "This payment session has already been submitted or closed."
-    );
+  const parsedRequestId = Number(requestId);
+  if (!Number.isInteger(parsedRequestId) || parsedRequestId <= 0 || parsedRequestId > 2147483647) {
+    const err = new Error("Invalid payment request ID.");
     err.statusCode = 400;
     throw err;
   }
 
-  if (new Date(paymentReq.expires_at).getTime() <= Date.now()) {
-    await pool.query(
-      `UPDATE subscription_payment_requests SET status = 'expired' WHERE request_id = $1`,
-      [paymentReq.request_id]
-    );
-    const err = new Error(
-      "This payment session expired. Please start a new payment session."
-    );
-    err.statusCode = 400;
-    throw err;
-  }
-
-  const expectedHash = signPaymentIntegrity({
-    userId: uid,
-    referenceCode: paymentReq.reference_code,
-    upiId: paymentReq.upi_id,
-    amountInr: paymentReq.amount_inr,
-  });
-
-  if (
-    !verifyPaymentIntegrity(expectedHash, paymentReq.integrity_hash) ||
-    (integrityHash && !verifyPaymentIntegrity(expectedHash, integrityHash))
-  ) {
-    const err = new Error("Payment session integrity verification failed.");
-    err.statusCode = 400;
-    throw err;
-  }
+  const client = await pool.connect();
 
   try {
-    const updated = await pool.query(
+    await client.query("BEGIN");
+
+    const reqResult = await client.query(
+      `SELECT *
+       FROM subscription_payment_requests
+       WHERE request_id = $1 AND user_id = $2
+       FOR UPDATE`,
+      [parsedRequestId, uid]
+    );
+
+    if (reqResult.rows.length === 0) {
+      const err = new Error("Payment session not found.");
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const paymentReq = reqResult.rows[0];
+
+    if (paymentReq.status !== "awaiting_utr") {
+      const err = new Error(
+        "This payment session has already been submitted or closed."
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (new Date(paymentReq.expires_at).getTime() <= Date.now()) {
+      await client.query(
+        `UPDATE subscription_payment_requests SET status = 'expired' WHERE request_id = $1`,
+        [paymentReq.request_id]
+      );
+      await client.query("COMMIT");
+      const err = new Error(
+        "This payment session expired. Please start a new payment session."
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const expectedHash = signPaymentIntegrity({
+      userId: uid,
+      referenceCode: paymentReq.reference_code,
+      upiId: paymentReq.upi_id,
+      amountInr: paymentReq.amount_inr,
+    });
+
+    if (
+      !verifyPaymentIntegrity(expectedHash, paymentReq.integrity_hash) ||
+      (integrityHash && !verifyPaymentIntegrity(expectedHash, integrityHash))
+    ) {
+      const err = new Error("Payment session integrity verification failed.");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const updated = await client.query(
       `UPDATE subscription_payment_requests
        SET utr_number = $1,
            status = 'pending_verification'
        WHERE request_id = $2
+         AND status = 'awaiting_utr'
        RETURNING request_id, reference_code, plan_id, plan_name, amount_inr, utr_number, status, created_at`,
       [cleanUtr, paymentReq.request_id]
     );
 
+    if (updated.rows.length === 0) {
+      const err = new Error(
+        "This payment session has already been submitted or closed."
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
+    await client.query("COMMIT");
     return updated.rows[0];
   } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
     if (err.code === "23505") {
       const dupErr = new Error(
         "This UTR / Transaction Reference has already been submitted."
@@ -1022,5 +1079,7 @@ export async function submitPlanUtr(
       throw dupErr;
     }
     throw err;
+  } finally {
+    client.release();
   }
 }

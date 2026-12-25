@@ -147,7 +147,7 @@ const CustomerAddress = () => {
           <form onSubmit={handleSaveAddress} className="mt-6 space-y-4">
             <div>
               <label className="mb-2 block text-sm font-medium text-ink dark:text-paper">
-                Street Address
+                Street Address <span className="text-teal-500">*</span>
               </label>
 
               <textarea
@@ -155,7 +155,6 @@ const CustomerAddress = () => {
                 onChange={(e) => setDeliveryAddress(e.target.value)}
                 placeholder="Enter your house number, street and area"
                 rows={3}
-                required
                 className="w-full rounded-xl border border-ink/10 bg-paper px-4 py-3 text-sm text-ink outline-none transition focus:border-teal-500 dark:border-paper/10 dark:bg-night dark:text-paper"
               />
             </div>
@@ -163,7 +162,7 @@ const CustomerAddress = () => {
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-2 block text-sm font-medium text-ink dark:text-paper">
-                  City
+                  City <span className="text-teal-500">*</span>
                 </label>
 
                 <input
@@ -171,14 +170,13 @@ const CustomerAddress = () => {
                   value={deliveryCity}
                   onChange={(e) => setDeliveryCity(e.target.value)}
                   placeholder="Enter city"
-                  required
                   className="w-full rounded-xl border border-ink/10 bg-paper px-4 py-3 text-sm text-ink outline-none transition focus:border-teal-500 dark:border-paper/10 dark:bg-night dark:text-paper"
                 />
               </div>
 
               <div>
                 <label className="mb-2 block text-sm font-medium text-ink dark:text-paper">
-                  State
+                  State <span className="text-teal-500">*</span>
                 </label>
 
                 <input
@@ -186,14 +184,13 @@ const CustomerAddress = () => {
                   value={deliveryState}
                   onChange={(e) => setDeliveryState(e.target.value)}
                   placeholder="Enter state"
-                  required
                   className="w-full rounded-xl border border-ink/10 bg-paper px-4 py-3 text-sm text-ink outline-none transition focus:border-teal-500 dark:border-paper/10 dark:bg-night dark:text-paper"
                 />
               </div>
 
               <div>
                 <label className="mb-2 block text-sm font-medium text-ink dark:text-paper">
-                  Postal Code
+                  Postal Code <span className="text-teal-500">*</span>
                 </label>
 
                 <input
@@ -201,14 +198,13 @@ const CustomerAddress = () => {
                   value={deliveryPostalCode}
                   onChange={(e) => setDeliveryPostalCode(e.target.value)}
                   placeholder="Enter postal code"
-                  required
                   className="w-full rounded-xl border border-ink/10 bg-paper px-4 py-3 text-sm text-ink outline-none transition focus:border-teal-500 dark:border-paper/10 dark:bg-night dark:text-paper"
                 />
               </div>
 
               <div>
                 <label className="mb-2 block text-sm font-medium text-ink dark:text-paper">
-                  Country
+                  Country <span className="text-teal-500">*</span>
                 </label>
 
                 <input
@@ -216,7 +212,6 @@ const CustomerAddress = () => {
                   value={deliveryCountry}
                   onChange={(e) => setDeliveryCountry(e.target.value)}
                   placeholder="Enter country"
-                  required
                   className="w-full rounded-xl border border-ink/10 bg-paper px-4 py-3 text-sm text-ink outline-none transition focus:border-teal-500 dark:border-paper/10 dark:bg-night dark:text-paper"
                 />
               </div>

@@ -15,7 +15,7 @@ const AdminRoute = ({ children }) => {
   }
 
   // User is not admin
-  if (user.role !== "admin") {
+  if (String(user.role || "").toLowerCase() !== "admin") {
     return <Navigate to="/dashboard" replace />;
   }
 

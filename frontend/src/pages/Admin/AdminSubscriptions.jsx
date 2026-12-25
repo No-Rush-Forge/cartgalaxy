@@ -161,13 +161,8 @@ export function AdminSubscriptions() {
 
   useEffect(() => {
     fetchSubscriptions();
-  }, [fetchSubscriptions]);
-
-  useEffect(() => {
-    if (activeTab === "expiring") {
-      fetchExpiringUsers();
-    }
-  }, [activeTab, fetchExpiringUsers]);
+    fetchExpiringUsers();
+  }, [fetchSubscriptions, fetchExpiringUsers]);
 
   const handleApprove = async (requestId) => {
     try {

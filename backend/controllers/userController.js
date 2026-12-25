@@ -136,6 +136,27 @@ const updateProfile = async (req, res) => {
       });
     }
 
+    let normalizedDob = null;
+    if (date_of_birth !== undefined && date_of_birth !== null && String(date_of_birth).trim() !== "") {
+      const dobStr = String(date_of_birth).trim();
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dobStr);
+      const parsedDob = match ? new Date(`${dobStr}T00:00:00Z`) : null;
+      if (
+        !match ||
+        !parsedDob ||
+        Number.isNaN(parsedDob.getTime()) ||
+        parsedDob.getUTCFullYear() !== Number(match[1]) ||
+        parsedDob.getUTCMonth() + 1 !== Number(match[2]) ||
+        parsedDob.getUTCDate() !== Number(match[3])
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Please enter a valid date of birth (YYYY-MM-DD).",
+        });
+      }
+      normalizedDob = dobStr;
+    }
+
     const result = await pool.query(
       `
       UPDATE users
@@ -166,7 +187,7 @@ const updateProfile = async (req, res) => {
       [
         full_name.trim(),
         phone || null,
-        date_of_birth || null,
+        normalizedDob,
         gender || null,
         req.user.user_id,
       ],
@@ -643,10 +664,10 @@ const sendPasswordChangeOtp = async (req, res) => {
       });
     }
 
-    if (newPassword.length < 6) {
+    if (newPassword.length < 8 || !/\d/.test(newPassword)) {
       return res.status(400).json({
         success: false,
-        message: "New password must be at least 6 characters.",
+        message: "New password must be at least 8 characters and include a number.",
       });
     }
 
@@ -709,19 +730,24 @@ CHANGE PASSWORD
 */
 const changePassword = async (req, res) => {
   try {
-    const { currentPassword, newPassword, otp } = req.body;
+    const { currentPassword, newPassword, otp } = req.body || {};
 
-    if (!currentPassword || !newPassword) {
+    if (
+      typeof currentPassword !== "string" ||
+      typeof newPassword !== "string" ||
+      !currentPassword ||
+      !newPassword
+    ) {
       return res.status(400).json({
         success: false,
         message: "Current password and new password are required.",
       });
     }
 
-    if (newPassword.length < 6) {
+    if (newPassword.length < 8 || !/\d/.test(newPassword)) {
       return res.status(400).json({
         success: false,
-        message: "New password must be at least 6 characters.",
+        message: "New password must be at least 8 characters and include a number.",
       });
     }
 
@@ -932,6 +958,28 @@ export const updateUserPreferences = async (req, res) => {
         success: false,
         message: "Invalid accent color.",
       });
+    }
+
+    const allowedThemes = ["light", "dark", "system"];
+    if (theme_mode !== undefined && !allowedThemes.includes(theme_mode)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid theme mode.",
+      });
+    }
+
+    const boolFlags = [
+      ["email_notifications", email_notifications],
+      ["push_notifications", push_notifications],
+      ["marketing_notifications", marketing_notifications],
+    ];
+    for (const [name, val] of boolFlags) {
+      if (val !== undefined && typeof val !== "boolean") {
+        return res.status(400).json({
+          success: false,
+          message: `${name} must be a boolean.`,
+        });
+      }
     }
 
     const result = await pool.query(

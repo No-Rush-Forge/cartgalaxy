@@ -9,12 +9,20 @@ import PasswordField from "@/components/auth/PasswordField";
 import SubmitButton from "@/components/auth/SubmitButton";
 
 export function Login() {
-  const { loginData, setLoginData, submitError, loading, login, navigate } =
-    useContext(AuthContext);
+  const {
+    loginData,
+    setLoginData,
+    setSubmitError,
+    submitError,
+    loading,
+    login,
+    navigate,
+  } = useContext(AuthContext);
 
   useEffect(() => {
     setLoginData({ email: "", password: "" });
-  }, [setLoginData]);
+    setSubmitError("");
+  }, [setLoginData, setSubmitError]);
 
   return (
     <AuthShell
@@ -32,6 +40,7 @@ export function Login() {
           <FormField
             id="login-email"
             label="Email"
+            required
             icon={Mail}
             placeholder="Enter your email"
             value={loginData.email}
@@ -45,6 +54,7 @@ export function Login() {
             <PasswordField
               id="login-password"
               label="Password"
+              required
               icon={Lock}
               placeholder="Enter your password"
               value={loginData.password}

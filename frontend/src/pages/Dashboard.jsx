@@ -303,7 +303,52 @@ useEffect(() => {
               </div>
 
               <div className="[&>*]:h-full">
-                <ActivityCard />
+                <ActivityCard
+                  items={[
+                    ...(store
+                      ? [
+                          {
+                            id: "store-status",
+                            type: "store",
+                            title: store.isPublished
+                              ? `${store.name} is Published`
+                              : `${store.name} saved as Draft`,
+                            time: `${store.productsCount ?? 0} products · ${store.ordersCount ?? 0} orders`,
+                          },
+                        ]
+                      : []),
+                    ...(subscription?.plan_name
+                      ? [
+                          {
+                            id: "sub-status",
+                            type: "product",
+                            title: `Plan: ${subscription.plan_name}`,
+                            time: subscription.isFreeForever
+                              ? "Free Forever tier"
+                              : subscription.isExpired
+                                ? "Plan expired"
+                                : "Active plan",
+                          },
+                        ]
+                      : []),
+                    ...(profile?.created_at || user?.created_at
+                      ? [
+                          {
+                            id: "account-created",
+                            type: "profile",
+                            title: "CartGalaxy Account Created",
+                            time: new Date(
+                              profile?.created_at || user?.created_at
+                            ).toLocaleDateString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                            }),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
               </div>
             </div>
           </div>

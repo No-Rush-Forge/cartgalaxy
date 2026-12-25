@@ -131,7 +131,11 @@ export function PageTitleUpdater() {
     if (pathname.startsWith("/store/")) {
       const slug = pathname.slice("/store/".length).split("/")[0];
       if (slug) {
-        document.title = `${decodeURIComponent(slug)} | CartGalaxy`;
+        try {
+          document.title = `${decodeURIComponent(slug)} | CartGalaxy`;
+        } catch {
+          document.title = `${slug} | CartGalaxy`;
+        }
       }
       trackPageView(`${pathname}${search}`, document.title);
       return;

@@ -100,12 +100,50 @@ export function AdminSubscriptionPlans() {
 
   const handleSavePlan = async (e) => {
     e.preventDefault();
+    if (!planForm.name.trim()) {
+      toast.error("Plan name is required.");
+      return;
+    }
+
+    const amountInr = Number(planForm.amountInr);
+    if (
+      planForm.amountInr === "" ||
+      !Number.isFinite(amountInr) ||
+      amountInr < 0 ||
+      !Number.isInteger(amountInr)
+    ) {
+      toast.error("Price must be a whole number of 0 or more.");
+      return;
+    }
+
+    const durationDays = Number(planForm.durationDays);
+    if (
+      planForm.durationDays === "" ||
+      !Number.isFinite(durationDays) ||
+      durationDays < 1 ||
+      !Number.isInteger(durationDays)
+    ) {
+      toast.error("Duration must be at least 1 day.");
+      return;
+    }
+
+    const productLimit = Number(planForm.productLimit);
+    if (
+      planForm.productLimit === "" ||
+      !Number.isFinite(productLimit) ||
+      productLimit < 1 ||
+      !Number.isInteger(productLimit)
+    ) {
+      toast.error("Product limit must be at least 1.");
+      return;
+    }
+
     const payload = {
       id: planForm.id.trim() || undefined,
       name: planForm.name.trim(),
-      amountInr: Number(planForm.amountInr),
-      durationDays: Number(planForm.durationDays),
-      productLimit: Number(planForm.productLimit),
+      amountInr,
+      durationDays,
+      productLimit,
       periodLabel: planForm.periodLabel.trim() || "/ month",
       description: planForm.description.trim(),
       features: planForm.featuresText
@@ -318,11 +356,10 @@ export function AdminSubscriptionPlans() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-ink/60 dark:text-paper/60">
-                    Plan Name *
+                    Plan Name <span className="text-teal-500">*</span>
                   </label>
                   <input
                     type="text"
-                    required
                     value={planForm.name}
                     onChange={(e) =>
                       setPlanForm((prev) => ({ ...prev, name: e.target.value }))
@@ -352,13 +389,12 @@ export function AdminSubscriptionPlans() {
               <div className="grid gap-4 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-ink/60 dark:text-paper/60">
-                    Price (₹ INR) *
+                    Price (₹ INR) <span className="text-teal-500">*</span>
                   </label>
                   <input
                     type="number"
                     min="0"
                     step="1"
-                    required
                     value={planForm.amountInr}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -374,13 +410,12 @@ export function AdminSubscriptionPlans() {
 
                 <div>
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-ink/60 dark:text-paper/60">
-                    Duration (Days) *
+                    Duration (Days) <span className="text-teal-500">*</span>
                   </label>
                   <input
                     type="number"
                     min="1"
                     step="1"
-                    required
                     value={planForm.durationDays}
                     onChange={(e) =>
                       setPlanForm((prev) => ({ ...prev, durationDays: e.target.value }))
@@ -391,13 +426,12 @@ export function AdminSubscriptionPlans() {
 
                 <div>
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-ink/60 dark:text-paper/60">
-                    Product Limit *
+                    Product Limit <span className="text-teal-500">*</span>
                   </label>
                   <input
                     type="number"
                     min="1"
                     step="1"
-                    required
                     value={planForm.productLimit}
                     onChange={(e) =>
                       setPlanForm((prev) => ({ ...prev, productLimit: e.target.value }))

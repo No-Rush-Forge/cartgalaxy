@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 
-export default function PasswordField({ id, label, icon: Icon, placeholder, value, onChange, autoComplete, helperText }) {
+export default function PasswordField({ id, label, icon: Icon, placeholder, value, onChange, autoComplete, helperText, required = false }) {
   const [visible, setVisible] = useState(false);
 
   return (
@@ -10,7 +10,7 @@ export default function PasswordField({ id, label, icon: Icon, placeholder, valu
         htmlFor={id}
         className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50"
       >
-        {label}
+        {label} {required && <span className="text-teal-500">*</span>}
       </label>
       <div className="relative">
         {Icon && (
