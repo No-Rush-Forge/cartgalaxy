@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { Routes, Route } from "react-router-dom";
 import { Toaster, toast, useToasterStore } from "react-hot-toast";
 import GlobalStyle from "./styles/GlobalStyle";
@@ -10,45 +10,108 @@ import PublicRoute from "./routes/PublicRoute";
 import AdminRoute from "./routes/AdminRoute";
 
 import LandingPage from "./pages/Home";
-import {
-  FeaturesPage,
-  PricingPage,
-  AboutPage,
-  ContactPage,
-} from "./pages/MarketingPages";
-import { Login } from "./pages/Login";
-import { Signup } from "./pages/Signup";
-import { ForgotPassword } from "./pages/ForgotPassword";
-import ResetPassword from "./pages/ResetPassword";
 
-import Dashboard from "./pages/Dashboard";
-import StoreManagementPage from "./pages/Store";
-import { Profile } from "./pages/Profile";
-import { Subscriptions } from "./pages/Subscriptions";
-import { Orders } from "./pages/Orders";
-import Customers from "./pages/Customers";
-import { StoreAnalytics } from "./pages/StoreAnalytics";
+const FeaturesPage = lazy(() =>
+  import("./pages/MarketingPages").then((m) => ({ default: m.FeaturesPage }))
+);
+const PricingPage = lazy(() =>
+  import("./pages/MarketingPages").then((m) => ({ default: m.PricingPage }))
+);
+const AboutPage = lazy(() =>
+  import("./pages/MarketingPages").then((m) => ({ default: m.AboutPage }))
+);
+const ContactPage = lazy(() =>
+  import("./pages/MarketingPages").then((m) => ({ default: m.ContactPage }))
+);
+const Login = lazy(() =>
+  import("./pages/Login").then((m) => ({ default: m.Login }))
+);
+const Signup = lazy(() =>
+  import("./pages/Signup").then((m) => ({ default: m.Signup }))
+);
+const ForgotPassword = lazy(() =>
+  import("./pages/ForgotPassword").then((m) => ({ default: m.ForgotPassword }))
+);
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 
-import StoreFront from "./pages/StoreFront";
-import Checkout from "./pages/Checkout";
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const StoreManagementPage = lazy(() => import("./pages/Store"));
+const Profile = lazy(() =>
+  import("./pages/Profile").then((m) => ({ default: m.Profile }))
+);
+const Subscriptions = lazy(() =>
+  import("./pages/Subscriptions").then((m) => ({ default: m.Subscriptions }))
+);
+const Orders = lazy(() =>
+  import("./pages/Orders").then((m) => ({ default: m.Orders }))
+);
+const Customers = lazy(() => import("./pages/Customers"));
+const StoreAnalytics = lazy(() =>
+  import("./pages/StoreAnalytics").then((m) => ({ default: m.StoreAnalytics }))
+);
 
-import { AdminOverview } from "@/pages/Admin/AdminOverview";
-import { AdminAnalytics } from "@/pages/Admin/AdminAnalytics";
-import { AdminUsers } from "@/pages/Admin/AdminUsers";
-import { AdminStores } from "@/pages/Admin/AdminStores";
-import { AdminSubscriptions } from "@/pages/Admin/AdminSubscriptions";
-import { AdminSubscriptionPlans } from "@/pages/Admin/AdminSubscriptionPlans";
-import { AdminActivity } from "@/pages/Admin/AdminActivity";
-import { AdminModeration } from "@/pages/Admin/AdminModeration";
-import { AdminSettings } from "@/pages/Admin/AdminSettings";
+const StoreFront = lazy(() => import("./pages/StoreFront"));
+const Checkout = lazy(() => import("./pages/Checkout"));
 
-import CustomerLogin from "./pages/customer/CustomerLogin";
-import CustomerSignup from "./pages/customer/CustomerSignup";
-import CustomerForgotPassword from "./pages/customer/CustomerForgotPassword";
-import CustomerOrders from "./pages/customer/CustomerOrders";
-import CustomerAddress from "./pages/customer/CustomerAddress";
-import LegalPolicy from "./pages/LegalPolicy";
-import NotFound from "./pages/NotFound";
+const AdminOverview = lazy(() =>
+  import("@/pages/Admin/AdminOverview").then((m) => ({
+    default: m.AdminOverview,
+  }))
+);
+const AdminAnalytics = lazy(() =>
+  import("@/pages/Admin/AdminAnalytics").then((m) => ({
+    default: m.AdminAnalytics,
+  }))
+);
+const AdminUsers = lazy(() =>
+  import("@/pages/Admin/AdminUsers").then((m) => ({ default: m.AdminUsers }))
+);
+const AdminStores = lazy(() =>
+  import("@/pages/Admin/AdminStores").then((m) => ({ default: m.AdminStores }))
+);
+const AdminSubscriptions = lazy(() =>
+  import("@/pages/Admin/AdminSubscriptions").then((m) => ({
+    default: m.AdminSubscriptions,
+  }))
+);
+const AdminSubscriptionPlans = lazy(() =>
+  import("@/pages/Admin/AdminSubscriptionPlans").then((m) => ({
+    default: m.AdminSubscriptionPlans,
+  }))
+);
+const AdminActivity = lazy(() =>
+  import("@/pages/Admin/AdminActivity").then((m) => ({
+    default: m.AdminActivity,
+  }))
+);
+const AdminModeration = lazy(() =>
+  import("@/pages/Admin/AdminModeration").then((m) => ({
+    default: m.AdminModeration,
+  }))
+);
+const AdminSettings = lazy(() =>
+  import("@/pages/Admin/AdminSettings").then((m) => ({
+    default: m.AdminSettings,
+  }))
+);
+
+const CustomerLogin = lazy(() => import("./pages/customer/CustomerLogin"));
+const CustomerSignup = lazy(() => import("./pages/customer/CustomerSignup"));
+const CustomerForgotPassword = lazy(() =>
+  import("./pages/customer/CustomerForgotPassword")
+);
+const CustomerOrders = lazy(() => import("./pages/customer/CustomerOrders"));
+const CustomerAddress = lazy(() => import("./pages/customer/CustomerAddress"));
+const LegalPolicy = lazy(() => import("./pages/LegalPolicy"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-paper text-sm text-ink-light dark:bg-night dark:text-paper/60">
+      Loading...
+    </div>
+  );
+}
 
 const MAX_VISIBLE_TOASTS = 3;
 const DEFAULT_TOAST_DURATION = 3500;
@@ -118,7 +181,8 @@ function App() {
       <GlobalStyle />
 
       <CustomerAuthProvider>
-        <Routes>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
           {/* Public & Auth */}
           <Route path="/" element={<LandingPage />} />
           <Route path="/features" element={<FeaturesPage />} />
@@ -167,6 +231,7 @@ function App() {
           {/* 404 Page Not Found */}
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
       </CustomerAuthProvider>
     </>
   );

@@ -222,6 +222,7 @@ const CustomerSignup = () => {
               <FormField
                 id="customer-signup-name"
                 label="Full Name"
+                maxLength={100}
                 required
                 icon={User}
                 placeholder="Enter your full name"
@@ -238,6 +239,8 @@ const CustomerSignup = () => {
               <FormField
                 id="customer-signup-email"
                 label="Email"
+                type="email"
+                maxLength={254}
                 required
                 icon={Mail}
                 placeholder="Enter your email"
@@ -256,6 +259,9 @@ const CustomerSignup = () => {
               <FormField
                 id="customer-signup-phone"
                 label="Mobile Number (Optional)"
+                type="tel"
+                inputMode="tel"
+                maxLength={16}
                 icon={Phone}
                 placeholder="Enter your mobile number"
                 value={formData.phone}
@@ -273,6 +279,8 @@ const CustomerSignup = () => {
               <PasswordField
                 id="customer-signup-password"
                 label="Password"
+                minLength={8}
+                maxLength={128}
                 required
                 icon={Lock}
                 placeholder="Create a password"

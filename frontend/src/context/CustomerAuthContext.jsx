@@ -4,6 +4,7 @@ import { useLocation } from "react-router-dom";
 import axios from "axios";
 import toast from "react-hot-toast";
 import { showLogoutConfirmToast } from "@/utils/confirmLogoutToast";
+import { setupAxiosAuthInterceptors } from "@/utils/tokenRefresh";
 
 const CustomerAuthContext = createContext(null);
 
@@ -28,6 +29,42 @@ export const CustomerAuthProvider = ({ children }) => {
   const isCustomerStorefrontRoute = /^\/(store\/|checkout|customer\/)/i.test(
     location.pathname
   );
+
+  useEffect(() => {
+    setupAxiosAuthInterceptors(backendUrl);
+
+    const handleTokenRefreshed = (event) => {
+      const nextToken = event.detail?.token;
+      const nextCustomer = event.detail?.customer;
+      if (nextToken) {
+        syncedCustomerTokenRef.current = nextToken;
+        setCustomerToken(nextToken);
+      }
+      if (nextCustomer) {
+        setCustomer(nextCustomer);
+      }
+    };
+
+    const handleSessionExpired = () => {
+      syncedCustomerTokenRef.current = "";
+      setCustomerToken(null);
+      setCustomer(null);
+    };
+
+    window.addEventListener("cg:customer-token-refreshed", handleTokenRefreshed);
+    window.addEventListener("cg:customer-session-expired", handleSessionExpired);
+
+    return () => {
+      window.removeEventListener(
+        "cg:customer-token-refreshed",
+        handleTokenRefreshed
+      );
+      window.removeEventListener(
+        "cg:customer-session-expired",
+        handleSessionExpired
+      );
+    };
+  }, []);
 
   // Refresh customer details from backend only on storefront/checkout/customer routes (once per token)
   useEffect(() => {
@@ -89,6 +126,9 @@ export const CustomerAuthProvider = ({ children }) => {
   // Save customer authentication separately
   const saveCustomerSession = (data) => {
     localStorage.setItem("customerToken", data.token);
+    if (data.refreshToken) {
+      localStorage.setItem("customerRefreshToken", data.refreshToken);
+    }
     localStorage.setItem("customer", JSON.stringify(data.customer));
 
     syncedCustomerTokenRef.current = data.token;
@@ -140,7 +180,18 @@ export const CustomerAuthProvider = ({ children }) => {
       title: "Log out?",
       warning: "You'll need to log in again to access your cart and orders.",
       onConfirm: () => {
+        const currentRefreshToken = localStorage.getItem(
+          "customerRefreshToken"
+        );
+        if (currentRefreshToken && backendUrl) {
+          axios
+            .post(`${backendUrl}/api/customer-auth/logout`, {
+              refreshToken: currentRefreshToken,
+            })
+            .catch(() => {});
+        }
         localStorage.removeItem("customerToken");
+        localStorage.removeItem("customerRefreshToken");
         localStorage.removeItem("customer");
 
         setCustomerToken(null);

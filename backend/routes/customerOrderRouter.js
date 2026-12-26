@@ -25,7 +25,6 @@ router.get("/:orderId", getCustomerOrder);
 
 router.patch(
   "/:orderId/whatsapp-confirmation",
-  customerAuthMiddleware,
   confirmWhatsAppNotification
 );
 

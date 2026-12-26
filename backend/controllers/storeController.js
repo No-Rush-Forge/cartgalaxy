@@ -16,6 +16,215 @@ async function ensureStoreEnhancementColumns() {
   `);
   storeEnhancementsReady = true;
 }
+async function fetchPublishedStoreProducts(storeId, ownerUserId) {
+  const ownerSub = await ensureUserSubscription(ownerUserId);
+
+  const productResult = await pool.query(
+    `
+    SELECT
+      p.product_id,
+      p.store_id,
+      p.category_id,
+      p.name,
+      p.slug,
+      p.description,
+      p.price,
+      p.original_price,
+      p.is_available,
+      p.status,
+      p.created_at,
+      c.name AS category_name
+    FROM public.products p
+    LEFT JOIN public.categories c
+      ON c.category_id = p.category_id
+     AND c.store_id = p.store_id
+     AND c.is_active = TRUE
+    WHERE p.store_id = $1
+      AND p.status = 'Published'
+    ORDER BY p.created_at DESC
+    LIMIT $2
+    `,
+    [storeId, ownerSub.effectiveProductLimit],
+  );
+
+  const products = productResult.rows;
+  const productIds = products.map((product) => product.product_id);
+
+  const [imageResult, categoryResult] = await Promise.all([
+    products.length > 0
+      ? pool.query(
+          `
+          SELECT
+            image_id,
+            product_id,
+            store_id,
+            bucket_name,
+            storage_path,
+            original_filename,
+            mime_type,
+            display_order,
+            is_primary
+          FROM public.product_images
+          WHERE store_id = $1
+            AND product_id = ANY($2::uuid[])
+          ORDER BY display_order ASC, created_at ASC
+          `,
+          [storeId, productIds],
+        )
+      : Promise.resolve({ rows: [] }),
+    pool.query(
+      `
+      SELECT
+        category_id,
+        store_id,
+        name,
+        slug,
+        description
+      FROM public.categories
+      WHERE store_id = $1
+        AND is_active = TRUE
+      ORDER BY name ASC
+      `,
+      [storeId],
+    ),
+  ]);
+
+  const images = imageResult.rows.map((image) => {
+    const { data } = supabase.storage
+      .from(image.bucket_name || "product-images")
+      .getPublicUrl(image.storage_path);
+
+    return {
+      ...image,
+      image_url: data.publicUrl,
+    };
+  });
+
+  const formattedProducts = products.map((product) => ({
+    ...product,
+    images: images.filter((image) => image.product_id === product.product_id),
+  }));
+
+  return {
+    products: formattedProducts,
+    categories: categoryResult.rows,
+  };
+}
+
+// ==========================================
+// GET PUBLIC STOREFRONT (COMBINED STORE + PRODUCTS)
+// GET /api/store/:businessName/storefront
+// ==========================================
+export const getPublicStorefront = async (req, res) => {
+  try {
+    await ensureStoreEnhancementColumns();
+    const platformSettings = await getPlatformSettings();
+    if (platformSettings.maintenanceMode) {
+      return res.status(503).json({
+        success: false,
+        maintenanceMode: true,
+        message:
+          "Storefronts are temporarily offline for scheduled maintenance. Please check back soon.",
+      });
+    }
+
+    const { businessName } = req.params;
+
+    const result = await pool.query(
+      `
+      SELECT
+        s.store_id,
+        s.owner_user_id,
+        s.business_name,
+        s.business_category,
+        s.phone,
+        s.email,
+        s.short_description,
+        s.about,
+        s.address,
+        s.country,
+        s.state,
+        s.city,
+        s.postal_code,
+        s.store_slug,
+        s.logo_path,
+        s.status,
+        ss.is_open,
+        ss.banner_title,
+        ss.banner_subtitle,
+        ss.banner_image_path,
+        ss.opening_hours,
+        ss.delivery_enabled,
+        ss.pickup_enabled,
+        ss.delivery_charge,
+        ss.free_delivery_threshold,
+        ss.delivery_notes,
+        ss.currency,
+        ss.payment_methods,
+        ss.contact_links,
+        ss.seo_title,
+        ss.seo_description,
+        COALESCE(ss.announcement_enabled, FALSE) AS announcement_enabled,
+        ss.announcement_text
+      FROM public.stores s
+      INNER JOIN public.users u
+        ON u.user_id = s.owner_user_id
+      LEFT JOIN public.store_settings ss
+        ON ss.store_id = s.store_id
+      WHERE LOWER(TRIM(s.store_slug)) = LOWER(TRIM($1))
+        AND s.status = 'Published'
+        AND u.is_active = TRUE
+      LIMIT 1
+      `,
+      [businessName],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Store not found or not published.",
+      });
+    }
+
+    const { owner_user_id: ownerUserId, ...store } = result.rows[0];
+
+    const bannerImageUrl = store.banner_image_path
+      ? supabase.storage
+          .from("profile-pictures")
+          .getPublicUrl(store.banner_image_path).data.publicUrl
+      : "";
+
+    const logoImageUrl = store.logo_path
+      ? supabase.storage
+          .from("profile-pictures")
+          .getPublicUrl(store.logo_path).data.publicUrl
+      : "";
+
+    const { products, categories } = await fetchPublishedStoreProducts(
+      store.store_id,
+      ownerUserId,
+    );
+
+    return res.status(200).json({
+      success: true,
+      store: {
+        ...store,
+        banner_image_url: bannerImageUrl,
+        logo_url: logoImageUrl,
+      },
+      products,
+      categories,
+    });
+  } catch (error) {
+    console.error("Get Public Storefront Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to retrieve storefront.",
+    });
+  }
+};
+
 // ==========================================
 // GET PUBLIC STORE
 // GET /api/store/:businessName
@@ -171,105 +380,16 @@ export const getStoreProducts = async (req, res) => {
     }
 
     const storeId = storeResult.rows[0].store_id;
-    const ownerSub = await ensureUserSubscription(storeResult.rows[0].owner_user_id);
-
-    // 2. Retrieve only published products belonging to this store (capped by active plan limit).
-    // Unavailable products remain visible with is_available = false.
-    const productResult = await pool.query(
-      `
-      SELECT
-        p.product_id,
-        p.store_id,
-        p.category_id,
-        p.name,
-        p.slug,
-        p.description,
-        p.price,
-        p.original_price,
-        p.is_available,
-        p.status,
-        p.created_at,
-        c.name AS category_name
-      FROM public.products p
-      LEFT JOIN public.categories c
-        ON c.category_id = p.category_id
-       AND c.store_id = p.store_id
-       AND c.is_active = TRUE
-      WHERE p.store_id = $1
-        AND p.status = 'Published'
-      ORDER BY p.created_at DESC
-      LIMIT $2
-      `,
-      [storeId, ownerSub.effectiveProductLimit],
-    );
-
-    const products = productResult.rows;
-
-    // 3. Retrieve images belonging only to these products and this store.
-    let images = [];
-
-    if (products.length > 0) {
-      const productIds = products.map((product) => product.product_id);
-
-      const imageResult = await pool.query(
-        `
-        SELECT
-          image_id,
-          product_id,
-          store_id,
-          bucket_name,
-          storage_path,
-          original_filename,
-          mime_type,
-          display_order,
-          is_primary
-        FROM public.product_images
-        WHERE store_id = $1
-          AND product_id = ANY($2::uuid[])
-        ORDER BY display_order ASC, created_at ASC
-        `,
-        [storeId, productIds],
+    const { products: formattedProducts, categories } =
+      await fetchPublishedStoreProducts(
+        storeId,
+        storeResult.rows[0].owner_user_id,
       );
-
-      images = imageResult.rows.map((image) => {
-        const { data } = supabase.storage
-          .from(image.bucket_name || "product-images")
-          .getPublicUrl(image.storage_path);
-
-        return {
-          ...image,
-          image_url: data.publicUrl,
-        };
-      });
-    }
-
-    // 4. Attach each product's images.
-    const formattedProducts = products.map((product) => ({
-      ...product,
-      images: images.filter((image) => image.product_id === product.product_id),
-    }));
-
-    // 5. Retrieve active categories belonging to this store.
-    const categoryResult = await pool.query(
-      `
-      SELECT
-        category_id,
-        store_id,
-        name,
-        slug,
-        description
-      FROM public.categories
-      WHERE store_id = $1
-        AND is_active = TRUE
-      ORDER BY name ASC
-      `,
-      [storeId],
-    );
 
     return res.status(200).json({
       success: true,
       products: formattedProducts,
-      categories: categoryResult.rows,
+      categories,
     });
   } catch (error) {
     console.error("Get Public Store Products Error:", error);

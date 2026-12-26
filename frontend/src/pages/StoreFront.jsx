@@ -146,29 +146,29 @@ function StoreFront() {
         const backendUrl = import.meta.env.VITE_BACKEND_URL;
         const encodedBusinessName = encodeURIComponent(businessName);
 
-        // Fetch store information and products together.
-        const [storeResponse, productsResponse] = await Promise.all([
-          axios.get(
-            `${backendUrl}/api/store/${encodedBusinessName}`
-          ),
-          axios.get(
-            `${backendUrl}/api/store/${encodedBusinessName}/products`
-          ),
-        ]);
+        // Fetch combined storefront (store + products) in a single request.
+        const storefrontResponse = await axios.get(
+          `${backendUrl}/api/store/${encodedBusinessName}/storefront`
+        );
 
-        if (!storeResponse.data.success) {
+        if (!storefrontResponse.data.success) {
           throw new Error("Unable to load store information.");
         }
 
-        if (!productsResponse.data.success) {
-          throw new Error("Unable to load store products.");
-        }
+        const loadedStore = storefrontResponse.data.store;
 
         // Store information
-        setStore(storeResponse.data.store);
+        setStore(loadedStore);
+        const slug = loadedStore?.store_slug || businessName;
+        if (slug) {
+          sessionStorage.setItem(
+            "cg_last_store_path",
+            `/store/${encodeURIComponent(slug)}`
+          );
+        }
 
         // Products
-        const mappedProducts = (productsResponse.data.products || []).map(
+        const mappedProducts = (storefrontResponse.data.products || []).map(
           (product) => ({
             id: product.product_id,
             name: product.name,
@@ -190,7 +190,7 @@ function StoreFront() {
 
         // Categories
         const mappedCategories = (
-          productsResponse.data.categories || []
+          storefrontResponse.data.categories || []
         ).map((category) => category.name);
 
         setProducts(mappedProducts);
@@ -881,7 +881,7 @@ function StoreFront() {
         storeName={store.business_name}
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
-        onAddToCart={addToCart}
+        onAddToCart={stableAddToCart}
       />
 
       <CartDrawer

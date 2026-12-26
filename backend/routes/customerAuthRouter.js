@@ -8,6 +8,8 @@ import {
   verifyCustomerPasswordResetOtp,
   resetCustomerPassword,
   updateCustomerDeliveryAddress,
+  refreshCustomerToken,
+  logoutCustomer,
 } from "../controllers/customerAuthController.js";
 
 import customerAuthMiddleware from "../middleware/customerAuthMiddleware.js";
@@ -47,5 +49,11 @@ router.get("/me", customerAuthMiddleware, (req, res) => {
     customer: req.customer,
   });
 });
+
+// Refresh customer access token
+router.post("/refresh", refreshCustomerToken);
+
+// Logout customer (revoke refresh token)
+router.post("/logout", logoutCustomer);
 
 export default router;

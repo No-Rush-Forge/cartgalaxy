@@ -360,6 +360,7 @@ export function AdminSubscriptionPlans() {
                   </label>
                   <input
                     type="text"
+                    maxLength={80}
                     value={planForm.name}
                     onChange={(e) =>
                       setPlanForm((prev) => ({ ...prev, name: e.target.value }))
@@ -375,6 +376,7 @@ export function AdminSubscriptionPlans() {
                   </label>
                   <input
                     type="text"
+                    maxLength={40}
                     disabled={Boolean(editingPlanId)}
                     value={planForm.id}
                     onChange={(e) =>
@@ -393,7 +395,9 @@ export function AdminSubscriptionPlans() {
                   </label>
                   <input
                     type="number"
+                    inputMode="numeric"
                     min="0"
+                    max="999999"
                     step="1"
                     value={planForm.amountInr}
                     onChange={(e) => {
@@ -414,7 +418,9 @@ export function AdminSubscriptionPlans() {
                   </label>
                   <input
                     type="number"
+                    inputMode="numeric"
                     min="1"
+                    max="36500"
                     step="1"
                     value={planForm.durationDays}
                     onChange={(e) =>
@@ -430,7 +436,9 @@ export function AdminSubscriptionPlans() {
                   </label>
                   <input
                     type="number"
+                    inputMode="numeric"
                     min="1"
+                    max="100000"
                     step="1"
                     value={planForm.productLimit}
                     onChange={(e) =>
@@ -448,6 +456,7 @@ export function AdminSubscriptionPlans() {
                   </label>
                   <input
                     type="text"
+                    maxLength={60}
                     value={planForm.periodLabel}
                     onChange={(e) =>
                       setPlanForm((prev) => ({ ...prev, periodLabel: e.target.value }))
@@ -463,6 +472,9 @@ export function AdminSubscriptionPlans() {
                   </label>
                   <input
                     type="number"
+                    inputMode="numeric"
+                    min="0"
+                    max="9999"
                     step="1"
                     value={planForm.sortOrder}
                     onChange={(e) =>
@@ -479,6 +491,7 @@ export function AdminSubscriptionPlans() {
                 </label>
                 <input
                   type="text"
+                  maxLength={300}
                   value={planForm.description}
                   onChange={(e) =>
                     setPlanForm((prev) => ({ ...prev, description: e.target.value }))
@@ -494,6 +507,7 @@ export function AdminSubscriptionPlans() {
                 </label>
                 <textarea
                   rows={4}
+                  maxLength={2000}
                   value={planForm.featuresText}
                   onChange={(e) =>
                     setPlanForm((prev) => ({ ...prev, featuresText: e.target.value }))

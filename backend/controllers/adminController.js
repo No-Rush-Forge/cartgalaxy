@@ -131,23 +131,6 @@ const updateUserRole = async (req, res) => {
       });
     }
 
-    // Check whether user exists
-    const userResult = await pool.query(
-      `
-      SELECT user_id, full_name, email, role
-      FROM users
-      WHERE user_id = $1
-      `,
-      [userId],
-    );
-
-    if (userResult.rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found.",
-      });
-    }
-
     // Prevent admin from changing their own role
     if (req.user.user_id === userId) {
       return res.status(400).json({
@@ -174,6 +157,13 @@ const updateUserRole = async (req, res) => {
       `,
       [role, userId],
     );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
 
     return res.status(200).json({
       success: true,
@@ -1474,7 +1464,7 @@ const getExpiringSubscriptions = async (req, res) => {
              )
              FROM subscription_expiry_reminders r
              WHERE r.user_id = s.user_id
-               AND r.subscription_expires_at = s.expires_at
+               AND date_trunc('second', r.subscription_expires_at) = date_trunc('second', s.expires_at)
            ),
            '[]'::json
          ) AS sent_reminders
@@ -1489,7 +1479,7 @@ const getExpiringSubscriptions = async (req, res) => {
        ) st ON TRUE
        WHERE s.plan_id <> 'free-forever'
          AND s.expires_at IS NOT NULL
-         AND s.expires_at <= NOW() + INTERVAL '16 days'
+         AND s.expires_at <= NOW() + INTERVAL '15 days'
          AND s.expires_at >= NOW() - INTERVAL '7 days'
        ORDER BY s.expires_at ASC`
     );
@@ -1540,7 +1530,16 @@ const markExpiryReminderSent = async (req, res) => {
       `INSERT INTO subscription_expiry_reminders (
          user_id, subscription_expires_at, milestone_days, channel, sent_by
        )
-       VALUES ($1, $2::timestamptz, $3, 'whatsapp', $4)
+       VALUES (
+         $1,
+         COALESCE(
+           (SELECT expires_at FROM user_subscriptions WHERE user_id = $1 LIMIT 1),
+           $2::timestamptz
+         ),
+         $3,
+         'whatsapp',
+         $4
+       )
        ON CONFLICT (user_id, subscription_expires_at, milestone_days)
        DO UPDATE SET sent_at = NOW(), sent_by = EXCLUDED.sent_by
        RETURNING *`,

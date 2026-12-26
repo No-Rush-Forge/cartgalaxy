@@ -36,20 +36,17 @@ function sanitizeWhatsAppPhone(rawPhone) {
   return digits;
 }
 
-function getTargetMilestone(daysRemaining, sentMilestones) {
-  const sentSet = new Set(sentMilestones.map((m) => Number(m.milestone_days)));
-  // Find the smallest milestone >= daysRemaining that hasn't been sent yet,
-  // or the next unsent milestone if already past.
-  const eligible = REMINDER_MILESTONES.filter((m) => daysRemaining <= m && !sentSet.has(m));
-  if (eligible.length > 0) {
-    return eligible[eligible.length - 1];
+function getTargetMilestone(daysRemaining) {
+  // Smallest milestone >= daysRemaining (15d for 11-15d, 10d for 8-10d, 7d for 4-7d, 3d for 2-3d, 1d for <=1d).
+  const matching = REMINDER_MILESTONES.filter((m) => daysRemaining <= m);
+  if (matching.length > 0) {
+    return matching[matching.length - 1];
   }
-  const anyUnsent = REMINDER_MILESTONES.find((m) => !sentSet.has(m));
-  return anyUnsent || 1;
+  return 15;
 }
 
 function buildExpiryWhatsAppUrl(item, milestoneDays) {
-  const phone = sanitizeWhatsAppPhone(item.owner_phone || item.store_phone);
+  const phone = sanitizeWhatsAppPhone(item.store_phone || item.owner_phone);
   if (!phone) return null;
 
   const ownerName = item.owner_name || "Store Owner";
@@ -65,11 +62,15 @@ function buildExpiryWhatsAppUrl(item, milestoneDays) {
     item.days_remaining <= 0
       ? "has expired"
       : `will expire in ${item.days_remaining} day${item.days_remaining === 1 ? "" : "s"}`;
+  const reminderLine =
+    item.days_remaining > 0
+      ? `This is a ${item.days_remaining}-day renewal reminder from *CartGalaxy* for *${storeName}*.`
+      : `This is a renewal reminder from *CartGalaxy* for *${storeName}*.`;
 
   const message = [
     `Hello ${ownerName},`,
     ``,
-    `This is a ${milestoneDays}-day renewal reminder from *CartGalaxy* for *${storeName}*.`,
+    reminderLine,
     ``,
     `• Current Plan: *${item.plan_name}* (${item.product_limit} products)`,
     `• Expiry Date: *${expiryDate}* (Your plan ${daysText})`,
@@ -161,8 +162,11 @@ export function AdminSubscriptions() {
 
   useEffect(() => {
     fetchSubscriptions();
+  }, [fetchSubscriptions]);
+
+  useEffect(() => {
     fetchExpiringUsers();
-  }, [fetchSubscriptions, fetchExpiringUsers]);
+  }, [fetchExpiringUsers]);
 
   const handleApprove = async (requestId) => {
     try {
@@ -222,7 +226,7 @@ export function AdminSubscriptions() {
   const handleConfirmSent = async (item) => {
     const milestoneDays =
       openedWhatsApp[item.user_id] ||
-      getTargetMilestone(item.days_remaining, item.sent_reminders || []);
+      getTargetMilestone(item.days_remaining);
 
     try {
       setMarkingSentId(item.user_id);
@@ -236,6 +240,29 @@ export function AdminSubscriptions() {
       );
       if (data.success) {
         toast.success(data.message || "WhatsApp reminder recorded.");
+        setExpiringUsers((prev) =>
+          prev.map((row) => {
+            if (row.user_id !== item.user_id) return row;
+            const existing = Array.isArray(row.sent_reminders)
+              ? row.sent_reminders
+              : [];
+            const alreadyPresent = existing.some(
+              (r) => Number(r.milestone_days) === Number(milestoneDays)
+            );
+            return alreadyPresent
+              ? row
+              : {
+                  ...row,
+                  sent_reminders: [
+                    ...existing,
+                    {
+                      milestone_days: Number(milestoneDays),
+                      sent_at: new Date().toISOString(),
+                    },
+                  ],
+                };
+          })
+        );
         setOpenedWhatsApp((prev) => {
           const next = { ...prev };
           delete next[item.user_id];
@@ -599,14 +626,13 @@ export function AdminSubscriptions() {
                 ? item.sent_reminders
                 : [];
               const sentSet = new Set(sentList.map((r) => Number(r.milestone_days)));
-              const targetMilestone = getTargetMilestone(
-                item.days_remaining,
-                sentList
-              );
-              const awaitingConfirm = Boolean(openedWhatsApp[item.user_id]);
-              const allFiveSent = REMINDER_MILESTONES.every((m) => sentSet.has(m));
+              const targetMilestone = getTargetMilestone(item.days_remaining);
+              const isCurrentSent = sentSet.has(targetMilestone);
+              const awaitingConfirm =
+                !isCurrentSent &&
+                Number(openedWhatsApp[item.user_id]) === Number(targetMilestone);
               const hasPhone = Boolean(
-                sanitizeWhatsAppPhone(item.owner_phone || item.store_phone)
+                sanitizeWhatsAppPhone(item.store_phone || item.owner_phone)
               );
 
               return (
@@ -622,7 +648,7 @@ export function AdminSubscriptions() {
                       {item.store_name || item.owner_email}
                     </p>
                     <p className="font-mono text-[11px] text-ink-light dark:text-paper/50">
-                      {item.owner_phone || item.store_phone || "No phone"}
+                      {item.store_phone || item.owner_phone || "No phone"}
                     </p>
                   </td>
                   <td className="whitespace-nowrap px-3 py-3">
@@ -652,43 +678,52 @@ export function AdminSubscriptions() {
                     <div className="flex flex-wrap gap-1.5">
                       {REMINDER_MILESTONES.map((m) => {
                         const isSent = sentSet.has(m);
+                        const isFuture = item.days_remaining > m;
                         return (
-                          <button
+                          <span
                             key={m}
-                            type="button"
-                            disabled={!hasPhone}
-                            onClick={() => handleInformWhatsApp(item, m)}
-                            title={`Send ${m}-day reminder via WhatsApp`}
-                            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+                            title={
+                              isSent
+                                ? `${m}-day reminder sent`
+                                : isFuture
+                                  ? `Scheduled for ${m} days remaining`
+                                  : `${m}-day reminder pending`
+                            }
+                            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold ${
                               isSent
                                 ? "bg-teal-500/15 text-teal-700 dark:text-teal-300"
                                 : targetMilestone === m
                                   ? "border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
-                                  : "bg-ink/5 text-ink/60 hover:bg-ink/10 dark:bg-paper/10 dark:text-paper/60"
+                                  : "bg-ink/5 text-ink/60 opacity-60 dark:bg-paper/10 dark:text-paper/60"
                             }`}
                           >
                             {isSent && <Check className="h-3 w-3" />}
                             {m}d
-                          </button>
+                          </span>
                         );
                       })}
                     </div>
                   </td>
                   <td className="whitespace-nowrap px-3 py-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={!hasPhone}
-                        onClick={() =>
-                          handleInformWhatsApp(item, targetMilestone)
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        {allFiveSent
-                          ? "Resend WhatsApp"
-                          : `Inform (${targetMilestone}d)`}
-                      </button>
+                      {isCurrentSent ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-lg bg-teal-500/15 px-3 py-1.5 text-xs font-semibold text-teal-700 dark:text-teal-300">
+                          <Check className="h-3.5 w-3.5" />
+                          {targetMilestone}d Sent
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!hasPhone}
+                          onClick={() =>
+                            handleInformWhatsApp(item, targetMilestone)
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          Inform ({targetMilestone}d)
+                        </button>
+                      )}
 
                       {awaitingConfirm && (
                         <button

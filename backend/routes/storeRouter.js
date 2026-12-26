@@ -2,7 +2,6 @@ import express from "express";
 
 import * as storeController from "../controllers/storeController.js";
 import { getStoreOwnerAnalytics } from "../controllers/analyticsController.js";
-import validate from "../middleware/validate.js";
 import authMiddleware from "../middleware/authMiddleware.js";
 import { validateUuidParam } from "../middleware/validateParams.js";
 
@@ -40,6 +39,9 @@ router.put(
 router.post("/", authMiddleware, storeController.createStore);
 
 router.put("/:storeId", authMiddleware, storeController.updateStore);
+
+// Combined public storefront (store + products + categories)
+router.get("/:businessName/storefront", storeController.getPublicStorefront);
 
 // Store
 router.get("/:businessName", storeController.getStore);

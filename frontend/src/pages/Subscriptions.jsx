@@ -30,7 +30,6 @@ import { PlanStatusPill } from "../components/userDashboard/DashboardHeader";
 import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { AuthContext } from "../context/AuthContext";
-import { plansData as fallbackPlans } from "../data/plansData";
 
 export function Subscriptions() {
   const {
@@ -48,7 +47,7 @@ export function Subscriptions() {
     total_stores: 0,
     monthly_orders: 0,
   });
-  const [plans, setPlans] = useState(fallbackPlans);
+  const [plans, setPlans] = useState([]);
   const [requests, setRequests] = useState([]);
 
   const [initiatingPlanId, setInitiatingPlanId] = useState(null);
@@ -108,7 +107,7 @@ export function Subscriptions() {
   );
 
   useEffect(() => {
-    fetchSubscriptionData({ force: !sharedSubscriptionData });
+    fetchSubscriptionData({ force: false });
   }, [fetchSubscriptionData]);
 
   const hasActivePaidPlan = Boolean(
@@ -523,19 +522,6 @@ export function Subscriptions() {
                   </tbody>
                 </table>
               </div>
-              {subscription?.isExpired && (
-                <div className="mx-6 mb-5 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
-                  <span>
-                    <strong>Plan expired:</strong> Your storefront is now on the <strong>10-product Free Forever</strong> tier. Any published products beyond the first 10 were moved to Draft, and new additions above 10 are paused.{" "}
-                    {subscription.daysSinceExpiry >= 7
-                      ? "Images for products beyond your first 10 created products have been removed from storage (product details remain saved)."
-                      : subscription.imageCleanupAt
-                        ? `Renew before ${new Date(subscription.imageCleanupAt).toLocaleDateString()} to avoid automatic image removal for products beyond your first 10.`
-                        : ""}
-                  </span>
-                </div>
-              )}
             </Card>
           </div>
         </main>
@@ -844,6 +830,8 @@ export function Subscriptions() {
                 )}
 
                 <input
+                  type="text"
+                  minLength={10}
                   maxLength={22}
                   value={utrNumber}
                   onChange={(e) => setUtrNumber(e.target.value)}

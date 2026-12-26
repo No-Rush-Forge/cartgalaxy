@@ -17,20 +17,20 @@ const CURRENCIES = [
 const INITIAL_SETTINGS = {
   status: "Draft",
   isOpen: true,
-  bannerTitle: "Handmade, with heart.",
-  bannerSubtitle: "Home decor crafted by local artisans.",
+  bannerTitle: "",
+  bannerSubtitle: "",
   announcementEnabled: false,
   announcementText: "",
-  about: "We create handmade home decor pieces inspired by Indian craft traditions.",
+  about: "",
   hours: DAYS.reduce((acc, day) => {
     acc[day] = { open: "09:00", close: "19:00", closed: day === "Sunday" };
     return acc;
   }, {}),
   deliveryAvailable: true,
   pickupAvailable: true,
-  deliveryCharge: "50",
+  deliveryCharge: "0",
   freeDeliveryThreshold: "",
-  deliveryNotes: "Free delivery on orders above ₹999.",
+  deliveryNotes: "",
   currency: "INR",
   paymentMethods: { cash: true, upi: true, bankTransfer: false, cod: false },
   contact: { whatsapp: "", instagram: "", facebook: "", website: "", youtube: "" },
@@ -75,6 +75,7 @@ export function StoreSettings({
 }) {
   const [settings, setSettings] = useState(INITIAL_SETTINGS);
   const [statusUpdating, setStatusUpdating] = useState(false);
+  const [isOpenUpdating, setIsOpenUpdating] = useState(false);
   const [announcementUpdating, setAnnouncementUpdating] = useState(false);
 
   const [bannerImage, setBannerImage] = useState("");
@@ -246,6 +247,32 @@ deliveryNotes:
     }
   };
 
+  const handleOpenForOrdersToggle = async (nextVal) => {
+    if (isOpenUpdating) return;
+
+    const previousVal = settings.isOpen;
+    const nextSettings = { ...settings, isOpen: nextVal };
+
+    setSettings(nextSettings);
+
+    if (!onSave) return;
+
+    try {
+      setIsOpenUpdating(true);
+      const ok = await onSave(
+        nextSettings,
+        nextVal
+          ? "Store is now open for orders."
+          : "Store is now closed for orders."
+      );
+      if (ok === false) {
+        setSettings((prev) => ({ ...prev, isOpen: previousVal }));
+      }
+    } finally {
+      setIsOpenUpdating(false);
+    }
+  };
+
   const handleAnnouncementToggle = async (nextVal) => {
     if (announcementUpdating) return;
 
@@ -295,9 +322,10 @@ deliveryNotes:
           </div>
           <Toggle
             checked={settings.isOpen}
-            onChange={(val) => set("isOpen", val)}
-            label={"Open for orders"}
-          // label={settings.isOpen ? "Open for orders" : "Closed"}
+            onChange={handleOpenForOrdersToggle}
+            loading={isOpenUpdating}
+            disabled={isOpenUpdating || statusUpdating}
+            label="Open for orders"
           />
         </div>
       </SettingsCard>
@@ -306,11 +334,12 @@ deliveryNotes:
       <SettingsCard title="Hero Section" description="The banner shown at the top of your public store.">
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Banner Title">
-            <input className={inputClass} value={settings.bannerTitle} onChange={(e) => set("bannerTitle", e.target.value)} />
+            <input className={inputClass} maxLength={100} value={settings.bannerTitle} onChange={(e) => set("bannerTitle", e.target.value)} />
           </Field>
           <Field label="Banner Subtitle">
             <input
               className={inputClass}
+              maxLength={150}
               value={settings.bannerSubtitle}
               onChange={(e) => set("bannerSubtitle", e.target.value)}
             />
@@ -487,7 +516,9 @@ deliveryNotes:
           <Field label="Delivery Charge *">
   <input
     type="number"
+    inputMode="decimal"
     min="0"
+    max="999999.99"
     step="0.01"
     className={inputClass}
     value={settings.deliveryCharge}
@@ -498,7 +529,9 @@ deliveryNotes:
 <Field label="Free Delivery Over This Price">
   <input
     type="number"
+    inputMode="decimal"
     min="0"
+    max="9999999.99"
     step="0.01"
     className={inputClass}
     value={settings.freeDeliveryThreshold}
@@ -513,6 +546,7 @@ deliveryNotes:
           <Field label="Delivery Notes">
             <input
               className={inputClass}
+              maxLength={250}
               value={settings.deliveryNotes}
               onChange={(e) => set("deliveryNotes", e.target.value)}
             />
@@ -579,6 +613,9 @@ deliveryNotes:
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="WhatsApp Number">
             <input
+              type="tel"
+              inputMode="tel"
+              maxLength={20}
               className={inputClass}
               value={settings.contact.whatsapp}
               onChange={(e) => setNested("contact", "whatsapp", e.target.value)}
@@ -588,6 +625,7 @@ deliveryNotes:
           <Field label="Instagram">
             <input
               className={inputClass}
+              maxLength={200}
               value={settings.contact.instagram}
               onChange={(e) => setNested("contact", "instagram", e.target.value)}
               placeholder="instagram.com/yourstore"
@@ -596,6 +634,7 @@ deliveryNotes:
           <Field label="Facebook">
             <input
               className={inputClass}
+              maxLength={200}
               value={settings.contact.facebook}
               onChange={(e) => setNested("contact", "facebook", e.target.value)}
               placeholder="facebook.com/yourstore"
@@ -603,6 +642,9 @@ deliveryNotes:
           </Field>
           <Field label="Website">
             <input
+              type="url"
+              inputMode="url"
+              maxLength={255}
               className={inputClass}
               value={settings.contact.website}
               onChange={(e) => setNested("contact", "website", e.target.value)}
@@ -612,6 +654,7 @@ deliveryNotes:
           <Field label="YouTube">
             <input
               className={inputClass}
+              maxLength={200}
               value={settings.contact.youtube}
               onChange={(e) => setNested("contact", "youtube", e.target.value)}
               placeholder="youtube.com/@yourstore"
@@ -623,11 +666,12 @@ deliveryNotes:
       {/* SEO */}
       <SettingsCard title="SEO">
         <Field label="Store Title">
-          <input className={inputClass} value={settings.seoTitle} onChange={(e) => set("seoTitle", e.target.value)} />
+          <input className={inputClass} maxLength={70} value={settings.seoTitle} onChange={(e) => set("seoTitle", e.target.value)} />
         </Field>
         <Field label="Meta Description">
           <textarea
             className={`${inputClass} min-h-[80px] resize-y`}
+            maxLength={160}
             value={settings.seoDescription}
             onChange={(e) => set("seoDescription", e.target.value)}
           />

@@ -23,13 +23,23 @@ const Dashboard = () => {
     refreshMyStores,
     subscription: sharedSubscription,
     fetchSubscriptionData,
+    getProfile,
   } = useContext(AuthContext);
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [store, setStore] = useState(null);
   const [storeLoading, setStoreLoading] = useState(true);
-  const [profile, setProfile] = useState(null);
-  const [profileLoading, setProfileLoading] = useState(true);
+  const profile = user
+    ? {
+        fullName: user.full_name || "",
+        email: user.email || "",
+        phone: user.phone || "",
+        dateOfBirth: user.date_of_birth || "",
+        gender: user.gender || "",
+        created_at: user.created_at,
+      }
+    : null;
+  const profileLoading = Boolean(token && !user);
   const subscription = sharedSubscription;
 
   const hasStore = Boolean(store);
@@ -112,65 +122,33 @@ const Dashboard = () => {
     };
   }, [backendUrl, token]);
 
-useEffect(() => {
-  let isMounted = true;
-
-  const fetchProfile = async () => {
-    try {
-      setProfileLoading(true);
-
-      const response = await axios.get(
-        `${backendUrl.replace(/\/$/, "")}/api/users/profile`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
-      if (!response.data.success) {
-        throw new Error("Unable to retrieve your profile.");
-      }
-
-      const userProfile = response.data.user;
-
-      if (isMounted) {
-        setProfile({
-  fullName: userProfile.full_name || "",
-  email: userProfile.email || "",
-  phone: userProfile.phone || "",
-  dateOfBirth: userProfile.date_of_birth || "",
-  gender: userProfile.gender || "",
-});
-      }
-    } catch (error) {
-      console.error("Dashboard Profile Fetch Error:", error);
-
-      if (isMounted) {
-        setProfile(null);
-      }
-    } finally {
-      if (isMounted) {
-        setProfileLoading(false);
-      }
+  useEffect(() => {
+    if (!backendUrl || !token) return;
+    if (user?.created_at === undefined) {
+      getProfile?.();
     }
-  };
-
-  if (backendUrl && token) {
-    fetchProfile();
-  } else {
-    setProfileLoading(false);
-  }
-
-  return () => {
-    isMounted = false;
-  };
-}, [backendUrl, token]);
+  }, [backendUrl, token, user?.created_at]);
 
   useEffect(() => {
     if (!backendUrl || !token || sharedSubscription) return;
     fetchSubscriptionData?.();
   }, [backendUrl, token, sharedSubscription, fetchSubscriptionData]);
+
+  const isWithinExpiryGrace = Boolean(
+    subscription?.isExpired && (subscription?.daysSinceExpiry ?? 0) < 7
+  );
+  const isRevertedToFreeForever = Boolean(
+    subscription?.isExpired && (subscription?.daysSinceExpiry ?? 0) >= 7
+  );
+  const displayPlanName = isRevertedToFreeForever
+    ? "Free Forever"
+    : subscription?.plan_name || "Free Forever";
+  const displayIsFreeForever = subscription
+    ? Boolean(subscription.isFreeForever || isRevertedToFreeForever)
+    : true;
+  const displayPlanStatus = isRevertedToFreeForever
+    ? "Active"
+    : subscription?.effectiveStatus || "Active";
 
   const daysUntilExpiry =
     subscription?.expires_at && !subscription?.isFreeForever
@@ -182,6 +160,7 @@ useEffect(() => {
   const showExpiryAlert =
     subscription &&
     !subscription.isFreeForever &&
+    !isRevertedToFreeForever &&
     (subscription.isExpired || (daysUntilExpiry !== null && daysUntilExpiry <= 15));
 
   return (
@@ -206,10 +185,12 @@ useEffect(() => {
             <div className="sticky top-[63px] z-20 -mx-4 border-b border-ink/8 bg-paper px-4 pb-4 pt-4 dark:border-paper/10 dark:bg-night sm:-mx-8 sm:px-8 sm:pt-6 lg:top-0 lg:-mx-10 lg:px-10">
               <DashboardHeader
                 userName={user?.full_name}
-                plan={subscription?.plan_name || "Free Forever"}
-                expiresAt={subscription?.expires_at || null}
-                isFreeForever={subscription ? Boolean(subscription.isFreeForever) : true}
-                isExpired={Boolean(subscription?.isExpired)}
+                plan={displayPlanName}
+                expiresAt={
+                  isRevertedToFreeForever ? null : subscription?.expires_at || null
+                }
+                isFreeForever={displayIsFreeForever}
+                isExpired={isWithinExpiryGrace}
                 onPlanClick={() => navigate("/subscription")}
               />
             </div>
@@ -283,15 +264,13 @@ useEffect(() => {
               <div className="[&>*]:h-full">
                 <SubscriptionCard
                   subscription={{
-                    plan: subscription?.isExpired
-                      ? "Free Forever (Expired)"
-                      : subscription?.plan_name || "Free Forever",
-                    storesAllowed: 1,
+                    plan: displayPlanName,
+                    storesAllowed: subscription?.stores_allowed ?? 1,
                     productsAllowed:
                       subscription?.effectiveProductLimit ??
                       subscription?.product_limit ??
                       10,
-                    status: subscription?.effectiveStatus || "Active",
+                    status: displayPlanStatus,
                   }}
                   onViewPlans={() => navigate("/subscription")}
                 />
@@ -322,8 +301,8 @@ useEffect(() => {
                           {
                             id: "sub-status",
                             type: "product",
-                            title: `Plan: ${subscription.plan_name}`,
-                            time: subscription.isFreeForever
+                            title: `Plan: ${displayPlanName}`,
+                            time: displayIsFreeForever
                               ? "Free Forever tier"
                               : subscription.isExpired
                                 ? "Plan expired"

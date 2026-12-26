@@ -1,6 +1,5 @@
 import bcrypt from "bcrypt";
 import pool from "../config/db.js";
-import jwt from "jsonwebtoken";
 import { randomBytes, createHash } from "crypto";
 import { sendPasswordResetLink } from "../services/emailService.js";
 import { validateEmailAddress } from "../utils/emailValidator.js";
@@ -9,6 +8,12 @@ import {
   verifyRegistrationOtp,
 } from "../services/registrationOtpService.js";
 import { getPlatformSettings } from "../services/platformSettingsService.js";
+import {
+  issueAuthTokens,
+  revokeAllSubjectRefreshTokens,
+  revokeRefreshToken,
+  verifyAndRotateRefreshToken,
+} from "../services/tokenService.js";
 
 const sendRegisterOtp = async (req, res) => {
   try {
@@ -232,18 +237,16 @@ const loginUser = async (req, res) => {
       });
     }
 
-    // Generate JWT
-    const token = jwt.sign(
-      {
+    // Generate access & refresh tokens
+    const { token, refreshToken } = await issueAuthTokens({
+      subjectType: "user",
+      subjectId: user.user_id,
+      accessPayload: {
         user_id: user.user_id,
         email: user.email,
         role: user.role,
       },
-      process.env.JWT_SECRET,
-      {
-        expiresIn: "7d",
-      },
-    );
+    });
 
     // Update last login (optional for now)
     await pool.query(
@@ -257,6 +260,7 @@ const loginUser = async (req, res) => {
       success: true,
       message: "Login Successful.",
       token,
+      refreshToken,
       user: {
         user_id: user.user_id,
         full_name: user.full_name,
@@ -453,6 +457,10 @@ const resetPassword = async (req, res) => {
 
     await client.query("COMMIT");
 
+    await revokeAllSubjectRefreshTokens("user", resetRecord.user_id).catch(
+      () => {}
+    );
+
     return res.json({
       success: true,
       message: "Password reset successfully. Please log in.",
@@ -471,10 +479,101 @@ const resetPassword = async (req, res) => {
   }
 };
 
+const refreshUserToken = async (req, res) => {
+  try {
+    const rawRefreshToken = req.body?.refreshToken;
+    const { subjectId, iat } = await verifyAndRotateRefreshToken(
+      rawRefreshToken,
+      "user"
+    );
+
+    const result = await pool.query(
+      `SELECT user_id, full_name, email, role, is_active, password_changed_at
+       FROM users
+       WHERE user_id = $1
+       LIMIT 1`,
+      [subjectId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(401).json({
+        success: false,
+        message: "User account not found.",
+      });
+    }
+
+    const user = result.rows[0];
+    if (!user.is_active) {
+      await revokeAllSubjectRefreshTokens("user", user.user_id);
+      return res.status(403).json({
+        success: false,
+        message: "Your account has been suspended. Please contact support.",
+      });
+    }
+
+    if (
+      user.password_changed_at &&
+      iat &&
+      iat * 1000 < new Date(user.password_changed_at).getTime() - 1000
+    ) {
+      await revokeAllSubjectRefreshTokens("user", user.user_id);
+      return res.status(401).json({
+        success: false,
+        message: "Session expired after password change. Please log in again.",
+      });
+    }
+
+    const { token, refreshToken } = await issueAuthTokens({
+      subjectType: "user",
+      subjectId: user.user_id,
+      accessPayload: {
+        user_id: user.user_id,
+        email: user.email,
+        role: user.role,
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      token,
+      refreshToken,
+      user: {
+        user_id: user.user_id,
+        full_name: user.full_name,
+        email: user.email,
+        role: user.role,
+      },
+    });
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+    }
+    console.error("Refresh User Token Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to refresh session.",
+    });
+  }
+};
+
+const logoutUser = async (req, res) => {
+  try {
+    await revokeRefreshToken(req.body?.refreshToken);
+    return res.status(200).json({ success: true });
+  } catch {
+    return res.status(200).json({ success: true });
+  }
+};
+
 export {
   sendRegisterOtp,
   registerUser,
   loginUser,
   requestPasswordReset,
   resetPassword,
+  refreshUserToken,
+  logoutUser,
 };

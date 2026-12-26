@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 
-export default function PasswordField({ id, label, icon: Icon, placeholder, value, onChange, autoComplete, helperText, required = false }) {
+export default function PasswordField({ id, label, icon: Icon, placeholder, value, onChange, autoComplete, helperText, required = false, ...rest }) {
   const [visible, setVisible] = useState(false);
 
   return (
@@ -23,6 +23,7 @@ export default function PasswordField({ id, label, icon: Icon, placeholder, valu
           onChange={onChange}
           placeholder={placeholder}
           autoComplete={autoComplete}
+          {...rest}
           className="w-full rounded-xl border border-ink/10 bg-transparent py-2.5 pl-10 pr-10 text-sm text-ink placeholder:text-ink/35 transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-paper/15 dark:text-paper dark:placeholder:text-paper/30"
         />
         <button

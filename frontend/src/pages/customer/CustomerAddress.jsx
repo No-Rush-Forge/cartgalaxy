@@ -151,6 +151,7 @@ const CustomerAddress = () => {
               </label>
 
               <textarea
+                maxLength={300}
                 value={deliveryAddress}
                 onChange={(e) => setDeliveryAddress(e.target.value)}
                 placeholder="Enter your house number, street and area"
@@ -167,6 +168,7 @@ const CustomerAddress = () => {
 
                 <input
                   type="text"
+                  maxLength={100}
                   value={deliveryCity}
                   onChange={(e) => setDeliveryCity(e.target.value)}
                   placeholder="Enter city"
@@ -181,6 +183,7 @@ const CustomerAddress = () => {
 
                 <input
                   type="text"
+                  maxLength={100}
                   value={deliveryState}
                   onChange={(e) => setDeliveryState(e.target.value)}
                   placeholder="Enter state"
@@ -195,6 +198,8 @@ const CustomerAddress = () => {
 
                 <input
                   type="text"
+                  inputMode="numeric"
+                  maxLength={12}
                   value={deliveryPostalCode}
                   onChange={(e) => setDeliveryPostalCode(e.target.value)}
                   placeholder="Enter postal code"
@@ -209,6 +214,7 @@ const CustomerAddress = () => {
 
                 <input
                   type="text"
+                  maxLength={100}
                   value={deliveryCountry}
                   onChange={(e) => setDeliveryCountry(e.target.value)}
                   placeholder="Enter country"

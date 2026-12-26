@@ -94,6 +94,14 @@ const authMiddleware = async (req, res, next) => {
   } catch (error) {
     console.error("Auth Middleware Error:", error);
 
+    if (error.name === "TokenExpiredError") {
+      return res.status(401).json({
+        success: false,
+        code: "TOKEN_EXPIRED",
+        message: "Invalid or expired token.",
+      });
+    }
+
     return res.status(401).json({
       success: false,
       message: "Invalid or expired token.",

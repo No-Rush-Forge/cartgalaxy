@@ -475,6 +475,7 @@ export function Profile() {
                 <Field label="Full Name" required>
                   <input
                     className={inputClass}
+                    maxLength={100}
                     value={personalInfo?.full_name}
                     onChange={(e) =>
                       setPersonalInfo((prev) => ({
@@ -500,6 +501,9 @@ export function Profile() {
                 </Field>
                 <Field label="Phone Number">
                   <input
+                    type="tel"
+                    inputMode="tel"
+                    maxLength={20}
                     className={inputClass}
                     value={personalInfo.phone}
                     onChange={(e) =>
@@ -513,6 +517,7 @@ export function Profile() {
                 <Field label="Date of Birth">
                   <input
                     type="date"
+                    max={new Date().toISOString().split("T")[0]}
                     className={inputClass}
                     value={personalInfo.date_of_birth}
                     onChange={(e) =>
@@ -582,6 +587,7 @@ export function Profile() {
                 <Field label="Current Password" required className="sm:col-span-2">
                   <input
                     type="password"
+                    maxLength={128}
                     className={inputClass}
                     disabled={passwordOtpStep}
                     value={passwords.current}
@@ -596,6 +602,8 @@ export function Profile() {
                 <Field label="New Password" required>
                   <input
                     type="password"
+                    minLength={8}
+                    maxLength={128}
                     className={inputClass}
                     disabled={passwordOtpStep}
                     value={passwords.next}
@@ -610,6 +618,8 @@ export function Profile() {
                 <Field label="Confirm Password" required>
                   <input
                     type="password"
+                    minLength={8}
+                    maxLength={128}
                     className={inputClass}
                     disabled={passwordOtpStep}
                     value={passwords.confirm}
@@ -891,6 +901,7 @@ export function Profile() {
 
                   <input
                     type="password"
+                    maxLength={128}
                     value={deletePassword}
                     onChange={(e) => setDeletePassword(e.target.value)}
                     placeholder="Enter current password"

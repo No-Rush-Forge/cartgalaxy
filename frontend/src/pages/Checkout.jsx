@@ -6,6 +6,7 @@ import { ArrowLeft, ShoppingBag, CheckCircle, FileText } from "lucide-react";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { createWhatsAppLink } from "@/utils/whatsapp";
 import { downloadOrderInvoice } from "@/utils/invoiceDownload";
+import { formatPaymentMethod } from "@/utils/formatPaymentMethod";
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
@@ -640,6 +641,9 @@ return (
                     Phone number <span className="text-teal-500">*</span>
                   </label>
                   <input
+                    type="tel"
+                    inputMode="tel"
+                    maxLength={20}
                     value={phone}
                     onChange={(event) => setPhone(event.target.value)}
                     className="w-full rounded-xl border border-ink/10 bg-transparent px-4 py-3 text-sm text-ink outline-none focus:border-teal-500 dark:border-paper/15 dark:text-paper"
@@ -740,6 +744,7 @@ return (
                       Address <span className="text-teal-500">*</span>
                     </label>
                     <textarea
+                      maxLength={300}
                       value={address}
                       onChange={(event) => setAddress(event.target.value)}
                       rows={2}
@@ -753,6 +758,7 @@ return (
                       City <span className="text-teal-500">*</span>
                     </label>
                     <input
+                      maxLength={100}
                       value={city}
                       onChange={(event) => setCity(event.target.value)}
                       className="w-full rounded-xl border border-ink/10 bg-transparent px-4 py-3 text-sm text-ink outline-none focus:border-teal-500 dark:border-paper/15 dark:text-paper"
@@ -764,6 +770,7 @@ return (
                       State <span className="text-teal-500">*</span>
                     </label>
                     <input
+                      maxLength={100}
                       value={state}
                       onChange={(event) => setState(event.target.value)}
                       className="w-full rounded-xl border border-ink/10 bg-transparent px-4 py-3 text-sm text-ink outline-none focus:border-teal-500 dark:border-paper/15 dark:text-paper"
@@ -775,6 +782,8 @@ return (
                       Postal code <span className="text-teal-500">*</span>
                     </label>
                     <input
+                      inputMode="numeric"
+                      maxLength={12}
                       value={postalCode}
                       onChange={(event) => setPostalCode(event.target.value)}
                       className="w-full rounded-xl border border-ink/10 bg-transparent px-4 py-3 text-sm text-ink outline-none focus:border-teal-500 dark:border-paper/15 dark:text-paper"
@@ -786,6 +795,7 @@ return (
                       Country <span className="text-teal-500">*</span>
                     </label>
                     <input
+                      maxLength={100}
                       value={country}
                       onChange={(event) => setCountry(event.target.value)}
                       className="w-full rounded-xl border border-ink/10 bg-transparent px-4 py-3 text-sm text-ink outline-none focus:border-teal-500 dark:border-paper/15 dark:text-paper"
@@ -816,8 +826,8 @@ return (
                           setPaymentMethod(event.target.value)
                         }
                       />
-                      <span className="text-sm font-medium capitalize text-ink dark:text-paper">
-                        {String(method).replace(/([A-Z])/g, " $1")}
+                      <span className="text-sm font-medium text-ink dark:text-paper">
+                        {formatPaymentMethod(method)}
                       </span>
                     </label>
                   ))}
@@ -835,6 +845,7 @@ return (
                 Order notes (optional)
               </label>
               <textarea
+                maxLength={500}
                 value={customerNotes}
                 onChange={(event) => setCustomerNotes(event.target.value)}
                 rows={3}

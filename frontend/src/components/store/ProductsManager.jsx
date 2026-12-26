@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState, useRef } from "react";
+import { useContext, useEffect, useMemo, useState, useRef } from "react";
 import { AuthContext } from "@/context/AuthContext";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -175,81 +175,86 @@ function ProductModal({
     e.target.value = "";
   };
 
-  const removeImage = async (index) => {
+  const executeRemoveExistingImage = async (imageId) => {
+    try {
+      deletingImageRef.current = true;
+      setDeletingImageId(imageId);
+
+      const response = await axios.delete(
+        `${backendUrl}/api/products/${storeId}/${editProduct.id}/images/${imageId}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      if (!response.data.success) {
+        throw new Error(response.data.message || "Failed to delete image.");
+      }
+
+      const updatedExistingImages = response.data.images || [];
+
+      const updatedImageMap = new Map(
+        updatedExistingImages.map((image) => [image.image_id, image]),
+      );
+
+      // Update the combined image list
+      setImageItems((prev) =>
+        prev
+          .filter(
+            (currentItem) =>
+              currentItem.type !== "existing" ||
+              currentItem.image.image_id !== imageId,
+          )
+          .map((currentItem) => {
+            if (currentItem.type === "existing") {
+              return {
+                ...currentItem,
+                image:
+                  updatedImageMap.get(currentItem.image.image_id) ||
+                  currentItem.image,
+              };
+            }
+
+            return currentItem;
+          }),
+      );
+
+      toast.success("Image deleted successfully");
+
+      await onImagesChanged?.();
+    } catch (error) {
+      console.error("Delete product image error:", error);
+
+      toast.error(
+        error.response?.data?.message ||
+        error.message ||
+        "Failed to delete image.",
+      );
+    } finally {
+      deletingImageRef.current = false;
+      setDeletingImageId(null);
+    }
+  };
+
+  const removeImage = (index) => {
     const item = imageItems[index];
 
     if (!item || savingRef.current || deletingImageId) return;
 
     // CASE 1: Delete an existing uploaded image
     if (item.type === "existing") {
-      const confirmed = window.confirm(
-        "Are you sure you want to permanently delete this image?",
-      );
-
-      if (!confirmed) return;
-
       const imageId = item.image.image_id;
 
-      try {
-        deletingImageRef.current = true;
-        setDeletingImageId(imageId);
-
-        const response = await axios.delete(
-          `${backendUrl}/api/products/${storeId}/${editProduct.id}/images/${imageId}`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          },
-        );
-
-        if (!response.data.success) {
-          throw new Error(response.data.message || "Failed to delete image.");
-        }
-
-        const updatedExistingImages = response.data.images || [];
-
-        const updatedImageMap = new Map(
-          updatedExistingImages.map((image) => [image.image_id, image]),
-        );
-
-        // Update the combined image list
-        setImageItems((prev) =>
-          prev
-            .filter(
-              (currentItem) =>
-                currentItem.type !== "existing" ||
-                currentItem.image.image_id !== imageId,
-            )
-            .map((currentItem) => {
-              if (currentItem.type === "existing") {
-                return {
-                  ...currentItem,
-                  image:
-                    updatedImageMap.get(currentItem.image.image_id) ||
-                    currentItem.image,
-                };
-              }
-
-              return currentItem;
-            }),
-        );
-
-        toast.success("Image deleted successfully");
-
-        await onImagesChanged?.();
-      } catch (error) {
-        console.error("Delete product image error:", error);
-
-        toast.error(
-          error.response?.data?.message ||
-          error.message ||
-          "Failed to delete image.",
-        );
-      } finally {
-        deletingImageRef.current = false;
-        setDeletingImageId(null);
-      }
+      showConfirmToast({
+        id: `confirm-delete-product-image-${imageId}`,
+        title: "Delete product image?",
+        warning: "This image will be permanently removed from this product.",
+        confirmLabel: "Delete",
+        confirmVariant: "danger",
+        onConfirm: () => executeRemoveExistingImage(imageId),
+      });
 
       return;
     }
@@ -381,7 +386,25 @@ function ProductModal({
     >
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[88dvh] w-[92vw] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl border border-ink/8 bg-paper shadow-2xl data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 dark:border-paper/10 dark:bg-night-card">
+        <Dialog.Content
+          onPointerDownOutside={(e) => {
+            if (
+              e.target?.closest?.("[data-confirm-toast='true']") ||
+              document.querySelector("[data-confirm-toast='true']")
+            ) {
+              e.preventDefault();
+            }
+          }}
+          onInteractOutside={(e) => {
+            if (
+              e.target?.closest?.("[data-confirm-toast='true']") ||
+              document.querySelector("[data-confirm-toast='true']")
+            ) {
+              e.preventDefault();
+            }
+          }}
+          className="fixed left-1/2 top-1/2 z-50 flex max-h-[88dvh] w-[92vw] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl border border-ink/8 bg-paper shadow-2xl data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 dark:border-paper/10 dark:bg-night-card"
+        >
           <div className="flex shrink-0 items-center justify-between border-b border-ink/8 px-4 py-4 dark:border-paper/10 sm:px-6">
             <Dialog.Title className="font-display text-lg font-semibold text-ink dark:text-paper">
               {isEditing ? "Edit Product" : "Add Product"}
@@ -523,6 +546,7 @@ function ProductModal({
               </label>
               <input
                 className={inputClass}
+                maxLength={150}
                 value={draft.name}
                 onChange={update("name")}
                 placeholder="Product name"
@@ -537,6 +561,10 @@ function ProductModal({
                 <input
                   className={inputClass}
                   type="number"
+                  inputMode="decimal"
+                  min="0"
+                  max="99999999.99"
+                  step="0.01"
                   value={draft.price}
                   onChange={update("price")}
                   placeholder="0"
@@ -549,6 +577,10 @@ function ProductModal({
                 <input
                   className={inputClass}
                   type="number"
+                  inputMode="decimal"
+                  min="0"
+                  max="99999999.99"
+                  step="0.01"
                   value={draft.original_price}
                   onChange={update("original_price")}
                   placeholder="Shows % OFF badge"
@@ -558,20 +590,45 @@ function ProductModal({
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50">
                   Category <span className="text-teal-500">*</span>
                 </label>
-                <select
-                  className={inputClass}
-                  value={draft.category_id}
-                  onChange={update("category_id")}
-                  disabled={categories.length === 0}
+                <div
+                  onClick={() => {
+                    if (categories.length === 0) {
+                      toast.error(
+                        "Please create a category first using Manage Categories.",
+                      );
+                    }
+                  }}
+                  className={categories.length === 0 ? "cursor-pointer" : ""}
                 >
-                  <option value="">Select Category</option>
-
-                  {categories.map((c) => (
-                    <option key={c.category_id} value={c.category_id}>
-                      {c.name}
+                  <select
+                    className={`${inputClass} ${
+                      categories.length === 0
+                        ? "pointer-events-none opacity-60"
+                        : ""
+                    }`}
+                    value={draft.category_id}
+                    onChange={update("category_id")}
+                    disabled={categories.length === 0}
+                  >
+                    <option value="">
+                      {categories.length === 0
+                        ? "No categories available — create a category first"
+                        : "Select Category"}
                     </option>
-                  ))}
-                </select>
+
+                    {categories.map((c) => (
+                      <option key={c.category_id} value={c.category_id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {categories.length === 0 && (
+                  <p className="mt-1.5 text-xs text-amber-600 dark:text-amber-400">
+                    No categories yet. Please create a category first from{" "}
+                    <span className="font-semibold">Manage Categories</span>.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -581,6 +638,7 @@ function ProductModal({
               </label>
               <textarea
                 className={`${inputClass} min-h-[80px] resize-y`}
+                maxLength={1500}
                 value={draft.description}
                 onChange={update("description")}
                 placeholder="Short product description"
@@ -838,6 +896,7 @@ function CategoryManagementModal({
 
                     <input
                       className={inputClass}
+                      maxLength={80}
                       value={categoryName}
                       onChange={(e) => setCategoryName(e.target.value)}
                       placeholder="Enter category name"
@@ -851,6 +910,7 @@ function CategoryManagementModal({
 
                     <textarea
                       className={`${inputClass} min-h-[90px] resize-y`}
+                      maxLength={500}
                       value={categoryDescription}
                       onChange={(e) => setCategoryDescription(e.target.value)}
                       placeholder="Enter category description"
@@ -934,25 +994,20 @@ export function ProductsManager({ storeId, backendUrl, token }) {
     fetchSubscriptionData?.();
   }, [backendUrl, token, subscription, fetchSubscriptionData]);
 
-  const fetchProducts = async () => {
+  const fetchProducts = async ({ silent = false } = {}) => {
     if (!storeId || !backendUrl || !token) return;
 
     try {
-      setLoading(true);
+      if (!silent) {
+        setLoading(true);
+      }
       setError("");
 
-      const response = await fetch(`${backendUrl}/api/products/${storeId}`, {
-        method: "GET",
+      const { data } = await axios.get(`${backendUrl}/api/products/${storeId}`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to fetch products");
-      }
 
       const formattedProducts = (data.products || []).map((product) => ({
         id: product.product_id,
@@ -971,9 +1026,13 @@ export function ProductsManager({ storeId, backendUrl, token }) {
       setProducts(formattedProducts);
     } catch (err) {
       console.error("Fetch products error:", err);
-      setError(err.message || "Unable to load products");
+      setError(
+        err.response?.data?.message || err.message || "Unable to load products"
+      );
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   };
 
@@ -983,21 +1042,14 @@ export function ProductsManager({ storeId, backendUrl, token }) {
     try {
       setCategoriesLoading(true);
 
-      const response = await fetch(
+      const { data } = await axios.get(
         `${backendUrl}/api/products/${storeId}/categories`,
         {
-          method: "GET",
           headers: {
             Authorization: `Bearer ${token}`,
           },
         },
       );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to fetch categories");
-      }
 
       setCategories(data.categories || []);
 
@@ -1014,19 +1066,16 @@ export function ProductsManager({ storeId, backendUrl, token }) {
     if (!storeId || !backendUrl || !token) return;
 
     try {
-      const response = await fetch(
+      const { data } = await axios.get(
         `${backendUrl}/api/products/${storeId}/categories/manage`,
         {
-          method: "GET",
           headers: {
             Authorization: `Bearer ${token}`,
           },
         }
       );
 
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
+      if (!data.success) {
         throw new Error(
           data.message || "Failed to fetch categories."
         );
@@ -1035,7 +1084,11 @@ export function ProductsManager({ storeId, backendUrl, token }) {
       setManagedCategories(data.categories || []);
     } catch (error) {
       console.error("Fetch managed categories error:", error);
-      toast.error(error.message || "Failed to fetch categories.");
+      toast.error(
+        error.response?.data?.message ||
+          error.message ||
+          "Failed to fetch categories."
+      );
     }
   };
 
@@ -1066,19 +1119,16 @@ export function ProductsManager({ storeId, backendUrl, token }) {
       confirmLabel: "Delete",
       onConfirm: async () => {
         try {
-          const response = await fetch(
+          const { data } = await axios.delete(
             `${backendUrl}/api/products/${storeId}/categories/${categoryToDelete.category_id}`,
             {
-              method: "DELETE",
               headers: {
                 Authorization: `Bearer ${token}`,
               },
             },
           );
 
-          const data = await response.json();
-
-          if (!response.ok || !data.success) {
+          if (!data.success) {
             throw new Error(
               data.message || "Failed to delete category.",
             );
@@ -1093,12 +1143,14 @@ export function ProductsManager({ storeId, backendUrl, token }) {
           await Promise.all([
             fetchManagedCategories(),
             fetchCategories(),
-            fetchProducts(),
+            fetchProducts({ silent: true }),
           ]);
         } catch (error) {
           console.error("Category deletion error:", error);
           toast.error(
-            error.message || "Failed to delete category.",
+            error.response?.data?.message ||
+              error.message ||
+              "Failed to delete category.",
           );
         }
       },
@@ -1121,22 +1173,20 @@ export function ProductsManager({ storeId, backendUrl, token }) {
         ? `${backendUrl}/api/products/${storeId}/categories/${categoryData.category_id}`
         : `${backendUrl}/api/products/${storeId}/categories`;
 
-      const response = await fetch(url, {
-        method: isEditing ? "PUT" : "POST",
+      const { data } = await axios({
+        method: isEditing ? "put" : "post",
+        url,
         headers: {
-          "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
+        data: {
           name: categoryData.name,
           description: categoryData.description,
           is_active: categoryData.is_active,
-        }),
+        },
       });
 
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
+      if (!data.success) {
         throw new Error(
           data.message ||
           `Failed to ${isEditing ? "update" : "create"} category.`,
@@ -1155,7 +1205,11 @@ export function ProductsManager({ storeId, backendUrl, token }) {
     } catch (error) {
       console.error("Save category error:", error);
 
-      toast.error(error.message || "Failed to save category.");
+      toast.error(
+        error.response?.data?.message ||
+          error.message ||
+          "Failed to save category.",
+      );
 
       return false;
     } finally {
@@ -1168,15 +1222,18 @@ export function ProductsManager({ storeId, backendUrl, token }) {
     fetchCategories();
   }, [storeId, backendUrl, token]);
 
-  const filtered = products.filter((p) => {
-    const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase());
-    const matchesCategory = category === "All" || p.category_id === category;
-    const matchesAvailability =
-      availability === "All" ||
-      (availability === "Available" && p.available) ||
-      (availability === "Unavailable" && !p.available);
-    return matchesSearch && matchesCategory && matchesAvailability;
-  });
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return products.filter((p) => {
+      const matchesSearch = !term || p.name.toLowerCase().includes(term);
+      const matchesCategory = category === "All" || p.category_id === category;
+      const matchesAvailability =
+        availability === "All" ||
+        (availability === "Available" && p.available) ||
+        (availability === "Unavailable" && !p.available);
+      return matchesSearch && matchesCategory && matchesAvailability;
+    });
+  }, [products, search, category, availability]);
 
   const handleAdd = async (draft) => {
     if (!draft.name.trim()) {
@@ -1219,28 +1276,24 @@ export function ProductsManager({ storeId, backendUrl, token }) {
         formData.append("images", image);
       });
 
-      const response = await fetch(`${backendUrl}/api/products/${storeId}`, {
-        method: "POST",
+      await axios.post(`${backendUrl}/api/products/${storeId}`, formData, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
-        body: formData,
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to create product.");
-      }
-
-      await fetchProducts();
+      await fetchProducts({ silent: true });
 
       toast.success("Product created successfully!");
 
       return true;
     } catch (err) {
       console.error("Create product error:", err);
-      toast.error(err.message || "Unable to create product.");
+      toast.error(
+        err.response?.data?.message ||
+          err.message ||
+          "Unable to create product."
+      );
       return false;
     }
   };
@@ -1373,7 +1426,7 @@ export function ProductsManager({ storeId, backendUrl, token }) {
       }
 
       // STEP 6: Refresh products
-      await fetchProducts();
+      await fetchProducts({ silent: true });
 
       toast.success("Product updated successfully");
 
@@ -1391,22 +1444,7 @@ export function ProductsManager({ storeId, backendUrl, token }) {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (deletingProductId) return;
-
-    const product = products.find((p) => p.id === id);
-
-    if (!product) {
-      toast.error("Product not found.");
-      return;
-    }
-
-    const confirmed = window.confirm(
-      `Are you sure you want to permanently delete "${product.name}"?`,
-    );
-
-    if (!confirmed) return;
-
+  const executeDeleteProduct = async (id) => {
     try {
       setDeletingProductId(id);
 
@@ -1423,7 +1461,7 @@ export function ProductsManager({ storeId, backendUrl, token }) {
         throw new Error(response.data.message || "Failed to delete product.");
       }
 
-      await fetchProducts();
+      await fetchProducts({ silent: true });
 
       toast.success("Product deleted successfully.");
     } catch (error) {
@@ -1437,6 +1475,26 @@ export function ProductsManager({ storeId, backendUrl, token }) {
     } finally {
       setDeletingProductId(null);
     }
+  };
+
+  const handleDelete = (id) => {
+    if (deletingProductId) return;
+
+    const product = products.find((p) => p.id === id);
+
+    if (!product) {
+      toast.error("Product not found.");
+      return;
+    }
+
+    showConfirmToast({
+      id: `confirm-delete-product-${id}`,
+      title: `Delete "${product.name}"?`,
+      warning: "This product and its details will be permanently deleted.",
+      confirmLabel: "Delete",
+      confirmVariant: "danger",
+      onConfirm: () => executeDeleteProduct(id),
+    });
   };
 
   const handleTogglePublish = async (product) => {
@@ -1481,7 +1539,7 @@ export function ProductsManager({ storeId, backendUrl, token }) {
           : "Product unpublished successfully!"
       );
 
-      await fetchProducts();
+      await fetchProducts({ silent: true });
     } catch (error) {
       console.error("Product publishing error:", error);
 
@@ -1585,6 +1643,8 @@ export function ProductsManager({ storeId, backendUrl, token }) {
                         ?.image_url || product.images[0].image_url
                     }
                     alt={product.name}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                 ) : (
@@ -1669,7 +1729,7 @@ export function ProductsManager({ storeId, backendUrl, token }) {
           if (!open) {
             setEditingProduct(null);
           }
-        }} onSave={editingProduct ? handleUpdate : handleAdd} categories={categories} editProduct={editingProduct} backendUrl={backendUrl} storeId={storeId} token={token} onImagesChanged={fetchProducts} maxImages={maxImagesPerProduct}
+        }} onSave={editingProduct ? handleUpdate : handleAdd} categories={categories} editProduct={editingProduct} backendUrl={backendUrl} storeId={storeId} token={token} onImagesChanged={() => fetchProducts({ silent: true })} maxImages={maxImagesPerProduct}
       />
       <CategoryManagementModal open={categoryModalOpen} onOpenChange={setCategoryModalOpen} categories={managedCategories} onDelete={handleSoftDeleteCategory} onSave={handleSaveCategory} saving={categorySaving}
       />
