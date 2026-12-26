@@ -34,6 +34,8 @@ pool
 
 const ALLOWED_ORIGINS = new Set(
   [
+    "https://cartgalaxy.pages.dev",
+    "https://dev.cartgalaxy.pages.dev",
     "https://cartgalaxy.vercel.app",
     "https://cartgalaxy-git-main-norushforges-projects.vercel.app",
     "https://cartgalaxy-git-dev-norushforges-projects.vercel.app",
@@ -46,12 +48,14 @@ const ALLOWED_ORIGINS = new Set(
     .filter(Boolean)
 );
 
+const CLOUDFLARE_PREVIEW_REGEX = /^https:\/\/[a-z0-9-]+\.cartgalaxy\.pages\.dev$/i;
+
 app.use(
   cors({
     origin(origin, callback) {
       if (!origin) return callback(null, true);
       const normalized = origin.replace(/\/+$/, "");
-      if (ALLOWED_ORIGINS.has(normalized)) {
+      if (ALLOWED_ORIGINS.has(normalized) || CLOUDFLARE_PREVIEW_REGEX.test(normalized)) {
         return callback(null, true);
       }
       const err = new Error("CORS policy: Origin not allowed.");
