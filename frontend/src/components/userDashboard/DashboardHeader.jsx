@@ -48,7 +48,7 @@ export function PlanStatusPill({
     >
       <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gold-700 dark:text-gold-300 sm:text-xs">
         <Sparkles className="h-3.5 w-3.5 shrink-0" />
-        <span className="truncate">{isExpired ? "Expired · Free Forever" : plan}</span>
+        <span className="truncate">{isExpired ? `${plan} · Expired` : plan}</span>
       </span>
 
       {!isFreeForever && expiresAt && (

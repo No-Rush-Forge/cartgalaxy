@@ -40,9 +40,11 @@ export function SubscriptionCard({ subscription, onViewPlans }) {
 
       <dl className="mt-4 flex-1 divide-y divide-dashed divide-ink/10 dark:divide-paper/10">
         {rows.map((row) => (
-          <div key={row.label} className="flex items-center justify-between py-2.5 text-sm">
-            <dt className="text-ink-light dark:text-paper/60">{row.label}</dt>
-            <dd className="font-semibold text-ink dark:text-paper">
+          <div key={row.label} className="flex items-center justify-between gap-4 py-2.5 text-sm">
+            <dt className="shrink-0 whitespace-nowrap text-ink-light dark:text-paper/60">
+              {row.label}
+            </dt>
+            <dd className="text-right font-semibold text-ink dark:text-paper">
               {row.value}
             </dd>
           </div>

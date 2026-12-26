@@ -6,9 +6,10 @@ import {
   loginUser,
   requestPasswordReset,
   resetPassword,
+  refreshUserToken,
+  logoutUser,
 } from "../controllers/authController.js";
 
-import authMiddleware from "../middleware/authMiddleware.js";
 import {
   loginRateLimiter,
   registerRateLimiter,
@@ -31,5 +32,11 @@ router.post("/forgot-password", otpAndResetRateLimiter, requestPasswordReset);
 
 // Store Owner Reset Password
 router.post("/reset-password", otpAndResetRateLimiter, resetPassword);
+
+// Refresh access token
+router.post("/refresh", refreshUserToken);
+
+// Logout (revoke refresh token)
+router.post("/logout", logoutUser);
 
 export default router;

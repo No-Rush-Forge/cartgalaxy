@@ -46,6 +46,8 @@ export function ForgotPassword() {
             <FormField
               id="forgot-email"
               label="Email"
+              type="email"
+              maxLength={254}
               required
               icon={Mail}
               placeholder="Enter your email"

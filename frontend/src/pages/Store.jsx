@@ -1,17 +1,26 @@
 
-import { useState, useEffect, useContext } from "react";
+import { Suspense, lazy, useState, useEffect, useContext } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
 
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { StoreTabs } from "@/components/store/StoreTabs";
 import StoreInformation from "@/components/store/StoreInformation";
-import { ProductsManager } from "@/components/store/ProductsManager";
-import { StoreSettings } from "@/components/store/StoreSettings";
 import Sidebar from "../components/SideBar";
 import { MobileNavbar } from "../components/MobileNavbar";
 import { AuthContext } from "@/context/AuthContext";
 import { useSearchParams } from "react-router-dom";
+
+const ProductsManager = lazy(() =>
+  import("@/components/store/ProductsManager").then((m) => ({
+    default: m.ProductsManager,
+  }))
+);
+const StoreSettings = lazy(() =>
+  import("@/components/store/StoreSettings").then((m) => ({
+    default: m.StoreSettings,
+  }))
+);
 
 const StoreManagementPage = () => {
   const { backendUrl, token, refreshMyStores } = useContext(AuthContext);
@@ -399,11 +408,19 @@ const StoreManagementPage = () => {
 
             {!loading && storeId && hasVisitedProducts && (
               <div className={activeTab === "products" ? "" : "hidden"}>
-                <ProductsManager
-                  storeId={storeId}
-                  backendUrl={backendUrl}
-                  token={token}
-                />
+                <Suspense
+                  fallback={
+                    <div className="py-10 text-center text-sm text-ink-light dark:text-paper/60">
+                      Loading products...
+                    </div>
+                  }
+                >
+                  <ProductsManager
+                    storeId={storeId}
+                    backendUrl={backendUrl}
+                    token={token}
+                  />
+                </Suspense>
               </div>
             )}
 
@@ -417,26 +434,34 @@ const StoreManagementPage = () => {
                   Please save your store information first to configure store settings.
                 </div>
               ) : (
-                <StoreSettings
-                  storeId={storeId}
-                  backendUrl={backendUrl}
-                  token={token}
-                  initialSettings={storeSettings}
-                  onSave={handleSaveStoreSettings}
-                  onBannerUploaded={(url) =>
-                    setStoreSettings((prev) =>
-                      prev ? { ...prev, banner_image_url: url } : prev
-                    )
+                <Suspense
+                  fallback={
+                    <div className="py-10 text-center text-sm text-ink-light dark:text-paper/60">
+                      Loading store settings...
+                    </div>
                   }
-                  onStatusChange={(nextSettings, nextStatus) =>
-                    handleSaveStoreSettings(
-                      nextSettings,
-                      nextStatus === "Published"
-                        ? "Store is now Published."
-                        : "Store moved to Draft."
-                    )
-                  }
-                />
+                >
+                  <StoreSettings
+                    storeId={storeId}
+                    backendUrl={backendUrl}
+                    token={token}
+                    initialSettings={storeSettings}
+                    onSave={handleSaveStoreSettings}
+                    onBannerUploaded={(url) =>
+                      setStoreSettings((prev) =>
+                        prev ? { ...prev, banner_image_url: url } : prev
+                      )
+                    }
+                    onStatusChange={(nextSettings, nextStatus) =>
+                      handleSaveStoreSettings(
+                        nextSettings,
+                        nextStatus === "Published"
+                          ? "Store is now Published."
+                          : "Store moved to Draft."
+                      )
+                    }
+                  />
+                </Suspense>
               )
             )}
 

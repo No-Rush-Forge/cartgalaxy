@@ -22,6 +22,13 @@ import {
   enableBrowserPush,
   isPushSupported,
 } from "@/utils/pushNotifications";
+import {
+  COUNTRY_PHONE_CODES,
+  DEFAULT_COUNTRY_DIAL_CODE,
+  combinePhoneWithCountryCode,
+  getCountryPhoneConfig,
+  parsePhoneWithCountryCode,
+} from "@/utils/phoneFormat";
 
 const EMPTY_STORE = {
   logoInitials: "",
@@ -64,6 +71,9 @@ const StoreInformation = ({
   onLogoUploaded,
 }) => {
   const [form, setForm] = useState({ ...EMPTY_STORE, ...(store || {}) });
+  const [phoneCountryCode, setPhoneCountryCode] = useState(
+    () => parsePhoneWithCountryCode(store?.businessPhone).dialCode
+  );
   const [copied, setCopied] = useState(false);
   const [qrCode, setQrCode] = useState("");
   const [slugAvailability, setSlugAvailability] = useState({
@@ -199,20 +209,17 @@ const StoreInformation = ({
       const formData = new FormData();
       formData.append("file", file);
 
-      const response = await fetch(
+      const { data: result } = await axios.post(
         `${backendUrl}/api/upload/stores/${storeId}/logo`,
+        formData,
         {
-          method: "POST",
           headers: {
             Authorization: `Bearer ${token}`,
           },
-          body: formData,
         }
       );
 
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
+      if (!result.success) {
         throw new Error(result.message || "Logo upload failed.");
       }
 
@@ -223,7 +230,11 @@ const StoreInformation = ({
       toast.success("Store logo uploaded successfully.");
     } catch (error) {
       console.error("Store logo upload error:", error);
-      toast.error(error.message || "Unable to upload store logo.");
+      toast.error(
+        error.response?.data?.message ||
+          error.message ||
+          "Unable to upload store logo."
+      );
     } finally {
       setLogoUploading(false);
       event.target.value = "";
@@ -231,7 +242,15 @@ const StoreInformation = ({
   };
 
   useEffect(() => {
-    setForm({ ...EMPTY_STORE, ...(store || {}) });
+    const merged = { ...EMPTY_STORE, ...(store || {}) };
+    const parsed = parsePhoneWithCountryCode(merged.businessPhone);
+    setPhoneCountryCode(parsed.dialCode || DEFAULT_COUNTRY_DIAL_CODE);
+    setForm({
+      ...merged,
+      businessPhone: parsed.localFormatted
+        ? `${parsed.dialCode} ${parsed.localFormatted}`
+        : "",
+    });
   }, [store]);
 
   // Update form fields.
@@ -278,10 +297,9 @@ const StoreInformation = ({
           params.append("storeId", storeId);
         }
 
-        const response = await fetch(
+        const { data: result } = await axios.get(
           `${backendUrl.replace(/\/$/, "")}/api/store/slug-availability?${params.toString()}`,
           {
-            method: "GET",
             headers: {
               Authorization: `Bearer ${token}`,
             },
@@ -289,9 +307,7 @@ const StoreInformation = ({
           }
         );
 
-        const result = await response.json();
-
-        if (!response.ok || !result.success) {
+        if (!result.success) {
           throw new Error(result.message || "Unable to check Store URL.");
         }
 
@@ -300,13 +316,22 @@ const StoreInformation = ({
           message: result.message,
         });
       } catch (error) {
-        if (error.name === "AbortError") return;
+        if (
+          axios.isCancel(error) ||
+          error.name === "CanceledError" ||
+          error.name === "AbortError"
+        ) {
+          return;
+        }
 
         console.error("Store URL availability error:", error);
 
         setSlugAvailability({
           status: "error",
-          message: error.message || "Unable to check Store URL.",
+          message:
+            error.response?.data?.message ||
+            error.message ||
+            "Unable to check Store URL.",
         });
       }
     }, 500);
@@ -529,6 +554,7 @@ const StoreInformation = ({
             <Field label="Business Name" required>
               <input
                 className={inputClass}
+                maxLength={120}
                 value={form.businessName}
                 onChange={update("businessName")}
                 placeholder="e.g. Meera's Home Store"
@@ -537,18 +563,68 @@ const StoreInformation = ({
             <Field label="Business Category">
               <input
                 className={inputClass}
+                maxLength={80}
                 value={form.businessCategory}
                 onChange={update("businessCategory")}
                 placeholder="e.g. Home Decor"
               />
             </Field>
             <Field label="Business Phone / WhatsApp Number">
-              <input
-                className={inputClass}
-                value={form.businessPhone}
-                onChange={update("businessPhone")}
-                placeholder="+91 00000 00000"
-              />
+              {(() => {
+                const activeCountry = getCountryPhoneConfig(phoneCountryCode);
+                const parsedPhone = parsePhoneWithCountryCode(
+                  form.businessPhone
+                );
+                const localValue =
+                  parsedPhone.dialCode === phoneCountryCode
+                    ? parsedPhone.localFormatted
+                    : "";
+
+                return (
+                  <div className="flex items-stretch gap-2">
+                    <select
+                      aria-label="Country code"
+                      value={phoneCountryCode}
+                      onChange={(e) => {
+                        const nextDialCode = e.target.value;
+                        setPhoneCountryCode(nextDialCode);
+                        const combined = combinePhoneWithCountryCode(
+                          nextDialCode,
+                          localValue
+                        );
+                        setForm((prev) => ({
+                          ...prev,
+                          businessPhone: combined,
+                        }));
+                      }}
+                      className="w-[120px] shrink-0 rounded-xl border border-ink/10 bg-paper px-2.5 py-2.5 text-sm font-medium text-ink transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-paper/15 dark:bg-night-card dark:text-paper"
+                    >
+                      {COUNTRY_PHONE_CODES.map((country) => (
+                        <option key={country.code} value={country.dialCode}>
+                          {country.code} {country.dialCode}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      className={inputClass}
+                      value={localValue}
+                      onChange={(e) => {
+                        const combined = combinePhoneWithCountryCode(
+                          phoneCountryCode,
+                          e.target.value
+                        );
+                        setForm((prev) => ({
+                          ...prev,
+                          businessPhone: combined,
+                        }));
+                      }}
+                      placeholder={activeCountry.placeholder}
+                    />
+                  </div>
+                );
+              })()}
 
               <p className="mt-2 text-xs text-gray-500">
                 <span className="font-semibold text-green-600">
@@ -564,6 +640,7 @@ const StoreInformation = ({
               <input
                 className={inputClass}
                 type="email"
+                maxLength={254}
                 value={form.businessEmail}
                 onChange={update("businessEmail")}
                 placeholder="you@business.com"
@@ -574,6 +651,7 @@ const StoreInformation = ({
           <Field label="Short Description">
             <input
               className={inputClass}
+              maxLength={180}
               value={form.shortDescription}
               onChange={update("shortDescription")}
               placeholder="One line that sums up your store"
@@ -583,11 +661,57 @@ const StoreInformation = ({
           <Field label="About Business">
             <textarea
               className={`${inputClass} min-h-[110px] resize-y`}
+              maxLength={1500}
               value={form.aboutBusiness}
               onChange={update("aboutBusiness")}
               placeholder="Tell customers about your business…"
             />
           </Field>
+
+          <div className="flex flex-wrap gap-3 pt-1">
+            <Button
+              type="button"
+              onClick={() => {
+                if (!form.businessName?.trim()) {
+                  toast.error("Business name is required.");
+                  return;
+                }
+
+                const currentSlug = String(form.customUrl || "").trim().toLowerCase();
+                if (!currentSlug) {
+                  toast.error("Custom Store URL is required.");
+                  return;
+                }
+                const savedSlug = String(store?.customUrl || "").trim().toLowerCase();
+                const isSavedUnchanged = Boolean(storeId && currentSlug && currentSlug === savedSlug);
+
+                if (!isSavedUnchanged && slugAvailability.status !== "available") {
+                  toast.error(
+                    slugAvailability.status === "taken"
+                      ? "This Store URL is already taken. Please choose another."
+                      : "Please wait until your Store URL availability is confirmed."
+                  );
+                  return;
+                }
+
+                onSave?.(form);
+              }}
+              disabled={
+                !(
+                  slugAvailability.status === "available" ||
+                  (Boolean(storeId) &&
+                    Boolean(String(form.customUrl || "").trim()) &&
+                    String(form.customUrl || "").trim().toLowerCase() ===
+                      String(store?.customUrl || "").trim().toLowerCase())
+                )
+              }
+            >
+              Save Basic Info
+            </Button>
+            <Button type="button" variant="outline" onClick={onCancel}>
+              Cancel
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
@@ -599,25 +723,111 @@ const StoreInformation = ({
         </CardHeader>
         <CardContent className="grid gap-5 sm:grid-cols-2">
           <Field label="Country">
-            <input className={inputClass} value={form.country} onChange={update("country")} placeholder="Country" />
+            <input className={inputClass} maxLength={100} value={form.country} onChange={update("country")} placeholder="Country" />
           </Field>
           <Field label="State">
-            <input className={inputClass} value={form.state} onChange={update("state")} placeholder="State" />
+            <input className={inputClass} maxLength={100} value={form.state} onChange={update("state")} placeholder="State" />
           </Field>
           <Field label="City">
-            <input className={inputClass} value={form.city} onChange={update("city")} placeholder="City" />
+            <input className={inputClass} maxLength={100} value={form.city} onChange={update("city")} placeholder="City" />
           </Field>
           <Field label="Postal Code">
-            <input className={inputClass} value={form.postalCode} onChange={update("postalCode")} placeholder="Postal code" />
+            <input className={inputClass} inputMode="numeric" maxLength={12} value={form.postalCode} onChange={update("postalCode")} placeholder="Postal code" />
           </Field>
           <Field label="Address" className="sm:col-span-2">
             <input
               className={inputClass}
+              maxLength={300}
               value={form.address}
               onChange={update("address")}
               placeholder="Street, area, landmark (optional)"
             />
           </Field>
+        </CardContent>
+      </Card>
+
+      {/* Store URL */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Store URL</CardTitle>
+          <CardDescription>Choose a short, memorable link for your store.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <Field label="Custom Store URL" required>
+            <input
+              className={inputClass}
+              maxLength={80}
+              value={form.customUrl}
+              onChange={update("customUrl")}
+              placeholder="abc-fashion"
+            />
+
+            {slugAvailability.message && (
+              <p
+                className={`mt-2 text-xs font-medium ${slugAvailability.status === "available"
+                  ? "text-green-600 dark:text-green-400"
+                  : slugAvailability.status === "taken"
+                    ? "text-red-600 dark:text-red-400"
+                    : slugAvailability.status === "checking"
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-red-600 dark:text-red-400"
+                  }`}
+              >
+                {slugAvailability.status === "checking" && "⏳ "}
+                {slugAvailability.status === "available" && "✓ "}
+                {slugAvailability.status === "taken" && "✕ "}
+                {slugAvailability.message}
+              </p>
+            )}
+          </Field>
+          <p className="break-all rounded-xl border border-dashed border-ink/12 bg-ink/[0.03] px-3.5 py-2.5 font-mono text-xs text-ink-light dark:border-paper/15 dark:bg-paper/5 dark:text-paper/60">
+            {previewStoreUrl || "Enter a custom store URL to preview your link."}
+          </p>
+
+          <div className="flex flex-wrap gap-3 pt-2">
+            <Button
+              type="button"
+              onClick={() => {
+                if (!form.businessName?.trim()) {
+                  toast.error("Business name is required.");
+                  return;
+                }
+
+                const currentSlug = String(form.customUrl || "").trim().toLowerCase();
+                if (!currentSlug) {
+                  toast.error("Custom Store URL is required.");
+                  return;
+                }
+                const savedSlug = String(store?.customUrl || "").trim().toLowerCase();
+                const isSavedUnchanged = Boolean(storeId && currentSlug && currentSlug === savedSlug);
+
+                if (!isSavedUnchanged && slugAvailability.status !== "available") {
+                  toast.error(
+                    slugAvailability.status === "taken"
+                      ? "This Store URL is already taken. Please choose another."
+                      : "Please wait until your Store URL availability is confirmed."
+                  );
+                  return;
+                }
+
+                onSave?.(form);
+              }}
+              disabled={
+                !(
+                  slugAvailability.status === "available" ||
+                  (Boolean(storeId) &&
+                    Boolean(String(form.customUrl || "").trim()) &&
+                    String(form.customUrl || "").trim().toLowerCase() ===
+                      String(store?.customUrl || "").trim().toLowerCase())
+                )
+              }
+            >
+              Save Store URL
+            </Button>
+            <Button type="button" variant="outline" onClick={onCancel}>
+              Cancel
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
@@ -667,45 +877,6 @@ const StoreInformation = ({
               </Button>
             </div>
           )}
-        </CardContent>
-      </Card>
-
-      {/* Store URL */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Store URL</CardTitle>
-          <CardDescription>Choose a short, memorable link for your store.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <Field label="Custom Store URL" required>
-            <input
-              className={inputClass}
-              value={form.customUrl}
-              onChange={update("customUrl")}
-              placeholder="abc-fashion"
-            />
-
-            {slugAvailability.message && (
-              <p
-                className={`mt-2 text-xs font-medium ${slugAvailability.status === "available"
-                  ? "text-green-600 dark:text-green-400"
-                  : slugAvailability.status === "taken"
-                    ? "text-red-600 dark:text-red-400"
-                    : slugAvailability.status === "checking"
-                      ? "text-amber-600 dark:text-amber-400"
-                      : "text-red-600 dark:text-red-400"
-                  }`}
-              >
-                {slugAvailability.status === "checking" && "⏳ "}
-                {slugAvailability.status === "available" && "✓ "}
-                {slugAvailability.status === "taken" && "✕ "}
-                {slugAvailability.message}
-              </p>
-            )}
-          </Field>
-          <p className="break-all rounded-xl border border-dashed border-ink/12 bg-ink/[0.03] px-3.5 py-2.5 font-mono text-xs text-ink-light dark:border-paper/15 dark:bg-paper/5 dark:text-paper/60">
-            {previewStoreUrl || "Enter a custom store URL to preview your link."}
-          </p>
         </CardContent>
       </Card>
 
@@ -788,50 +959,6 @@ const StoreInformation = ({
           </div>
         </CardContent>
       </Card>
-
-      <div className="flex flex-wrap gap-3">
-        <Button
-          onClick={() => {
-            if (!form.businessName?.trim()) {
-              toast.error("Business name is required.");
-              return;
-            }
-
-            const currentSlug = String(form.customUrl || "").trim().toLowerCase();
-            if (!currentSlug) {
-              toast.error("Custom Store URL is required.");
-              return;
-            }
-            const savedSlug = String(store?.customUrl || "").trim().toLowerCase();
-            const isSavedUnchanged = Boolean(storeId && currentSlug && currentSlug === savedSlug);
-
-            if (!isSavedUnchanged && slugAvailability.status !== "available") {
-              toast.error(
-                slugAvailability.status === "taken"
-                  ? "This Store URL is already taken. Please choose another."
-                  : "Please wait until your Store URL availability is confirmed."
-              );
-              return;
-            }
-
-            onSave?.(form);
-          }}
-          disabled={
-            !(
-              slugAvailability.status === "available" ||
-              (Boolean(storeId) &&
-                Boolean(String(form.customUrl || "").trim()) &&
-                String(form.customUrl || "").trim().toLowerCase() ===
-                  String(store?.customUrl || "").trim().toLowerCase())
-            )
-          }
-        >
-          Save Store
-        </Button>
-        <Button variant="outline" onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
     </div>
   );
 }

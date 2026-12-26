@@ -571,9 +571,6 @@ export const getProducts = async (req, res) => {
       });
     }
 
-    const subscription = await ensureUserSubscription(userId);
-    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
-
     const pageNumber = Math.max(1, parseInt(page, 10) || 1);
     const limitNumber = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
 
@@ -697,9 +694,6 @@ export const getCategories = async (req, res) => {
       });
     }
 
-    const subscription = await ensureUserSubscription(userId);
-    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
-
     const result = await pool.query(
       `
       SELECT
@@ -746,9 +740,6 @@ export const getManageCategories = async (req, res) => {
         message: "You do not have access to this store.",
       });
     }
-
-    const subscription = await ensureUserSubscription(userId);
-    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
 
     const result = await pool.query(
       `
@@ -808,9 +799,6 @@ export const createCategory = async (req, res) => {
       });
     }
 
-    const subscription = await ensureUserSubscription(userId);
-    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
-
     const categoryName = name.trim();
 
     // Prevent duplicate category names within the same store.
@@ -857,7 +845,7 @@ export const createCategory = async (req, res) => {
         storeId,
         categoryName,
         slug,
-        description.trim() || null,
+        description?.trim() || null,
         is_active === true || is_active === "true",
       ],
     );
@@ -909,8 +897,6 @@ export const updateCategory = async (req, res) => {
         message: "You do not have access to this store.",
       });
     }
-
-    const subscription = await ensureUserSubscription(userId);
 
     const existingResult = await pool.query(
       `
@@ -1002,7 +988,7 @@ if (is_active === false || is_active === "false") {
       [
         categoryName,
         slug,
-        description.trim() || null,
+        description?.trim() || null,
         is_active === true || is_active === "true",
         categoryId,
         storeId,
@@ -1115,9 +1101,6 @@ export const getProduct = async (req, res) => {
         message: "You do not have access to this store.",
       });
     }
-
-    const subscription = await ensureUserSubscription(userId);
-    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
 
     const result = await pool.query(
       `
@@ -1330,7 +1313,7 @@ export const updateProduct = async (req, res) => {
             updatedName,
             description !== undefined ? description : existing.description,
             category_id !== undefined ? category_id || null : existing.category_id,
-            sku !== undefined ? sku.trim() || null : existing.sku,
+            sku !== undefined ? sku?.trim() || null : existing.sku,
             updatedPrice,
             updatedOriginalPrice,
             is_available !== undefined
@@ -1370,7 +1353,7 @@ export const updateProduct = async (req, res) => {
           updatedName,
           description !== undefined ? description : existing.description,
           category_id !== undefined ? category_id || null : existing.category_id,
-          sku !== undefined ? sku.trim() || null : existing.sku,
+          sku !== undefined ? sku?.trim() || null : existing.sku,
           updatedPrice,
           updatedOriginalPrice,
           is_available !== undefined
@@ -1428,9 +1411,6 @@ export const deleteProduct = async (req, res) => {
         message: "You do not have access to this store.",
       });
     }
-
-    const subscription = await ensureUserSubscription(userId);
-    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
 
     await client.query("BEGIN");
 
@@ -1810,9 +1790,6 @@ export const setPrimaryProductImage = async (req, res) => {
       });
     }
 
-    const subscription = await ensureUserSubscription(userId);
-    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
-
     const imageResult = await client.query(
       `
       SELECT image_id
@@ -1912,9 +1889,6 @@ export const reorderProductImages = async (req, res) => {
         message: "You do not have access to this store.",
       });
     }
-
-    const subscription = await ensureUserSubscription(userId);
-    const maxAllowedImages = Number(subscription.maxImagesPerProduct || 1);
 
     // Verify product exists and retrieve its images
     const imageResult = await client.query(

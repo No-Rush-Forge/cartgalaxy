@@ -1,6 +1,9 @@
 import bcrypt from "bcrypt";
-import jwt from "jsonwebtoken";
 import { randomUUID } from "crypto";
+import {
+  issueAuthTokens,
+  revokeAllSubjectRefreshTokens,
+} from "../services/tokenService.js";
 import pool from "../config/db.js";
 import supabase from "../config/supabase.js";
 import { ensureStoreSuspendedStatus } from "./adminController.js";
@@ -17,7 +20,10 @@ import {
   removeUserPushSubscription,
   saveUserPushSubscription,
 } from "../services/pushNotificationService.js";
-import { ensureUserSubscription } from "../services/subscriptionService.js";
+import {
+  ensureUserSubscription,
+  getActiveSubscriptionPlans,
+} from "../services/subscriptionService.js";
 
 const BUCKET_NAME = "profile-pictures";
 
@@ -819,22 +825,27 @@ const changePassword = async (req, res) => {
       [passwordHash, req.user.user_id],
     );
 
-    const newToken = process.env.JWT_SECRET
-      ? jwt.sign(
-          {
-            user_id: req.user.user_id,
-            email: req.user.email,
-            role: req.user.role,
-          },
-          process.env.JWT_SECRET,
-          { expiresIn: "7d" }
-        )
-      : undefined;
+    await revokeAllSubjectRefreshTokens("user", req.user.user_id).catch(
+      () => {}
+    );
+
+    const { token: newToken, refreshToken: newRefreshToken } =
+      process.env.JWT_SECRET
+        ? await issueAuthTokens({
+            subjectType: "user",
+            subjectId: req.user.user_id,
+            accessPayload: {
+              user_id: req.user.user_id,
+              email: req.user.email,
+              role: req.user.role,
+            },
+          })
+        : {};
 
     return res.json({
       success: true,
       message: "Password updated successfully.",
-      ...(newToken ? { token: newToken } : {}),
+      ...(newToken ? { token: newToken, refreshToken: newRefreshToken } : {}),
     });
   } catch (error) {
     console.error("Change Password Error:", error);
@@ -1108,8 +1119,124 @@ const unsubscribePushNotifications = async (req, res) => {
   }
 };
 
+const getMerchantBootstrap = async (req, res) => {
+  try {
+    const userId = String(req.user.user_id);
+
+    const [
+      profileRes,
+      prefRes,
+      storesRes,
+      subscription,
+      usageRes,
+      requestsRes,
+      plans,
+    ] = await Promise.all([
+      pool.query(
+        `SELECT user_id, full_name, email, phone, country, state, city,
+                business_category, date_of_birth, gender, role, is_active,
+                created_at, last_login, profile_picture_path
+         FROM users
+         WHERE user_id = $1`,
+        [req.user.user_id]
+      ),
+      pool.query(
+        `SELECT theme_mode, accent_color, language, email_notifications,
+                push_notifications, marketing_notifications
+         FROM public.user_preferences
+         WHERE user_id = $1`,
+        [req.user.user_id]
+      ),
+      pool.query(
+        `SELECT s.*, ss.is_open, ss.banner_title, ss.banner_subtitle,
+                ss.banner_image_path, ss.opening_hours, ss.delivery_enabled,
+                ss.pickup_enabled, ss.delivery_charge, ss.free_delivery_threshold,
+                ss.delivery_notes, ss.currency, ss.payment_methods,
+                ss.contact_links, ss.seo_title, ss.seo_description,
+                (SELECT COUNT(*)::INTEGER FROM public.products p WHERE p.store_id = s.store_id) AS products_count,
+                (SELECT COUNT(*)::INTEGER FROM public.customer_orders o WHERE o.store_id = s.store_id) AS orders_count,
+                (SELECT COUNT(DISTINCT o.customer_id)::INTEGER FROM public.customer_orders o WHERE o.store_id = s.store_id) AS customers_count
+         FROM public.stores s
+         LEFT JOIN public.store_settings ss ON ss.store_id = s.store_id
+         WHERE s.owner_user_id = $1
+         ORDER BY s.created_at DESC`,
+        [req.user.user_id]
+      ),
+      ensureUserSubscription(userId),
+      pool.query(
+        `SELECT
+           (SELECT COUNT(*)::INTEGER FROM products p INNER JOIN stores s ON s.store_id = p.store_id WHERE s.owner_user_id = $1) AS total_products,
+           (SELECT COUNT(*)::INTEGER FROM stores s WHERE s.owner_user_id = $1) AS total_stores,
+           (SELECT COUNT(*)::INTEGER FROM customer_orders o INNER JOIN stores s ON s.store_id = o.store_id WHERE s.owner_user_id = $1 AND o.created_at >= DATE_TRUNC('month', NOW())) AS monthly_orders`,
+        [req.user.user_id]
+      ),
+      pool.query(
+        `SELECT request_id, reference_code, plan_id, plan_name, amount_inr,
+                product_limit, duration_days, utr_number, status, admin_note,
+                created_at, reviewed_at
+         FROM subscription_payment_requests
+         WHERE user_id = $1 AND status <> 'expired'
+         ORDER BY created_at DESC
+         LIMIT 20`,
+        [userId]
+      ),
+      getActiveSubscriptionPlans(),
+    ]);
+
+    const rawUser = profileRes.rows[0] || null;
+    const profile = rawUser
+      ? {
+          ...rawUser,
+          profile_picture_url: getProfilePictureUrl(
+            rawUser.profile_picture_path
+          ),
+        }
+      : null;
+
+    const preferences = prefRes.rows[0] || {
+      theme_mode: "light",
+      accent_color: "ocean",
+      push_notifications: false,
+    };
+
+    const stores = storesRes.rows.map((s) => ({
+      ...s,
+      logo_url: s.logo_path
+        ? supabase.storage.from("profile-pictures").getPublicUrl(s.logo_path)
+            .data.publicUrl
+        : "",
+    }));
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        profile,
+        preferences,
+        stores,
+        subscriptionData: {
+          subscription,
+          usage: usageRes.rows[0] || {
+            total_products: 0,
+            total_stores: 0,
+            monthly_orders: 0,
+          },
+          plans,
+          requests: requestsRes.rows,
+        },
+      },
+    });
+  } catch (error) {
+    console.error("Merchant Bootstrap Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to initialize merchant data.",
+    });
+  }
+};
+
 export {
   getProfile,
+  getMerchantBootstrap,
   updateProfile,
   sendPasswordChangeOtp,
   changePassword,

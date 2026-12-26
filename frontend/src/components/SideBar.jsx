@@ -1,6 +1,5 @@
 import { Fragment, useContext, useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
-import axios from "axios";
 import toast from "react-hot-toast";
 import {
   LayoutDashboard,
@@ -11,7 +10,6 @@ import {
   UserStar,
   Users,
   BarChart3,
-  Download,
   Lock,
   LogOut,
 } from "lucide-react";
@@ -55,12 +53,6 @@ const NAV_ITEMS = [
     icon: User,
     path: "/profile",
   },
-
-  // {
-  //   title: "Admin Panel",
-  //   icon: UserStar,
-  //   path: "/admin",
-  // },
 ];
 
 const Sidebar = ({ onNavigate }) => {
@@ -85,8 +77,8 @@ const Sidebar = ({ onNavigate }) => {
   };
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2.5">
+    <div className="flex h-full w-full flex-col">
+      <div className="flex items-center gap-2.5 px-1">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-0.5 ring-1 ring-ink/10 dark:ring-paper/15">
           <img
             src={cartGalaxyLogo}
@@ -95,31 +87,12 @@ const Sidebar = ({ onNavigate }) => {
           />
         </span>
 
-        <p className="font-semibold">{domainName}</p>
+        <p className="font-display text-lg font-semibold leading-tight tracking-tight text-ink dark:text-paper">
+          {domainName}
+        </p>
       </div>
 
-      {/* <nav className="mt-8 flex-1 space-y-2">
-        {NAV_ITEMS.map((item, i) => (
-          <Fragment key={i}>
-            <NavLink
-              to={item.path}
-              onClick={onNavigate}
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ease-out duration-300
-                ${isActive
-                  ? "bg-teal-500 text-white"
-                  : "text-gray-600 hover:bg-teal-400 hover:text-white"
-                }`
-              }
-            >
-              <item.icon size={18} />
-              {item.title}
-            </NavLink>
-          </Fragment>
-        ))}
-      </nav> */}
-
-      <nav className="mt-8 flex-1 space-y-2">
+      <nav className="mt-8 flex flex-1 flex-col gap-1">
 
         {/* Normal Navigation */}
         {NAV_ITEMS.map((item, i) => (
@@ -128,14 +101,14 @@ const Sidebar = ({ onNavigate }) => {
               to={item.path}
               onClick={onNavigate}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ease-out duration-300 
-          ${isActive
-                  ? "bg-teal-500 text-white"
-                  : "text-gray-600 hover:bg-teal-400 hover:text-white"
+                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                  isActive
+                    ? "bg-teal-500 text-white shadow-sm shadow-teal-700/20"
+                    : "text-ink/70 hover:bg-ink/5 dark:text-paper/70 dark:hover:bg-paper/10"
                 }`
               }
             >
-              <item.icon size={18} />
+              <item.icon className="h-4.5 w-4.5 shrink-0" strokeWidth={2.1} />
               {item.title}
             </NavLink>
           </Fragment>
@@ -147,52 +120,54 @@ const Sidebar = ({ onNavigate }) => {
             to="/admin"
             onClick={onNavigate}
             className={({ isActive }) =>
-              `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ease-out duration-300
-        ${isActive
-                ? "bg-teal-500 text-white"
-                : "text-gray-600 hover:bg-teal-400 hover:text-white"
+              `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                isActive
+                  ? "bg-teal-500 text-white shadow-sm shadow-teal-700/20"
+                  : "text-ink/70 hover:bg-ink/5 dark:text-paper/70 dark:hover:bg-paper/10"
               }`
             }
           >
-            <UserStar size={18} />
+            <UserStar className="h-4.5 w-4.5 shrink-0" strokeWidth={2.1} />
             Admin Panel
           </NavLink>
         )}
 
       </nav>
 
-      {canInstall && (
+      <div className="flex flex-col gap-1 border-t border-dashed border-ink/10 pt-3 dark:border-paper/10">
+        {canInstall && (
+          <button
+            type="button"
+            onClick={handleInstallClick}
+            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-teal-600 transition-colors hover:bg-teal-500/10 dark:text-teal-300 dark:hover:bg-teal-500/15"
+            title={
+              hasAppInstall
+                ? "Install CartGalaxy App"
+                : "Available on Free Trial and Paid Plans"
+            }
+          >
+            {hasAppInstall ? (
+              <img
+                src={cartGalaxyLogo}
+                alt="CartGalaxy"
+                className="h-4.5 w-4.5 shrink-0 rounded-full bg-white object-contain p-0.5"
+              />
+            ) : (
+              <Lock className="h-4.5 w-4.5 shrink-0" strokeWidth={2.1} />
+            )}
+            Install App
+          </button>
+        )}
+
         <button
           type="button"
-          onClick={handleInstallClick}
-          className="mb-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-teal-600 transition-colors hover:bg-teal-500/10 dark:text-teal-300 dark:hover:bg-teal-500/15"
-          title={
-            hasAppInstall
-              ? "Install CartGalaxy App"
-              : "Available on Free Trial and Paid Plans"
-          }
+          onClick={logout}
+          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink/70 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-paper/70 dark:hover:bg-red-500/10 dark:hover:text-red-400"
         >
-          {hasAppInstall ? (
-            <img
-              src={cartGalaxyLogo}
-              alt="CartGalaxy"
-              className="h-5 w-5 shrink-0 rounded-full bg-white object-contain p-0.5"
-            />
-          ) : (
-            <Lock size={17} />
-          )}
-          Install App
+          <LogOut className="h-4.5 w-4.5 shrink-0" strokeWidth={2.1} />
+          Logout
         </button>
-      )}
-
-      <button
-        type="button"
-        onClick={logout}
-        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink/70 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-paper/70 dark:hover:bg-red-500/10 dark:hover:text-red-400"
-      >
-        <LogOut size={18} />
-        Logout
-      </button>
+      </div>
     </div>
   );
 };

@@ -5,6 +5,7 @@ import axios from "axios";
 import toast from "react-hot-toast";
 import { useTheme } from "@/hooks/useTheme";
 import { showLogoutConfirmToast } from "@/utils/confirmLogoutToast";
+import { setupAxiosAuthInterceptors } from "@/utils/tokenRefresh";
 
 export const AuthContext = createContext(null);
 
@@ -165,16 +166,88 @@ export const AuthContextProvider = ({ children }) => {
       }
     };
 
-    syncPreferences();
-    refreshMyStores();
-    if (!location.pathname.startsWith("/admin")) {
-      fetchSubscriptionData();
+    if (location.pathname.startsWith("/admin")) {
+      syncPreferences();
+    } else {
+      axios
+        .get(`${backendUrl.replace(/\/$/, "")}/api/users/bootstrap`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        .then((res) => {
+          if (!isMounted || !res.data?.success || !res.data?.data) return;
+          const { profile, preferences: prefs, stores, subscriptionData: subData } =
+            res.data.data;
+
+          if (profile) {
+            localStorage.setItem("user", JSON.stringify(profile));
+            setUser(profile);
+          }
+          if (prefs) {
+            preferencesRef.current = prefs;
+            setPreferences(prefs);
+            applySavedPreferences(prefs);
+          }
+          if (Array.isArray(stores)) {
+            myStoresRef.current = stores;
+            setMyStores(stores);
+            setStoreLogoUrl(stores[0]?.logo_url || "");
+          }
+          if (subData) {
+            subscriptionDataRef.current = subData;
+            setSubscriptionData(subData);
+          }
+        })
+        .catch(() => {
+          // Fallback silently if bootstrap fails
+        });
     }
 
     return () => {
       isMounted = false;
     };
   }, [token, backendUrl, isMerchantOrAdminRoute, applySavedPreferences]);
+
+  // Install Axios token auto-refresh interceptors and sync state on silent refresh/expiry.
+  useEffect(() => {
+    setupAxiosAuthInterceptors(backendUrl);
+
+    const handleTokenRefreshed = (event) => {
+      const nextToken = event.detail?.token;
+      const nextUser = event.detail?.user;
+      if (nextToken) {
+        syncedForTokenRef.current = nextToken;
+        setToken(nextToken);
+      }
+      if (nextUser) {
+        setUser(nextUser);
+      }
+    };
+
+    const handleSessionExpired = () => {
+      syncedForTokenRef.current = "";
+      setToken("");
+      setUser(null);
+      setStoreLogoUrl("");
+      preferencesRef.current = null;
+      myStoresRef.current = null;
+      subscriptionDataRef.current = null;
+      setPreferences(null);
+      setMyStores(null);
+      setSubscriptionData(null);
+      clearTemporaryTheme();
+      if (isMerchantOrAdminRoute) {
+        navigate("/login");
+      }
+    };
+
+    window.addEventListener("cg:auth-token-refreshed", handleTokenRefreshed);
+    window.addEventListener("cg:auth-session-expired", handleSessionExpired);
+
+    return () => {
+      window.removeEventListener("cg:auth-token-refreshed", handleTokenRefreshed);
+      window.removeEventListener("cg:auth-session-expired", handleSessionExpired);
+    };
+  }, [backendUrl, isMerchantOrAdminRoute]);
 
   // Keep auth state synchronized across all open browser tabs.
   useEffect(() => {
@@ -275,8 +348,11 @@ export const AuthContextProvider = ({ children }) => {
 
       toast.success(res.data.message);
 
-      // Save token
+      // Save token & refresh token
       localStorage.setItem("token", res.data.token);
+      if (res.data.refreshToken) {
+        localStorage.setItem("refreshToken", res.data.refreshToken);
+      }
 
       // Save user details
       localStorage.setItem("user", JSON.stringify(res.data.user));
@@ -810,6 +886,7 @@ GET PROFILE
 
       if (response.data.success) {
         localStorage.removeItem("token");
+        localStorage.removeItem("refreshToken");
         localStorage.removeItem("user");
 
         setToken("");
@@ -855,7 +932,16 @@ GET PROFILE
       title: "Log out?",
       warning: "You'll need to log in again to manage your store.",
       onConfirm: () => {
+        const currentRefreshToken = localStorage.getItem("refreshToken");
+        if (currentRefreshToken && backendUrl) {
+          axios
+            .post(`${backendUrl}/api/auth/logout`, {
+              refreshToken: currentRefreshToken,
+            })
+            .catch(() => {});
+        }
         localStorage.removeItem("token");
+        localStorage.removeItem("refreshToken");
         localStorage.removeItem("user");
 
         setToken("");

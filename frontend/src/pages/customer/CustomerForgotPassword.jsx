@@ -231,6 +231,7 @@ const CustomerForgotPassword = () => {
 
               <input
                 type="email"
+                maxLength={254}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your registered email"
@@ -307,6 +308,8 @@ const CustomerForgotPassword = () => {
 
               <input
                 type="password"
+                minLength={8}
+                maxLength={128}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Enter new password"
@@ -322,6 +325,8 @@ const CustomerForgotPassword = () => {
 
               <input
                 type="password"
+                minLength={8}
+                maxLength={128}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Confirm new password"

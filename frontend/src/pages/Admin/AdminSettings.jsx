@@ -65,9 +65,9 @@ export function AdminSettings() {
   const { token, backendUrl } = useContext(AuthContext);
 
   const [general, setGeneral] = useState({
-    platformName: "CartGalaxy",
-    supportEmail: "support@cartgalaxy.app",
-    platformStatus: "Operational",
+    platformName: "",
+    supportEmail: "",
+    platformStatus: "",
   });
 
   const [platform, setPlatform] = useState({

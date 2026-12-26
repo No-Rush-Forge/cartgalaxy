@@ -44,6 +44,7 @@ const primaryImageUrl =
     alt={product.name}
     className={`h-full w-full object-cover ${!isAvailable ? "opacity-65 grayscale-[30%]" : ""}`}
     loading="lazy"
+    decoding="async"
   />
 ) : (
   <Icon className={`h-9 w-9 ${!isAvailable ? "opacity-60" : ""}`} strokeWidth={1.5} />

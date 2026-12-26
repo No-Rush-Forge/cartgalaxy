@@ -40,6 +40,8 @@ export function Login() {
           <FormField
             id="login-email"
             label="Email"
+            type="email"
+            maxLength={254}
             required
             icon={Mail}
             placeholder="Enter your email"
@@ -54,6 +56,7 @@ export function Login() {
             <PasswordField
               id="login-password"
               label="Password"
+              maxLength={128}
               required
               icon={Lock}
               placeholder="Enter your password"
