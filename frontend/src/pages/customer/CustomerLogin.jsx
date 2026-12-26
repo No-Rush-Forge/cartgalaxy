@@ -120,6 +120,7 @@ const CustomerLogin = () => {
           <FormField
             id="customer-login-identifier"
             label="Email or Mobile Number"
+            maxLength={254}
             required
             icon={Mail}
             placeholder="Enter your email or mobile number"
@@ -131,6 +132,7 @@ const CustomerLogin = () => {
           <PasswordField
             id="customer-login-password"
             label="Password"
+            maxLength={128}
             required
             icon={Lock}
             placeholder="Enter your password"

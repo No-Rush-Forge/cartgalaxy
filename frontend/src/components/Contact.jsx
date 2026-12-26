@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars */
 import { Mail, Phone, Clock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 

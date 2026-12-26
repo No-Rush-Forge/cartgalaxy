@@ -20,6 +20,7 @@ import {
   slugifyFilenamePart,
 } from "@/utils/csvExport";
 import { downloadOrderInvoice } from "@/utils/invoiceDownload";
+import { formatPaymentMethod } from "@/utils/formatPaymentMethod";
 
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import Sidebar from "@/components/SideBar";
@@ -54,17 +55,6 @@ const formatLabel = (value) => {
   return String(value)
     .replace(/_/g, " ")
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
-};
-
-const formatPaymentMethod = (value) => {
-  if (!value) return "—";
-  const normalized = String(value).trim().toLowerCase();
-  if (normalized === "upi") return "UPI";
-  if (normalized === "cod") return "COD";
-  if (normalized === "banktransfer" || normalized === "bank_transfer") {
-    return "Bank Transfer";
-  }
-  return formatLabel(value);
 };
 
 const formatDate = (value) => {

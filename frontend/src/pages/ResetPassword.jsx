@@ -121,6 +121,8 @@ export default function ResetPassword() {
             <input
               id="new-password"
               type="password"
+              minLength={8}
+              maxLength={128}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Enter new password"
@@ -140,6 +142,8 @@ export default function ResetPassword() {
             <input
               id="confirm-password"
               type="password"
+              minLength={8}
+              maxLength={128}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Confirm new password"

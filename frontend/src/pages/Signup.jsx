@@ -75,6 +75,7 @@ export function Signup() {
             <FormField
               id="signup-name"
               label="Full Name"
+              maxLength={100}
               required
               icon={User}
               placeholder="Enter your full name"
@@ -88,6 +89,8 @@ export function Signup() {
             <FormField
               id="signup-email"
               label="Email"
+              type="email"
+              maxLength={254}
               required
               icon={Mail}
               placeholder="Enter your email"
@@ -101,6 +104,8 @@ export function Signup() {
             <PasswordField
               id="signup-password"
               label="Password"
+              minLength={8}
+              maxLength={128}
               required
               icon={Lock}
               placeholder="Create a password"

@@ -1,7 +1,3 @@
-const EMAIL_SERVICE_URL = process.env.EMAIL_SERVICE_URL;
-const EMAIL_SERVICE_SECRET = process.env.EMAIL_SERVICE_SECRET;
-const EMAIL_SERVICE_ENV = process.env.EMAIL_SERVICE_ENV;
-
 const BREVO_API_URL = "https://api.brevo.com/v3/smtp/email";
 
 function isDevEnvironment() {
@@ -169,8 +165,90 @@ async function deliverEmailWithFallback({
   throw new Error(failureMessage);
 }
 
+const OTP_EMAIL_TEMPLATES = {
+  merchant: {
+    subjectPrefix: "Your CartGalaxy Store Owner Verification Code",
+    eyebrow: "CartGalaxy Verification",
+    heading: "Verify your email address",
+    description:
+      "Use the 6-digit code below to complete your Store Owner registration on CartGalaxy:",
+    ignoreNote: "If you didn&apos;t request this, you can safely ignore this email.",
+    textPrefix: "Your CartGalaxy Store Owner verification code is",
+    textSuffix: "If you did not request this, you can safely ignore this email.",
+  },
+  customer: {
+    subjectPrefix: "Your CartGalaxy Customer Verification Code",
+    eyebrow: "CartGalaxy Verification",
+    heading: "Verify your email address",
+    description:
+      "Use the 6-digit code below to complete your Customer registration on CartGalaxy:",
+    ignoreNote: "If you didn&apos;t request this, you can safely ignore this email.",
+    textPrefix: "Your CartGalaxy Customer verification code is",
+    textSuffix: "If you did not request this, you can safely ignore this email.",
+  },
+  password_change: {
+    subjectPrefix: "Your CartGalaxy Password Change Code",
+    eyebrow: "CartGalaxy Security",
+    heading: "Confirm your password change",
+    description:
+      "Use the 6-digit code below to confirm changing your CartGalaxy account password:",
+    ignoreNote:
+      "If you didn&apos;t request a password change, please ignore this email and secure your account.",
+    textPrefix: "Your CartGalaxy password change verification code is",
+    textSuffix:
+      "If you did not request a password change, please ignore this email.",
+  },
+  password_reset: {
+    subjectPrefix: "Your CartGalaxy Password Reset Code",
+    eyebrow: "CartGalaxy Security",
+    heading: "Reset your password",
+    description:
+      "Use the 6-digit code below to reset your CartGalaxy password:",
+    ignoreNote:
+      "If you didn&apos;t request a password reset, you can safely ignore this email.",
+    textPrefix: "Your CartGalaxy password reset code is",
+    textSuffix:
+      "If you did not request a password reset, you can safely ignore this email.",
+  },
+  default: {
+    subjectPrefix: "Your CartGalaxy Verification Code",
+    eyebrow: "CartGalaxy Verification",
+    heading: "Verify your request",
+    description:
+      "Use the 6-digit code below to complete your verification on CartGalaxy:",
+    ignoreNote: "If you didn&apos;t request this, you can safely ignore this email.",
+    textPrefix: "Your CartGalaxy verification code is",
+    textSuffix: "If you did not request this, you can safely ignore this email.",
+  },
+};
+
+function buildOtpEmailContent(templateKey, otpString) {
+  const tpl = OTP_EMAIL_TEMPLATES[templateKey] || OTP_EMAIL_TEMPLATES.default;
+  const subject = `${tpl.subjectPrefix}: ${otpString}`;
+  const textContent = `${tpl.textPrefix} ${otpString}. This code expires in 10 minutes. ${tpl.textSuffix}`;
+  const htmlContent = `
+    <div style="font-family:Inter,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:16px;background:#ffffff;color:#16211d;">
+      <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#0f766e;">${tpl.eyebrow}</p>
+      <h2 style="margin:0 0 12px;font-size:20px;font-weight:700;">${tpl.heading}</h2>
+      <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#3a4a44;">
+        ${tpl.description}
+      </p>
+      <div style="margin:0 0 20px;padding:16px;border-radius:12px;background:#f6f1e4;text-align:center;">
+        <code style="display:inline-block;padding:8px 16px;border-radius:10px;background:#ffffff;border:1px solid #e5e7eb;font-family:monospace;font-size:28px;font-weight:700;letter-spacing:0.25em;color:#16211d;user-select:all;-webkit-user-select:all;-moz-user-select:all;cursor:pointer;">${otpString}</code>
+        <p style="margin:10px 0 0;font-size:11px;color:#6b7280;">
+          Click or tap the code above to select all digits and copy
+        </p>
+      </div>
+      <p style="margin:0;font-size:12px;line-height:1.5;color:#6b7280;">
+        This code expires in <strong>10 minutes</strong>. ${tpl.ignoreNote}
+      </p>
+    </div>
+  `;
+  return { subject, textContent, htmlContent };
+}
+
 /**
- * Sends a 6-digit registration verification OTP.
+ * Sends a 6-digit verification OTP with content tailored to the OTP purpose.
  * Primary: Brevo REST API (with 1 automatic retry on transient failure).
  * Fallback: Google Apps Script email service.
  */
@@ -190,30 +268,10 @@ export const sendRegistrationOtp = async (
     throw new Error("Invalid OTP format.");
   }
 
-  const roleLabel =
-    accountType === "merchant"
-      ? "Store Owner"
-      : accountType === "customer"
-        ? "Customer"
-        : "CartGalaxy";
-
-  const subject = `Your CartGalaxy ${roleLabel} Verification Code: ${otpString}`;
-  const textContent = `Your CartGalaxy ${roleLabel} verification code is ${otpString}. This code expires in 10 minutes. If you did not request this, you can safely ignore this email.`;
-  const htmlContent = `
-    <div style="font-family:Inter,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:16px;background:#ffffff;color:#16211d;">
-      <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#0f766e;">CartGalaxy Verification</p>
-      <h2 style="margin:0 0 12px;font-size:20px;font-weight:700;">Verify your email address</h2>
-      <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#3a4a44;">
-        Use the 6-digit code below to complete your ${roleLabel} registration on CartGalaxy:
-      </p>
-      <div style="margin:0 0 20px;padding:16px;border-radius:12px;background:#f6f1e4;text-align:center;font-family:monospace;font-size:28px;font-weight:700;letter-spacing:0.35em;color:#16211d;">
-        ${otpString}
-      </div>
-      <p style="margin:0;font-size:12px;line-height:1.5;color:#6b7280;">
-        This code expires in <strong>10 minutes</strong>. If you didn&apos;t request this, you can safely ignore this email.
-      </p>
-    </div>
-  `;
+  const { subject, textContent, htmlContent } = buildOtpEmailContent(
+    accountType,
+    otpString
+  );
 
   return deliverEmailWithFallback({
     to: cleanEmail,
@@ -221,7 +279,7 @@ export const sendRegistrationOtp = async (
     htmlContent,
     textContent,
     fallbackFn: () => sendOtpViaAppsScript(cleanEmail, otpString),
-    label: "registration OTP",
+    label: `${accountType} OTP`,
     successMessage: "Verification OTP sent successfully.",
     failureMessage:
       "Unable to send verification OTP right now. Please try again in a moment.",
@@ -240,23 +298,10 @@ export const sendPasswordResetOtp = async (recipientEmail, otp) => {
     throw new Error("Invalid OTP format.");
   }
 
-  const subject = `Your CartGalaxy Password Reset Code: ${otpString}`;
-  const textContent = `Your CartGalaxy password reset code is ${otpString}. This code expires in 10 minutes. If you did not request a password reset, you can safely ignore this email.`;
-  const htmlContent = `
-    <div style="font-family:Inter,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:16px;background:#ffffff;color:#16211d;">
-      <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#0f766e;">CartGalaxy Security</p>
-      <h2 style="margin:0 0 12px;font-size:20px;font-weight:700;">Reset your password</h2>
-      <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#3a4a44;">
-        Use the 6-digit code below to reset your CartGalaxy password:
-      </p>
-      <div style="margin:0 0 20px;padding:16px;border-radius:12px;background:#f6f1e4;text-align:center;font-family:monospace;font-size:28px;font-weight:700;letter-spacing:0.35em;color:#16211d;">
-        ${otpString}
-      </div>
-      <p style="margin:0;font-size:12px;line-height:1.5;color:#6b7280;">
-        This code expires in <strong>10 minutes</strong>. If you didn&apos;t request this, you can safely ignore this email.
-      </p>
-    </div>
-  `;
+  const { subject, textContent, htmlContent } = buildOtpEmailContent(
+    "password_reset",
+    otpString
+  );
 
   return deliverEmailWithFallback({
     to: cleanEmail,

@@ -1,4 +1,4 @@
-export default function FormField({ id, label, icon: Icon, placeholder, value, onChange, type = "text", autoComplete, helperText, required = false }) {
+export default function FormField({ id, label, icon: Icon, placeholder, value, onChange, type = "text", autoComplete, helperText, required = false, ...rest }) {
   return (
     <div>
       <label
@@ -18,6 +18,7 @@ export default function FormField({ id, label, icon: Icon, placeholder, value, o
           onChange={onChange}
           placeholder={placeholder}
           autoComplete={autoComplete}
+          {...rest}
           className={`w-full rounded-xl border border-ink/10 bg-transparent py-2.5 text-sm text-ink placeholder:text-ink/35 transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-paper/15 dark:text-paper dark:placeholder:text-paper/30 ${
             Icon ? "pl-10 pr-3.5" : "px-3.5"
           }`}

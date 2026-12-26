@@ -31,7 +31,7 @@ export function AdminSidebar({ onNavigate }) {
   const { logout } = useContext(AuthContext);
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full w-full flex-col">
       <Link to="/admin" className="flex items-center gap-2.5 px-1">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-0.5 ring-1 ring-ink/10 dark:ring-paper/15">
           <img
@@ -72,8 +72,6 @@ export function AdminSidebar({ onNavigate }) {
       </nav>
 
       <div className="flex flex-col gap-1 border-t border-dashed border-ink/10 pt-3 dark:border-paper/10">
-        {/* Dev-only path back to the store-owner side of the app. Safe to remove
-            once role-based navigation decides where "Admin Panel" links from. */}
         <Link
           to="/dashboard"
           onClick={onNavigate}

@@ -182,14 +182,14 @@ app.use((err, req, res, next) => {
     return next(err);
   }
 
-  if (err.status === 403 && err.message?.includes("CORS")) {
+  if (err?.status === 403 && err?.message?.includes("CORS")) {
     return res.status(403).json({
       success: false,
       message: "Origin not allowed.",
     });
   }
 
-  if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
+  if (err instanceof SyntaxError && err?.status === 400 && "body" in err) {
     return res.status(400).json({
       success: false,
       message: "Invalid JSON payload.",
@@ -211,7 +211,7 @@ app.use((err, req, res, next) => {
   }
 
   // Handles invalid image types rejected by Multer
-  if (err.message?.includes("Only JPG, PNG and WEBP")) {
+  if (err?.message?.includes("Only JPG, PNG and WEBP")) {
     return res.status(400).json({
       success: false,
       message: err.message,
@@ -226,6 +226,22 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`🚀 Server running on http://localhost:${PORT}`);
+});
+
+server.on("error", (err) => {
+  if (err.code === "EADDRINUSE") {
+    console.error(`❌ Port ${PORT} is already in use.`);
+  } else {
+    console.error("❌ HTTP Server Error:", err);
+  }
+});
+
+process.on("unhandledRejection", (reason) => {
+  console.error("⚠️ Unhandled Promise Rejection:", reason);
+});
+
+process.on("uncaughtException", (err) => {
+  console.error("💥 Uncaught Exception:", err);
 });

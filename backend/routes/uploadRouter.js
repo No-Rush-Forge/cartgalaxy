@@ -12,14 +12,6 @@ import {
 
 const router = express.Router();
 
-// Deprecated legacy upload route — use /api/upload/stores/:storeId/:imageType instead.
-router.post("/", authMiddleware, (req, res) => {
-  return res.status(410).json({
-    success: false,
-    message: "This upload endpoint is deprecated. Use the store or product upload endpoints.",
-  });
-});
-
 // Store logo and banner upload route.
 router.post(
   "/stores/:storeId/:imageType",

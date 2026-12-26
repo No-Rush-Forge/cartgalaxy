@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import toast from "react-hot-toast";
 import {
@@ -16,11 +16,19 @@ import {
 } from "lucide-react";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { createWhatsAppLink } from "@/utils/whatsapp";
+import { formatPaymentMethod } from "@/utils/formatPaymentMethod";
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
 const CustomerOrders = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const rawStorePath =
+    location.state?.storePath || sessionStorage.getItem("cg_last_store_path");
+  const startShoppingPath =
+    typeof rawStorePath === "string" && rawStorePath.startsWith("/store/")
+      ? rawStorePath
+      : "/";
   const {
     customerToken,
     isCustomerAuthenticated,
@@ -547,8 +555,11 @@ Please acknowledge my order. Thank you!
                     <CreditCard className="h-4 w-4" />
                     Payment
                   </div>
-                  <p className="mt-2 text-sm capitalize text-ink-light dark:text-paper/60">
-                    {selectedOrder.payment_method || "Not specified"}
+                  <p className="mt-2 text-sm text-ink-light dark:text-paper/60">
+                    {formatPaymentMethod(
+                      selectedOrder.payment_method,
+                      "Not specified",
+                    )}
                   </p>
                   <span className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold capitalize ${getPaymentStyle(selectedOrder.payment_status)}`}>
                     {selectedOrder.payment_status}
@@ -655,7 +666,7 @@ Please acknowledge my order. Thank you!
                 </p>
 
                 <button
-                  onClick={() => navigate("/")}
+                  onClick={() => navigate(startShoppingPath)}
                   className="mt-6 rounded-xl bg-ink px-6 py-3 text-sm font-semibold text-white dark:bg-paper dark:text-ink"
                 >
                   Start Shopping

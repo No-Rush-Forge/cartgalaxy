@@ -25,10 +25,7 @@ export function AdminLayout({ title, subtitle, actions = null, children }) {
             <div className="sticky top-[63px] z-20 -mx-4 border-b border-ink/8 bg-paper px-4 pb-4 pt-4 dark:border-paper/10 dark:bg-night sm:-mx-8 sm:px-8 sm:pt-6 lg:top-0 lg:-mx-10 lg:px-10">
               <div className="flex flex-wrap items-start justify-between gap-3 sm:items-center">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-widest text-teal-600 dark:text-teal-100">
-                    Admin Panel
-                  </p>
-                  <h1 className="mt-1 font-display text-xl font-semibold tracking-tight text-ink dark:text-paper sm:text-3xl">
+                  <h1 className="font-display text-xl font-semibold tracking-tight text-ink dark:text-paper sm:text-3xl">
                     {title}
                   </h1>
                   {subtitle && (

@@ -2,6 +2,7 @@ import express from "express";
 
 import {
   getProfile,
+  getMerchantBootstrap,
   updateProfile,
   sendPasswordChangeOtp,
   changePassword,
@@ -27,6 +28,9 @@ GET /api/users/profile
 ========================================
 */
 router.get("/profile", authMiddleware, getProfile);
+
+// Combined merchant bootstrap (profile + preferences + stores + subscription)
+router.get("/bootstrap", authMiddleware, getMerchantBootstrap);
 
 /*
 ========================================

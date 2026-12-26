@@ -16,4 +16,9 @@ const pool = new Pool({
   keepAliveInitialDelayMillis: 10000,
 });
 
+// Prevent idle Supabase/PostgreSQL connection drops from crashing the Node process
+pool.on("error", (err) => {
+  console.error("⚠️ Unexpected PostgreSQL pool error (connection will be replaced):", err.message);
+});
+
 export default pool;

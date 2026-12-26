@@ -11,6 +11,8 @@ export function SearchToolbar({ searchValue, onSearchChange, searchPlaceholder =
         <div className="relative min-w-[220px] flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/35 dark:text-paper/35" />
           <input
+            type="search"
+            maxLength={100}
             className={`${inputClass} pl-10`}
             placeholder={searchPlaceholder}
             value={searchValue}

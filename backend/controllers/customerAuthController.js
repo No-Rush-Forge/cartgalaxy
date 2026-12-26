@@ -1,5 +1,4 @@
 import bcrypt from "bcrypt";
-import jwt from "jsonwebtoken";
 import { randomBytes, randomInt, createHash } from "crypto";
 import pool from "../config/db.js";
 import { sendPasswordResetOtp } from "../services/emailService.js";
@@ -9,22 +8,12 @@ import {
   verifyRegistrationOtp,
 } from "../services/registrationOtpService.js";
 import { getPlatformSettings } from "../services/platformSettingsService.js";
-
-// Generate a separate JWT for customers
-const generateCustomerToken = (customer) => {
-  if (!process.env.JWT_SECRET) {
-    throw new Error("JWT_SECRET is not configured.");
-  }
-
-  return jwt.sign(
-    {
-      customer_id: customer.customer_id,
-      token_type: "customer",
-    },
-    process.env.JWT_SECRET,
-    { expiresIn: "7d" },
-  );
-};
+import {
+  issueAuthTokens,
+  revokeAllSubjectRefreshTokens,
+  revokeRefreshToken,
+  verifyAndRotateRefreshToken,
+} from "../services/tokenService.js";
 
 // SEND CUSTOMER REGISTRATION OTP (when email is provided)
 export const sendCustomerRegisterOtp = async (req, res) => {
@@ -206,12 +195,20 @@ export const registerCustomer = async (req, res) => {
     );
 
     const customer = result.rows[0];
-    const token = generateCustomerToken(customer);
+    const { token, refreshToken } = await issueAuthTokens({
+      subjectType: "customer",
+      subjectId: customer.customer_id,
+      accessPayload: {
+        customer_id: customer.customer_id,
+        token_type: "customer",
+      },
+    });
 
     return res.status(201).json({
       success: true,
       message: "Customer account created successfully.",
       token,
+      refreshToken,
       customer,
     });
   } catch (error) {
@@ -310,7 +307,14 @@ export const loginCustomer = async (req, res) => {
       [customer.customer_id],
     );
 
-    const token = generateCustomerToken(customer);
+    const { token, refreshToken } = await issueAuthTokens({
+      subjectType: "customer",
+      subjectId: customer.customer_id,
+      accessPayload: {
+        customer_id: customer.customer_id,
+        token_type: "customer",
+      },
+    });
 
     const safeCustomer = {
       customer_id: customer.customer_id,
@@ -328,6 +332,7 @@ export const loginCustomer = async (req, res) => {
       success: true,
       message: "Customer login successful.",
       token,
+      refreshToken,
       customer: safeCustomer,
     });
   } catch (error) {
@@ -869,5 +874,111 @@ export const updateCustomerDeliveryAddress = async (req, res) => {
       success: false,
       message: "Unable to update delivery address.",
     });
+  }
+};
+
+export const refreshCustomerToken = async (req, res) => {
+  try {
+    const rawRefreshToken = req.body?.refreshToken;
+    const { subjectId, iat } = await verifyAndRotateRefreshToken(
+      rawRefreshToken,
+      "customer"
+    );
+
+    const result = await pool.query(
+      `SELECT
+         customer_id,
+         full_name,
+         email,
+         phone,
+         delivery_address,
+         delivery_city,
+         delivery_state,
+         delivery_postal_code,
+         delivery_country,
+         is_active,
+         password_changed_at
+       FROM customers
+       WHERE customer_id = $1
+       LIMIT 1`,
+      [subjectId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(401).json({
+        success: false,
+        message: "Customer account not found.",
+      });
+    }
+
+    const customer = result.rows[0];
+    if (!customer.is_active) {
+      await revokeAllSubjectRefreshTokens("customer", customer.customer_id);
+      return res.status(403).json({
+        success: false,
+        message: "Customer account is inactive.",
+      });
+    }
+
+    if (
+      customer.password_changed_at &&
+      iat &&
+      iat * 1000 < new Date(customer.password_changed_at).getTime() - 1000
+    ) {
+      await revokeAllSubjectRefreshTokens("customer", customer.customer_id);
+      return res.status(401).json({
+        success: false,
+        message: "Session expired after password reset. Please log in again.",
+      });
+    }
+
+    const { token, refreshToken } = await issueAuthTokens({
+      subjectType: "customer",
+      subjectId: customer.customer_id,
+      accessPayload: {
+        customer_id: customer.customer_id,
+        token_type: "customer",
+      },
+    });
+
+    const safeCustomer = {
+      customer_id: customer.customer_id,
+      full_name: customer.full_name,
+      email: customer.email,
+      phone: customer.phone,
+      delivery_address: customer.delivery_address || null,
+      delivery_city: customer.delivery_city || null,
+      delivery_state: customer.delivery_state || null,
+      delivery_postal_code: customer.delivery_postal_code || null,
+      delivery_country: customer.delivery_country || null,
+    };
+
+    return res.status(200).json({
+      success: true,
+      token,
+      refreshToken,
+      customer: safeCustomer,
+    });
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+    }
+    console.error("Refresh Customer Token Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to refresh customer session.",
+    });
+  }
+};
+
+export const logoutCustomer = async (req, res) => {
+  try {
+    await revokeRefreshToken(req.body?.refreshToken);
+    return res.status(200).json({ success: true });
+  } catch {
+    return res.status(200).json({ success: true });
   }
 };
