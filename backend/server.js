@@ -36,9 +36,6 @@ const ALLOWED_ORIGINS = new Set(
   [
     "https://cartgalaxy.pages.dev",
     "https://dev.cartgalaxy.pages.dev",
-    "https://cartgalaxy.vercel.app",
-    "https://cartgalaxy-git-main-norushforges-projects.vercel.app",
-    "https://cartgalaxy-git-dev-norushforges-projects.vercel.app",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     process.env.FRONTEND_URL,
@@ -80,7 +77,7 @@ app.get("/api/health", (req, res) => {
 app.get("/sitemap.xml", async (req, res) => {
   try {
     const baseUrl = String(
-      process.env.FRONTEND_URL || "https://cartgalaxy.vercel.app"
+      process.env.FRONTEND_URL || "https://cartgalaxy.pages.dev"
     ).replace(/\/+$/, "");
 
     const staticRoutes = [
