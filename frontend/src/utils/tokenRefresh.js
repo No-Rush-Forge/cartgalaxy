@@ -81,19 +81,36 @@ function isCustomerRequest(config, bearerToken) {
   );
 }
 
-export async function refreshMerchantSession(backendUrl = configuredBackendUrl) {
+async function executeLockedRefresh(lockName, fn) {
+  if (typeof navigator !== "undefined" && navigator.locks?.request) {
+    return navigator.locks.request(lockName, fn);
+  }
+  return fn();
+}
+
+async function refreshMerchantSessionWithStatus(backendUrl = configuredBackendUrl) {
   if (merchantRefreshPromise) return merchantRefreshPromise;
 
   const baseUrl = String(backendUrl || configuredBackendUrl || "").replace(/\/+$/, "");
-  const refreshToken = localStorage.getItem("refreshToken");
-
-  if (!baseUrl || !refreshToken) {
-    return null;
+  if (!baseUrl) {
+    return { token: null, status: null };
   }
 
-  merchantRefreshPromise = refreshClient
-    .post(`${baseUrl}/api/auth/refresh`, { refreshToken })
-    .then((res) => {
+  merchantRefreshPromise = executeLockedRefresh("cg-merchant-refresh", async () => {
+    const latestToken = localStorage.getItem("token") || "";
+    if (latestToken && !isTokenExpiringSoon(latestToken, 60)) {
+      return { token: latestToken, status: 200 };
+    }
+
+    const refreshToken = localStorage.getItem("refreshToken");
+    if (!refreshToken) {
+      return { token: null, status: 401 };
+    }
+
+    try {
+      const res = await refreshClient.post(`${baseUrl}/api/auth/refresh`, {
+        refreshToken,
+      });
       if (res.data?.success && res.data?.token) {
         localStorage.setItem("token", res.data.token);
         if (res.data.refreshToken) {
@@ -107,31 +124,48 @@ export async function refreshMerchantSession(backendUrl = configuredBackendUrl) 
             detail: { token: res.data.token, user: res.data.user },
           })
         );
-        return res.data.token;
+        return { token: res.data.token, status: 200 };
       }
-      return null;
-    })
-    .catch(() => null)
-    .finally(() => {
-      merchantRefreshPromise = null;
-    });
+      return { token: null, status: 401 };
+    } catch (err) {
+      return { token: null, status: err?.response?.status ?? null };
+    }
+  }).finally(() => {
+    merchantRefreshPromise = null;
+  });
 
   return merchantRefreshPromise;
 }
 
-export async function refreshCustomerSession(backendUrl = configuredBackendUrl) {
+export async function refreshMerchantSession(backendUrl = configuredBackendUrl) {
+  const res = await refreshMerchantSessionWithStatus(backendUrl);
+  return res?.token || null;
+}
+
+async function refreshCustomerSessionWithStatus(backendUrl = configuredBackendUrl) {
   if (customerRefreshPromise) return customerRefreshPromise;
 
   const baseUrl = String(backendUrl || configuredBackendUrl || "").replace(/\/+$/, "");
-  const refreshToken = localStorage.getItem("customerRefreshToken");
-
-  if (!baseUrl || !refreshToken) {
-    return null;
+  if (!baseUrl) {
+    return { token: null, status: null };
   }
 
-  customerRefreshPromise = refreshClient
-    .post(`${baseUrl}/api/customer-auth/refresh`, { refreshToken })
-    .then((res) => {
+  customerRefreshPromise = executeLockedRefresh("cg-customer-refresh", async () => {
+    const latestToken = localStorage.getItem("customerToken") || "";
+    if (latestToken && !isTokenExpiringSoon(latestToken, 60)) {
+      return { token: latestToken, status: 200 };
+    }
+
+    const refreshToken = localStorage.getItem("customerRefreshToken");
+    if (!refreshToken) {
+      return { token: null, status: 401 };
+    }
+
+    try {
+      const res = await refreshClient.post(
+        `${baseUrl}/api/customer-auth/refresh`,
+        { refreshToken }
+      );
       if (res.data?.success && res.data?.token) {
         localStorage.setItem("customerToken", res.data.token);
         if (res.data.refreshToken) {
@@ -145,16 +179,22 @@ export async function refreshCustomerSession(backendUrl = configuredBackendUrl) 
             detail: { token: res.data.token, customer: res.data.customer },
           })
         );
-        return res.data.token;
+        return { token: res.data.token, status: 200 };
       }
-      return null;
-    })
-    .catch(() => null)
-    .finally(() => {
-      customerRefreshPromise = null;
-    });
+      return { token: null, status: 401 };
+    } catch (err) {
+      return { token: null, status: err?.response?.status ?? null };
+    }
+  }).finally(() => {
+    customerRefreshPromise = null;
+  });
 
   return customerRefreshPromise;
+}
+
+export async function refreshCustomerSession(backendUrl = configuredBackendUrl) {
+  const res = await refreshCustomerSessionWithStatus(backendUrl);
+  return res?.token || null;
 }
 
 function clearMerchantSession() {
@@ -189,13 +229,13 @@ export function setupAxiosAuthInterceptors(backendUrl) {
     const customerReq = isCustomerRequest(config, bearerToken);
     if (!isTokenExpiringSoon(bearerToken, 120)) return config;
 
-    const newToken = customerReq
-      ? await refreshCustomerSession()
-      : await refreshMerchantSession();
+    const result = customerReq
+      ? await refreshCustomerSessionWithStatus()
+      : await refreshMerchantSessionWithStatus();
 
-    if (newToken) {
+    if (result?.token) {
       config.headers = config.headers || {};
-      config.headers.Authorization = `Bearer ${newToken}`;
+      config.headers.Authorization = `Bearer ${result.token}`;
     }
 
     return config;
@@ -223,30 +263,49 @@ export function setupAxiosAuthInterceptors(backendUrl) {
       }
 
       const customerReq = isCustomerRequest(originalRequest, bearerToken);
+      const latestStoredToken = customerReq
+        ? localStorage.getItem("customerToken") || ""
+        : localStorage.getItem("token") || "";
+
+      if (
+        latestStoredToken &&
+        latestStoredToken !== bearerToken &&
+        !isTokenExpiringSoon(latestStoredToken, 10)
+      ) {
+        originalRequest._retry = true;
+        originalRequest.headers = originalRequest.headers || {};
+        originalRequest.headers.Authorization = `Bearer ${latestStoredToken}`;
+        return axios(originalRequest);
+      }
+
       const hasRefresh = customerReq
         ? Boolean(localStorage.getItem("customerRefreshToken"))
         : Boolean(localStorage.getItem("refreshToken"));
 
+      let refreshStatus = hasRefresh ? null : 401;
       if (hasRefresh) {
         originalRequest._retry = true;
-        const newToken = customerReq
-          ? await refreshCustomerSession()
-          : await refreshMerchantSession();
+        const result = customerReq
+          ? await refreshCustomerSessionWithStatus()
+          : await refreshMerchantSessionWithStatus();
 
-        if (newToken) {
+        refreshStatus = result?.status ?? null;
+        if (result?.token) {
           originalRequest.headers = originalRequest.headers || {};
-          originalRequest.headers.Authorization = `Bearer ${newToken}`;
+          originalRequest.headers.Authorization = `Bearer ${result.token}`;
           return axios(originalRequest);
         }
       }
 
-      // Refresh failed or no refresh token available: clear expired session cleanly
-      if (customerReq) {
-        clearCustomerSession();
-      } else {
-        clearMerchantSession();
+      // Only clear session & log out if refresh token is actually rejected (401/403)
+      if (refreshStatus === 401 || refreshStatus === 403 || !hasRefresh) {
+        if (customerReq) {
+          clearCustomerSession();
+        } else {
+          clearMerchantSession();
+        }
+        showSessionExpiredToastOnce();
       }
-      showSessionExpiredToastOnce();
 
       return Promise.reject(error);
     }

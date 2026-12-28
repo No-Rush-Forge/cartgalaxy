@@ -1,6 +1,12 @@
 import { Card } from "@/components/ui/card";
 
-export function AdminTable({ columns, children, isEmpty, emptyMessage = "No results found." }) {
+export function AdminTable({
+  columns,
+  children,
+  isEmpty,
+  emptyMessage = "No results found.",
+  footer = null,
+}) {
   return (
     <Card className="overflow-hidden">
       <div className="max-h-[480px] overflow-auto">
@@ -27,6 +33,7 @@ export function AdminTable({ columns, children, isEmpty, emptyMessage = "No resu
           </tbody>
         </table>
       </div>
+      {footer}
     </Card>
   );
 }

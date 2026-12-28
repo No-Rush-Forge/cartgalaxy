@@ -1,11 +1,15 @@
-import { useState, useEffect, useRef } from "react";
+import { useContext, useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import toast from "react-hot-toast";
-import { Image as ImageIcon } from "lucide-react";
+import { Image as ImageIcon, Lock, Trash2 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import Toggle from "@/components/ui/Toggle";
 import { ImageUploadHelp } from "@/components/ImageUploadHelp";
+import { AuthContext } from "@/context/AuthContext";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
+import { sanitizeDecimal } from "@/utils/inputSanitizers";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const CURRENCIES = [
@@ -66,6 +70,8 @@ function SettingsCard({ title, description, children }) {
 
 export function StoreSettings({
   onSave,
+  onStoreDeleted,
+  saving = false,
   onStatusChange,
   onBannerUploaded,
   initialSettings,
@@ -82,6 +88,89 @@ export function StoreSettings({
   const [bannerUploading, setBannerUploading] = useState(false);
   const [bannerHelpOpen, setBannerHelpOpen] = useState(false);
   const [bannerValidationError, setBannerValidationError] = useState("");
+
+  const {
+    getUserPreferences,
+    updateUserPreferences,
+    subscription,
+    fetchSubscriptionData,
+  } = useContext(AuthContext);
+  const navigate = useNavigate();
+  const [pushNotifications, setPushNotifications] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [isDeletingStore, setIsDeletingStore] = useState(false);
+  const hasPushAccess = Boolean(subscription?.hasPushNotifications);
+
+  useEscapeKey(isDeleteDialogOpen && !isDeletingStore, () =>
+    setIsDeleteDialogOpen(false)
+  );
+
+  const handleConfirmDeleteStore = async () => {
+    if (!storeId || !backendUrl || !token || isDeletingStore) return;
+    if (!deletePassword.trim()) {
+      toast.error("Please enter your current password.");
+      return;
+    }
+    setIsDeletingStore(true);
+    try {
+      const { data } = await axios.delete(`${backendUrl}/api/store/${storeId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        data: { password: deletePassword },
+      });
+      if (data?.success) {
+        toast.success(data.message || "Store deleted permanently.");
+        setIsDeleteDialogOpen(false);
+        setDeletePassword("");
+        onStoreDeleted?.();
+      } else {
+        toast.error(data?.message || "Unable to delete store.");
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Unable to delete store.");
+    } finally {
+      setIsDeletingStore(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!backendUrl || !token) return;
+    let active = true;
+    Promise.all([
+      getUserPreferences?.().catch(() => null),
+      subscription ? Promise.resolve(subscription) : fetchSubscriptionData?.(),
+    ]).then(([prefs]) => {
+      if (!active) return;
+      if (prefs) {
+        setPushNotifications(Boolean(prefs.push_notifications));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [backendUrl, token, subscription]);
+
+  const handleTogglePush = async (nextVal) => {
+    if (pushBusy) return;
+    if (nextVal && !hasPushAccess) {
+      toast.error("Push Notifications are available on Paid Plans. Upgrade in Subscriptions.");
+      return;
+    }
+    setPushBusy(true);
+    try {
+      if (nextVal && typeof Notification !== "undefined" && Notification.permission === "default") {
+        await Notification.requestPermission();
+      }
+      const res = await updateUserPreferences?.({ push_notifications: nextVal });
+      if (res?.success) {
+        setPushNotifications(nextVal);
+        toast.success(nextVal ? "Push notifications enabled" : "Push notifications disabled");
+      }
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   const bannerInputRef = useRef(null);
 
@@ -330,174 +419,6 @@ deliveryNotes:
         </div>
       </SettingsCard>
 
-      {/* Hero Section */}
-      <SettingsCard title="Hero Section" description="The banner shown at the top of your public store.">
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Banner Title">
-            <input className={inputClass} maxLength={100} value={settings.bannerTitle} onChange={(e) => set("bannerTitle", e.target.value)} />
-          </Field>
-          <Field label="Banner Subtitle">
-            <input
-              className={inputClass}
-              maxLength={150}
-              value={settings.bannerSubtitle}
-              onChange={(e) => set("bannerSubtitle", e.target.value)}
-            />
-          </Field>
-        </div>
-        <Field label="Banner Image">
-          <div className="flex flex-wrap items-center gap-4">
-
-            {/* Banner Preview */}
-            <div className="flex h-20 w-32 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-ink/15 bg-ink/[0.03] text-ink/30 dark:border-paper/15 dark:bg-paper/5 dark:text-paper/25">
-
-              {bannerImage ? (
-                <img
-                  src={bannerImage}
-                  alt="Store banner preview"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <ImageIcon className="h-6 w-6" strokeWidth={1.5} />
-              )}
-
-            </div>
-
-            {/* Hidden File Input */}
-            <input
-              ref={bannerInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="hidden"
-              onChange={handleBannerUpload}
-            />
-
-            {/* Upload Button */}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={bannerUploading}
-              onClick={() => bannerInputRef.current?.click()}
-            >
-              {bannerUploading ? "Uploading..." : "Upload Banner"}
-            </Button>
-
-          </div>
-
-          <ImageUploadHelp
-            preset="banner"
-            open={bannerHelpOpen}
-            onOpenChange={setBannerHelpOpen}
-            validationError={bannerValidationError}
-            onClearError={() => setBannerValidationError("")}
-            className="mt-2.5"
-          />
-        </Field>
-        <div className="space-y-3 border-t border-ink/8 pt-4 dark:border-paper/10">
-          <Toggle
-            checked={settings.announcementEnabled}
-            onChange={handleAnnouncementToggle}
-            loading={announcementUpdating}
-            disabled={announcementUpdating}
-            label="Show Announcement Strip on Storefront"
-            description={
-              announcementUpdating
-                ? "Updating announcement settings..."
-                : undefined
-            }
-          />
-          {settings.announcementEnabled && (
-            <Field label="Announcement Text (Max 160 characters)">
-              <input
-                className={inputClass}
-                maxLength={160}
-                value={settings.announcementText}
-                onChange={(e) => set("announcementText", e.target.value)}
-                placeholder="e.g. Free delivery on orders above ₹499 | Same-day dispatch"
-              />
-            </Field>
-          )}
-        </div>
-      </SettingsCard>
-
-      {/* About */}
-      <SettingsCard title="About Section">
-        <textarea
-          className={`${inputClass} min-h-[120px] resize-y`}
-          value={settings.about}
-          onChange={(e) => set("about", e.target.value)}
-        />
-      </SettingsCard>
-
-      <div className="flex justify-end">
-        <Button onClick={() => onSave?.(settings)}>Save Hero &amp; About</Button>
-      </div>
-
-      {/* Business Hours */}
-      <SettingsCard title="Business Hours">
-        <div className="space-y-2.5">
-          {DAYS.map((day) => {
-            const dayHours = settings.hours[day];
-            return (
-              <div
-                key={day}
-                className="flex flex-wrap items-center gap-3 rounded-xl border border-ink/8 px-4 py-3 dark:border-paper/10"
-              >
-                <span className="w-24 shrink-0 text-sm font-medium text-ink dark:text-paper">{day}</span>
-                {dayHours.closed ? (
-                  <span className="text-sm text-ink-light dark:text-paper/55">Closed</span>
-                ) : (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="time"
-                      className={`${inputClass} w-auto`}
-                      value={dayHours.open}
-                      onChange={(e) =>
-                        setSettings((prev) => ({
-                          ...prev,
-                          hours: { ...prev.hours, [day]: { ...prev.hours[day], open: e.target.value } },
-                        }))
-                      }
-                    />
-                    <span className="text-ink-light dark:text-paper/55">to</span>
-                    <input
-                      type="time"
-                      className={`${inputClass} w-auto`}
-                      value={dayHours.close}
-                      onChange={(e) =>
-                        setSettings((prev) => ({
-                          ...prev,
-                          hours: { ...prev.hours, [day]: { ...prev.hours[day], close: e.target.value } },
-                        }))
-                      }
-                    />
-                  </div>
-                )}
-                <label className="ml-auto flex items-center gap-2 text-xs text-ink-light dark:text-paper/55">
-                  <input
-                    type="checkbox"
-                    checked={dayHours.closed}
-                    onChange={(e) =>
-                      setSettings((prev) => ({
-                        ...prev,
-                        hours: { ...prev.hours, [day]: { ...prev.hours[day], closed: e.target.checked } },
-                      }))
-                    }
-                    className="h-4 w-4 rounded border-ink/20 text-teal-500 focus:ring-teal-500 dark:border-paper/25"
-                  />
-                  Closed
-                </label>
-              </div>
-            );
-          })}
-        </div>
-      </SettingsCard>
-
-      <div className="flex justify-end">
-        <Button onClick={() => onSave?.(settings)}>Save Business Hours</Button>
-      </div>
-
       {/* Delivery */}
       <SettingsCard title="Delivery">
         <div className="flex flex-wrap gap-8">
@@ -515,27 +436,25 @@ deliveryNotes:
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Delivery Charge *">
   <input
-    type="number"
+    type="text"
     inputMode="decimal"
-    min="0"
-    max="999999.99"
-    step="0.01"
+    maxLength={9}
     className={inputClass}
     value={settings.deliveryCharge}
-    onChange={(e) => set("deliveryCharge", e.target.value)}
+    onChange={(e) => set("deliveryCharge", sanitizeDecimal(e.target.value, 6, 2))}
   />
 </Field>
 
 <Field label="Free Delivery Over This Price">
   <input
-    type="number"
+    type="text"
     inputMode="decimal"
-    min="0"
-    max="9999999.99"
-    step="0.01"
+    maxLength={10}
     className={inputClass}
     value={settings.freeDeliveryThreshold}
-    onChange={(e) => set("freeDeliveryThreshold", e.target.value)}
+    onChange={(e) =>
+      set("freeDeliveryThreshold", sanitizeDecimal(e.target.value, 7, 2))
+    }
     placeholder="Example: 999"
   />
   <p className="mt-1.5 text-xs text-ink-light dark:text-paper/50">
@@ -591,6 +510,7 @@ deliveryNotes:
 
       <div className="flex justify-end">
         <Button
+          disabled={saving}
           onClick={() => {
             const charge = Number(settings.deliveryCharge);
             if (
@@ -601,72 +521,52 @@ deliveryNotes:
               toast.error("Please enter a valid delivery charge (0 or more).");
               return;
             }
+
+            const savedPayment = {
+              cash: Boolean(initialSettings?.payment_methods?.cash ?? true),
+              upi: Boolean(initialSettings?.payment_methods?.upi ?? true),
+              bankTransfer: Boolean(initialSettings?.payment_methods?.bankTransfer ?? false),
+              cod: Boolean(initialSettings?.payment_methods?.cod ?? false),
+            };
+            const savedFreeThreshold =
+              initialSettings?.free_delivery_threshold !== null &&
+              initialSettings?.free_delivery_threshold !== undefined
+                ? String(initialSettings.free_delivery_threshold)
+                : "";
+
+            const hasChanges =
+              Boolean(settings.deliveryAvailable) !== Boolean(initialSettings?.delivery_enabled ?? true) ||
+              Boolean(settings.pickupAvailable) !== Boolean(initialSettings?.pickup_enabled ?? true) ||
+              String(settings.deliveryCharge ?? "0") !== String(initialSettings?.delivery_charge ?? "0") ||
+              String(settings.freeDeliveryThreshold ?? "") !== savedFreeThreshold ||
+              String(settings.deliveryNotes ?? "") !== String(initialSettings?.delivery_notes ?? "") ||
+              String(settings.currency || "INR") !== String(initialSettings?.currency || "INR") ||
+              JSON.stringify(settings.paymentMethods) !== JSON.stringify(savedPayment);
+
+            if (!hasChanges) {
+              toast("No changes to save in Delivery, Currency & Payments.");
+              return;
+            }
+
             onSave?.(settings);
           }}
         >
-          Save Delivery, Currency &amp; Payments
+          {saving ? "Saving..." : "Save Delivery, Currency & Payments"}
         </Button>
       </div>
-
-      {/* Contact Links */}
-      <SettingsCard title="Contact Links">
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="WhatsApp Number">
-            <input
-              type="tel"
-              inputMode="tel"
-              maxLength={20}
-              className={inputClass}
-              value={settings.contact.whatsapp}
-              onChange={(e) => setNested("contact", "whatsapp", e.target.value)}
-              placeholder="+91 00000 00000"
-            />
-          </Field>
-          <Field label="Instagram">
-            <input
-              className={inputClass}
-              maxLength={200}
-              value={settings.contact.instagram}
-              onChange={(e) => setNested("contact", "instagram", e.target.value)}
-              placeholder="instagram.com/yourstore"
-            />
-          </Field>
-          <Field label="Facebook">
-            <input
-              className={inputClass}
-              maxLength={200}
-              value={settings.contact.facebook}
-              onChange={(e) => setNested("contact", "facebook", e.target.value)}
-              placeholder="facebook.com/yourstore"
-            />
-          </Field>
-          <Field label="Website">
-            <input
-              type="url"
-              inputMode="url"
-              maxLength={255}
-              className={inputClass}
-              value={settings.contact.website}
-              onChange={(e) => setNested("contact", "website", e.target.value)}
-              placeholder="www.yourstore.com"
-            />
-          </Field>
-          <Field label="YouTube">
-            <input
-              className={inputClass}
-              maxLength={200}
-              value={settings.contact.youtube}
-              onChange={(e) => setNested("contact", "youtube", e.target.value)}
-              placeholder="youtube.com/@yourstore"
-            />
-          </Field>
-        </div>
-      </SettingsCard>
 
       {/* SEO */}
       <SettingsCard title="SEO">
         <Field label="Store Title">
-          <input className={inputClass} maxLength={70} value={settings.seoTitle} onChange={(e) => set("seoTitle", e.target.value)} />
+          <input
+            className={inputClass}
+            maxLength={60}
+            value={settings.seoTitle}
+            onChange={(e) => set("seoTitle", e.target.value)}
+          />
+          <p className="mt-1 text-right text-xs text-ink/45 dark:text-paper/45">
+            {(settings.seoTitle || "").length}/60
+          </p>
         </Field>
         <Field label="Meta Description">
           <textarea
@@ -675,12 +575,173 @@ deliveryNotes:
             value={settings.seoDescription}
             onChange={(e) => set("seoDescription", e.target.value)}
           />
+          <p className="mt-1 text-right text-xs text-ink/45 dark:text-paper/45">
+            {(settings.seoDescription || "").length}/160
+          </p>
         </Field>
       </SettingsCard>
 
       <div className="flex justify-end">
-        <Button onClick={() => onSave?.(settings)}>Save Contact &amp; SEO</Button>
+        <Button
+          onClick={() => {
+            const hasSeoChanges =
+              (settings.seoTitle || "") !== (initialSettings?.seo_title ?? "") ||
+              (settings.seoDescription || "") !== (initialSettings?.seo_description ?? "");
+            if (!hasSeoChanges) {
+              toast("No changes to save in SEO.");
+              return;
+            }
+            onSave?.(settings);
+          }}
+          disabled={saving}
+        >
+          {saving ? "Saving..." : "Save Contact & SEO"}
+        </Button>
       </div>
+
+      {/* Notifications */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Notifications</CardTitle>
+          <CardDescription>
+            Receive instant real-time alerts on your device when new orders arrive.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {hasPushAccess ? (
+            <Toggle
+              checked={pushNotifications}
+              onChange={handleTogglePush}
+              loading={pushBusy}
+              disabled={pushBusy}
+              label="Push Notifications"
+              description={
+                pushBusy
+                  ? "Updating notification settings..."
+                  : "Real-time alerts on your device for new orders and subscription updates."
+              }
+            />
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ink/10 bg-ink/[0.02] p-4 dark:border-paper/10 dark:bg-paper/[0.02]">
+              <div className="flex items-start gap-3">
+                <Lock className="mt-0.5 h-4.5 w-4.5 shrink-0 text-teal-500" />
+                <div>
+                  <p className="text-sm font-semibold text-ink dark:text-paper">
+                    Push Notifications (Paid Plan Feature)
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-light dark:text-paper/60">
+                    Upgrade to any Paid Plan to receive instant real-time push
+                    alerts on your device for new orders.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => navigate("/subscription")}
+              >
+                View Plans
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Danger Zone */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Danger Zone</CardTitle>
+          <CardDescription>
+            This action is permanent — proceed with care.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              className="border-red-300 text-red-600 hover:border-red-400 hover:bg-red-50 hover:text-red-700 dark:border-red-500/30 dark:text-red-400 dark:hover:bg-red-500/10"
+              onClick={() => {
+                setDeletePassword("");
+                setIsDeleteDialogOpen(true);
+              }}
+            >
+              <Trash2 className="h-4 w-4" /> Delete Store
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {isDeleteDialogOpen && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"
+          onClick={() => !isDeletingStore && setIsDeleteDialogOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center gap-3">
+              <div className="rounded-full bg-red-100 p-3 dark:bg-red-500/10">
+                <Trash2 className="h-6 w-6 text-red-600 dark:text-red-400" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                  Delete Store
+                </h2>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  Permanent store deletion
+                </p>
+              </div>
+            </div>
+
+            <p className="mb-3 text-sm leading-6 text-gray-600 dark:text-gray-300">
+              Are you sure you want to permanently delete this store? This action cannot be undone.
+            </p>
+            <ul className="mb-4 list-disc space-y-1 pl-5 text-xs leading-5 text-gray-600 dark:text-gray-300">
+              <li>Your store profile, URL, settings, logo, and banner will be deleted.</li>
+              <li>All categories, products, and product images will be permanently removed.</li>
+              <li>All orders, active customer carts, and store analytics will be deleted.</li>
+              <li>Your CartGalaxy account and subscription plan will remain intact.</li>
+            </ul>
+
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">
+              Enter your current password <span className="text-teal-500">*</span>
+            </label>
+
+            <input
+              type="password"
+              maxLength={128}
+              value={deletePassword}
+              onChange={(e) => setDeletePassword(e.target.value)}
+              placeholder="Enter current password"
+              autoComplete="current-password"
+              disabled={isDeletingStore}
+              className="mb-5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+            />
+
+            <div className="flex flex-wrap justify-end gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsDeleteDialogOpen(false)}
+                disabled={isDeletingStore}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleConfirmDeleteStore}
+                disabled={isDeletingStore || !deletePassword.trim()}
+                className="bg-red-600 text-white hover:bg-red-700"
+              >
+                {isDeletingStore ? "Deleting..." : "Permanently Delete"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

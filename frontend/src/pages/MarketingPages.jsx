@@ -26,6 +26,7 @@ import About from "@/components/About";
 import Contact from "@/components/Contact";
 import { Button } from "@/components/ui/button";
 import { AuthContext } from "@/context/AuthContext";
+import { ScrollReveal } from "@/components/ui/ScrollReveal";
 
 const EXPLORE_CARDS = [
   {
@@ -169,7 +170,8 @@ export function HomePage() {
           </div>
 
           <div className="mt-10 grid gap-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-ink/10 bg-ink/[0.02] p-6 dark:border-paper/10 dark:bg-paper/[0.02] sm:p-8">
+            <ScrollReveal direction="left">
+            <div className="h-full rounded-2xl border border-ink/10 bg-ink/[0.02] p-6 transition-transform duration-300 hover:-translate-y-1 dark:border-paper/10 dark:bg-paper/[0.02] sm:p-8">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/10 px-3 py-1 text-xs font-semibold text-red-600 dark:text-red-300">
                 Without a Website
               </span>
@@ -188,8 +190,10 @@ export function HomePage() {
                 ))}
               </ul>
             </div>
+            </ScrollReveal>
 
-            <div className="rounded-2xl border border-teal-500/30 bg-white/80 p-6 shadow-xl shadow-teal-900/10 dark:border-teal-400/25 dark:bg-night-card/80 sm:p-8">
+            <ScrollReveal direction="right" delay={120}>
+            <div className="h-full rounded-2xl border border-teal-500/30 bg-white/80 p-6 shadow-xl shadow-teal-900/10 transition-transform duration-300 hover:-translate-y-1 dark:border-teal-400/25 dark:bg-night-card/80 sm:p-8">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-500 px-3 py-1 text-xs font-semibold text-white">
                 <Sparkles className="h-3.5 w-3.5" /> With CartGalaxy
               </span>
@@ -208,6 +212,7 @@ export function HomePage() {
                 ))}
               </ul>
             </div>
+            </ScrollReveal>
           </div>
         </div>
       </section>
@@ -229,7 +234,8 @@ export function HomePage() {
           </div>
 
           <div className="mt-10 grid gap-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-ink/8 bg-white/70 p-6 dark:border-paper/10 dark:bg-night-card/70 sm:p-8">
+            <ScrollReveal direction="left">
+            <div className="h-full rounded-2xl border border-ink/8 bg-white/70 p-6 transition-transform duration-300 hover:-translate-y-1 dark:border-paper/10 dark:bg-night-card/70 sm:p-8">
               <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-200">
                   <Store className="h-5 w-5" />
@@ -250,8 +256,10 @@ export function HomePage() {
                 ))}
               </ul>
             </div>
+            </ScrollReveal>
 
-            <div className="rounded-2xl border border-ink/8 bg-white/70 p-6 dark:border-paper/10 dark:bg-night-card/70 sm:p-8">
+            <ScrollReveal direction="right" delay={120}>
+            <div className="h-full rounded-2xl border border-ink/8 bg-white/70 p-6 transition-transform duration-300 hover:-translate-y-1 dark:border-paper/10 dark:bg-night-card/70 sm:p-8">
               <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-200">
                   <ShoppingBag className="h-5 w-5" />
@@ -272,6 +280,7 @@ export function HomePage() {
                 ))}
               </ul>
             </div>
+            </ScrollReveal>
           </div>
         </div>
       </section>
@@ -289,12 +298,12 @@ export function HomePage() {
           </div>
 
           <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {SELLER_PERSONAS.map((persona) => {
+            {SELLER_PERSONAS.map((persona, idx) => {
               const Icon = persona.icon;
               return (
+                <ScrollReveal key={persona.tag} delay={idx * 100}>
                 <div
-                  key={persona.tag}
-                  className="flex flex-col rounded-2xl border border-ink/8 bg-white/80 p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-teal-500/40 dark:border-paper/10 dark:bg-night-card/80"
+                  className="flex h-full flex-col rounded-2xl border border-ink/8 bg-white/80 p-6 shadow-sm transition hover:-translate-y-1 hover:border-teal-500/40 hover:shadow-md dark:border-paper/10 dark:bg-night-card/80"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-200">
@@ -311,6 +320,7 @@ export function HomePage() {
                     {persona.description}
                   </p>
                 </div>
+                </ScrollReveal>
               );
             })}
           </div>
@@ -329,13 +339,13 @@ export function HomePage() {
           </div>
 
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {EXPLORE_CARDS.map((card) => {
+            {EXPLORE_CARDS.map((card, idx) => {
               const Icon = card.icon;
               return (
+                <ScrollReveal key={card.to} delay={idx * 80}>
                 <Link
-                  key={card.to}
                   to={card.to}
-                  className="group flex flex-col justify-between rounded-2xl border border-ink/8 bg-white/70 p-6 transition hover:-translate-y-0.5 hover:border-teal-500/40 hover:shadow-md dark:border-paper/10 dark:bg-night-card/70"
+                  className="group flex h-full flex-col justify-between rounded-2xl border border-ink/8 bg-white/70 p-6 transition hover:-translate-y-1 hover:border-teal-500/40 hover:shadow-md dark:border-paper/10 dark:bg-night-card/70"
                 >
                   <div>
                     <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-200">
@@ -352,6 +362,7 @@ export function HomePage() {
                     Explore {card.title} <ArrowRight className="h-3.5 w-3.5" />
                   </span>
                 </Link>
+                </ScrollReveal>
               );
             })}
           </div>
@@ -406,7 +417,8 @@ export function FeaturesPage() {
           </div>
 
           <div className="mt-12 grid gap-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-ink/8 bg-white/70 p-6 dark:border-paper/10 dark:bg-night-card/70 sm:p-8">
+            <ScrollReveal direction="left">
+            <div className="h-full rounded-2xl border border-ink/8 bg-white/70 p-6 transition-transform duration-300 hover:-translate-y-1 dark:border-paper/10 dark:bg-night-card/70 sm:p-8">
               <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-200">
                   <Store className="h-5 w-5" />
@@ -427,8 +439,10 @@ export function FeaturesPage() {
                 ))}
               </ul>
             </div>
+            </ScrollReveal>
 
-            <div className="rounded-2xl border border-ink/8 bg-white/70 p-6 dark:border-paper/10 dark:bg-night-card/70 sm:p-8">
+            <ScrollReveal direction="right" delay={120}>
+            <div className="h-full rounded-2xl border border-ink/8 bg-white/70 p-6 transition-transform duration-300 hover:-translate-y-1 dark:border-paper/10 dark:bg-night-card/70 sm:p-8">
               <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-200">
                   <ShoppingBag className="h-5 w-5" />
@@ -449,6 +463,7 @@ export function FeaturesPage() {
                 ))}
               </ul>
             </div>
+            </ScrollReveal>
           </div>
 
           <div className="mt-10 text-center">
@@ -478,7 +493,8 @@ export function FeaturesPage() {
           </div>
 
           <div className="mt-10 grid gap-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-ink/10 bg-ink/[0.02] p-6 dark:border-paper/10 dark:bg-paper/[0.02] sm:p-8">
+            <ScrollReveal direction="left">
+            <div className="h-full rounded-2xl border border-ink/10 bg-ink/[0.02] p-6 transition-transform duration-300 hover:-translate-y-1 dark:border-paper/10 dark:bg-paper/[0.02] sm:p-8">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/10 px-3 py-1 text-xs font-semibold text-red-600 dark:text-red-300">
                 Without a Website
               </span>
@@ -497,8 +513,10 @@ export function FeaturesPage() {
                 ))}
               </ul>
             </div>
+            </ScrollReveal>
 
-            <div className="rounded-2xl border border-teal-500/30 bg-white/80 p-6 shadow-xl shadow-teal-900/10 dark:border-teal-400/25 dark:bg-night-card/80 sm:p-8">
+            <ScrollReveal direction="right" delay={120}>
+            <div className="h-full rounded-2xl border border-teal-500/30 bg-white/80 p-6 shadow-xl shadow-teal-900/10 transition-transform duration-300 hover:-translate-y-1 dark:border-teal-400/25 dark:bg-night-card/80 sm:p-8">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-500 px-3 py-1 text-xs font-semibold text-white">
                 <Sparkles className="h-3.5 w-3.5" /> With CartGalaxy
               </span>
@@ -517,6 +535,7 @@ export function FeaturesPage() {
                 ))}
               </ul>
             </div>
+            </ScrollReveal>
           </div>
         </div>
       </section>
@@ -538,7 +557,8 @@ export function FeaturesPage() {
           </div>
 
           <div className="mt-10 grid gap-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-ink/8 bg-white/70 p-6 dark:border-paper/10 dark:bg-night-card/70 sm:p-8">
+            <ScrollReveal direction="left">
+            <div className="h-full rounded-2xl border border-ink/8 bg-white/70 p-6 transition-transform duration-300 hover:-translate-y-1 dark:border-paper/10 dark:bg-night-card/70 sm:p-8">
               <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-200">
                   <Store className="h-5 w-5" />
@@ -559,8 +579,10 @@ export function FeaturesPage() {
                 ))}
               </ul>
             </div>
+            </ScrollReveal>
 
-            <div className="rounded-2xl border border-ink/8 bg-white/70 p-6 dark:border-paper/10 dark:bg-night-card/70 sm:p-8">
+            <ScrollReveal direction="right" delay={120}>
+            <div className="h-full rounded-2xl border border-ink/8 bg-white/70 p-6 transition-transform duration-300 hover:-translate-y-1 dark:border-paper/10 dark:bg-night-card/70 sm:p-8">
               <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-200">
                   <ShoppingBag className="h-5 w-5" />
@@ -581,6 +603,7 @@ export function FeaturesPage() {
                 ))}
               </ul>
             </div>
+            </ScrollReveal>
           </div>
         </div>
       </section>
@@ -598,12 +621,12 @@ export function FeaturesPage() {
           </div>
 
           <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {SELLER_PERSONAS.map((persona) => {
+            {SELLER_PERSONAS.map((persona, idx) => {
               const Icon = persona.icon;
               return (
+                <ScrollReveal key={persona.tag} delay={idx * 100}>
                 <div
-                  key={persona.tag}
-                  className="flex flex-col rounded-2xl border border-ink/8 bg-white/80 p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-teal-500/40 dark:border-paper/10 dark:bg-night-card/80"
+                  className="flex h-full flex-col rounded-2xl border border-ink/8 bg-white/80 p-6 shadow-sm transition hover:-translate-y-1 hover:border-teal-500/40 hover:shadow-md dark:border-paper/10 dark:bg-night-card/80"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-200">
@@ -620,6 +643,7 @@ export function FeaturesPage() {
                     {persona.description}
                   </p>
                 </div>
+                </ScrollReveal>
               );
             })}
           </div>
@@ -660,7 +684,8 @@ export function AboutPage() {
               </p>
             </div>
 
-            <div className="rounded-2xl border border-ink/8 bg-white/70 p-6 dark:border-paper/10 dark:bg-night-card/70">
+            <ScrollReveal delay={100}>
+            <div className="h-full rounded-2xl border border-ink/8 bg-white/70 p-6 transition-transform duration-300 hover:-translate-y-1 dark:border-paper/10 dark:bg-night-card/70">
               <MessageSquare className="h-6 w-6 text-teal-600 dark:text-teal-300" />
               <h3 className="mt-4 font-display text-lg font-semibold text-ink dark:text-paper">
                 Personal Commerce
@@ -670,8 +695,10 @@ export function AboutPage() {
                 WhatsApp so you keep the personal trust of your local shop.
               </p>
             </div>
+            </ScrollReveal>
 
-            <div className="rounded-2xl border border-ink/8 bg-white/70 p-6 dark:border-paper/10 dark:bg-night-card/70">
+            <ScrollReveal delay={200}>
+            <div className="h-full rounded-2xl border border-ink/8 bg-white/70 p-6 transition-transform duration-300 hover:-translate-y-1 dark:border-paper/10 dark:bg-night-card/70">
               <ShieldCheck className="h-6 w-6 text-teal-600 dark:text-teal-300" />
               <h3 className="mt-4 font-display text-lg font-semibold text-ink dark:text-paper">
                 Safe & Trusted
@@ -681,6 +708,7 @@ export function AboutPage() {
                 safety screening, and clear policies for every user.
               </p>
             </div>
+            </ScrollReveal>
           </div>
 
           <div className="mt-10 text-center">
@@ -697,7 +725,9 @@ export function AboutPage() {
 export function ContactPage() {
   return (
     <MarketingLayout>
-      <Contact />
+      <ScrollReveal>
+        <Contact />
+      </ScrollReveal>
 
       <section className="border-t border-ink/8 py-16 dark:border-paper/10 md:py-20">
         <div className="container max-w-4xl">
@@ -711,18 +741,17 @@ export function ContactPage() {
           </div>
 
           <div className="mt-10 grid gap-5 sm:grid-cols-2">
-            {FAQS.map((item) => (
-              <div
-                key={item.q}
-                className="rounded-2xl border border-ink/8 bg-white/70 p-6 dark:border-paper/10 dark:bg-night-card/70"
-              >
-                <h3 className="font-display text-base font-semibold text-ink dark:text-paper">
-                  {item.q}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-ink-light dark:text-paper/65">
-                  {item.a}
-                </p>
-              </div>
+            {FAQS.map((item, idx) => (
+              <ScrollReveal key={item.q} delay={idx * 80}>
+                <div className="h-full rounded-2xl border border-ink/8 bg-white/70 p-6 transition-transform duration-300 hover:-translate-y-1 dark:border-paper/10 dark:bg-night-card/70">
+                  <h3 className="font-display text-base font-semibold text-ink dark:text-paper">
+                    {item.q}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-ink-light dark:text-paper/65">
+                    {item.a}
+                  </p>
+                </div>
+              </ScrollReveal>
             ))}
           </div>
         </div>

@@ -80,7 +80,7 @@ export function DashboardHeader({
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <h1 className="text-balance font-display text-xl font-semibold tracking-tight text-ink dark:text-paper sm:text-3xl">
+        <h1 className="break-words text-balance font-display text-xl font-semibold tracking-tight text-ink dark:text-paper sm:text-3xl">
           Welcome back, {userName}
         </h1>
         <p className="mt-1 text-xs text-ink-light dark:text-paper/65 sm:text-sm">

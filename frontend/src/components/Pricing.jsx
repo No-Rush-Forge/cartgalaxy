@@ -4,7 +4,8 @@ import { Check, ShieldCheck, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AuthContext } from "@/context/AuthContext";
-import { plansData as fallbackPlans } from "@/data/plansData";
+import { ScrollReveal } from "@/components/ui/ScrollReveal";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const INCLUDED_ALL = [
   "Custom Store Link & Downloadable QR Code",
@@ -17,12 +18,16 @@ const INCLUDED_ALL = [
 
 const Pricing = ({ onStartFree }) => {
   const { backendUrl } = useContext(AuthContext);
-  const [plans, setPlans] = useState(fallbackPlans);
+  const [plans, setPlans] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
     const baseUrl = backendUrl || import.meta.env.VITE_BACKEND_URL;
-    if (!baseUrl) return undefined;
+    if (!baseUrl) {
+      setLoading(false);
+      return undefined;
+    }
 
     axios
       .get(`${baseUrl}/api/subscriptions/plans`)
@@ -55,7 +60,10 @@ const Pricing = ({ onStartFree }) => {
         );
       })
       .catch(() => {
-        // Keep fallbackPlans if backend is waking up or unreachable
+        // Plans will remain empty if backend is unreachable
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
 
     return () => {
@@ -91,10 +99,38 @@ const Pricing = ({ onStartFree }) => {
           </div>
         </div>
 
+        {loading ? (
+          <>
+            <div className="mx-auto mt-12 grid max-w-5xl gap-6 lg:grid-cols-2">
+              {[0, 1].map((n) => (
+                <Card key={n} className="p-6 space-y-4">
+                  <Skeleton className="h-6 w-28" />
+                  <Skeleton className="h-8 w-40" />
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-5/6" />
+                  <Skeleton className="h-10 w-full rounded-xl" />
+                </Card>
+              ))}
+            </div>
+            <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {[0, 1, 2, 3].map((n) => (
+                <Card key={n} className="p-6 space-y-4">
+                  <Skeleton className="h-5 w-24" />
+                  <Skeleton className="h-8 w-20" />
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-10 w-full rounded-xl" />
+                </Card>
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
         {/* Free Plans: Free Forever + 30-Day Launch Offer */}
         <div className="mx-auto mt-12 grid max-w-5xl gap-6 lg:grid-cols-2">
           {freeForeverPlan && (
-            <Card className="flex flex-col overflow-hidden border-ink/10 shadow-md dark:border-paper/15">
+            <ScrollReveal direction="left">
+            <Card className="flex h-full flex-col overflow-hidden border-ink/10 shadow-md transition-transform duration-300 hover:-translate-y-1 dark:border-paper/15">
               <div className="flex flex-wrap items-center justify-between gap-4 bg-ink/5 px-6 py-5 dark:bg-paper/5">
                 <div>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-500/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-200">
@@ -135,10 +171,12 @@ const Pricing = ({ onStartFree }) => {
                 </Button>
               </div>
             </Card>
+            </ScrollReveal>
           )}
 
           {freeTrialPlan && (
-            <Card className="flex flex-col overflow-hidden border-teal-500/25 shadow-xl shadow-teal-900/10">
+            <ScrollReveal direction="right" delay={120}>
+            <Card className="flex h-full flex-col overflow-hidden border-teal-500/25 shadow-xl shadow-teal-900/10 transition-transform duration-300 hover:-translate-y-1">
               <div className="flex flex-wrap items-center justify-between gap-4 bg-teal-500 px-6 py-5 text-white">
                 <div>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider">
@@ -177,15 +215,16 @@ const Pricing = ({ onStartFree }) => {
                 </Button>
               </div>
             </Card>
+            </ScrollReveal>
           )}
         </div>
 
         {/* Paid Plans Grid */}
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {paidPlans.map((plan) => (
+          {paidPlans.map((plan, idx) => (
+            <ScrollReveal key={plan.id} delay={idx * 80}>
             <Card
-              key={plan.id}
-              className={`flex flex-col p-6 ${
+              className={`flex h-full flex-col p-6 transition-transform duration-300 hover:-translate-y-1 ${
                 plan.highlighted
                   ? "border-teal-500/35 shadow-xl shadow-teal-900/10 ring-1 ring-teal-500/25"
                   : ""
@@ -230,8 +269,11 @@ const Pricing = ({ onStartFree }) => {
                 Get Started
               </Button>
             </Card>
+            </ScrollReveal>
           ))}
         </div>
+          </>
+        )}
 
         {/* Included Across All Plans */}
         <div className="mx-auto mt-12 max-w-4xl rounded-2xl border border-ink/8 bg-white/60 p-6 dark:border-paper/10 dark:bg-night-card/60">

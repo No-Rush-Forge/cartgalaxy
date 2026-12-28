@@ -109,12 +109,14 @@ export async function verifyAndRotateRefreshToken(
     throw err;
   }
 
+  // Allow a 15-second grace window on recently rotated refresh tokens so
+  // concurrent requests/tabs don't falsely fail with 401 during rotation.
   const rotated = await pool.query(
     `UPDATE public.refresh_tokens
-     SET revoked_at = NOW()
+     SET revoked_at = COALESCE(revoked_at, NOW())
      WHERE token_hash = $1
        AND subject_type = $2
-       AND revoked_at IS NULL
+       AND (revoked_at IS NULL OR revoked_at > NOW() - INTERVAL '15 seconds')
        AND expires_at > NOW()
      RETURNING subject_id`,
     [hashToken(rawRefreshToken), expectedSubjectType]

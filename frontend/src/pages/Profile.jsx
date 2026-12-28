@@ -8,6 +8,8 @@ import { Button } from "../components/ui/button";
 import { ImageUploadHelp } from "../components/ImageUploadHelp";
 import { useTheme } from "../hooks/useTheme";
 import { AuthContext } from "../context/AuthContext";
+import { useEscapeKey } from "../hooks/useEscapeKey";
+import { sanitizePhoneInput } from "../utils/inputSanitizers";
 import toast from "react-hot-toast";
 
 const inputClass =
@@ -345,6 +347,20 @@ export function Profile() {
       return;
     }
 
+    const currentDob = user?.date_of_birth
+      ? String(user.date_of_birth).slice(0, 10)
+      : "";
+    const hasChanges =
+      (personalInfo.full_name || "").trim() !== (user?.full_name || "").trim() ||
+      (personalInfo.phone || "").trim() !== (user?.phone || "").trim() ||
+      (personalInfo.date_of_birth || "") !== currentDob ||
+      (personalInfo.gender || "") !== (user?.gender || "");
+
+    if (!hasChanges) {
+      toast("No changes to save.");
+      return;
+    }
+
     await updateProfile({
       full_name: personalInfo.full_name,
       phone: personalInfo.phone,
@@ -357,6 +373,10 @@ export function Profile() {
     setDeletePassword("");
     setIsDeleteDialogOpen(true);
   };
+
+  useEscapeKey(isDeleteDialogOpen && !isDeletingAccount, () =>
+    setIsDeleteDialogOpen(false)
+  );
 
   const handleConfirmDeleteAccount = async () => {
     if (!deletePassword.trim()) {
@@ -427,8 +447,8 @@ export function Profile() {
                     </div>
                   )}
                 </div>
-                <div>
-                  <p className="font-display text-lg font-semibold text-ink dark:text-paper">
+                <div className="min-w-0 flex-1">
+                  <p className="break-words font-display text-lg font-semibold text-ink dark:text-paper">
                     {user?.full_name}
                   </p>
                   <p className="text-sm text-ink-light dark:text-paper/60">
@@ -475,7 +495,7 @@ export function Profile() {
                 <Field label="Full Name" required>
                   <input
                     className={inputClass}
-                    maxLength={100}
+                    maxLength={80}
                     value={personalInfo?.full_name}
                     onChange={(e) =>
                       setPersonalInfo((prev) => ({
@@ -488,6 +508,7 @@ export function Profile() {
                 <Field label="Email">
                   <input
                     type="email"
+                    maxLength={254}
                     className={`${inputClass} cursor-not-allowed opacity-70`}
                     value={personalInfo.email}
                     onChange={(e) =>
@@ -509,7 +530,7 @@ export function Profile() {
                     onChange={(e) =>
                       setPersonalInfo((prev) => ({
                         ...prev,
-                        phone: e.target.value,
+                        phone: sanitizePhoneInput(e.target.value, 20),
                       }))
                     }
                   />
@@ -857,7 +878,7 @@ export function Profile() {
             {/* Danger Zone */}
             <SectionCard
               title="Danger Zone"
-              description="These actions are permanent — proceed with care."
+              description="This action is permanent — proceed with care."
             >
               <div className="flex flex-wrap gap-3">
                 <Button
@@ -871,8 +892,14 @@ export function Profile() {
             </SectionCard>
 
             {isDeleteDialogOpen && (
-              <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4">
-                <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-700 dark:bg-gray-900">
+              <div
+                className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"
+                onClick={() => !isDeletingAccount && setIsDeleteDialogOpen(false)}
+              >
+                <div
+                  className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
+                  onClick={(e) => e.stopPropagation()}
+                >
 
                   <div className="mb-4 flex items-center gap-3">
                     <div className="rounded-full bg-red-100 p-3 dark:bg-red-500/10">

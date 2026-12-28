@@ -39,7 +39,7 @@ export function ForgotPassword() {
 
         {resetSent ? (
           <SuccessBox>
-            If an account exists for <strong>{forgotEmail}</strong>, a password reset link is on its way.
+            If an account exists for <strong className="break-all">{forgotEmail}</strong>, a password reset link is on its way.
           </SuccessBox>
         ) : (
           <form onSubmit={requestPasswordReset} className="flex flex-col gap-5">

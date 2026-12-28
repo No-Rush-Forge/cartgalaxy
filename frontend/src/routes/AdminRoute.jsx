@@ -1,4 +1,6 @@
-import { Navigate } from "react-router-dom";
+import { lazy } from "react";
+
+const NotFound = lazy(() => import("../pages/NotFound"));
 
 const AdminRoute = ({ children }) => {
   const token = localStorage.getItem("token");
@@ -9,14 +11,9 @@ const AdminRoute = ({ children }) => {
     user = null;
   }
 
-  // User not logged in
-  if (!token || !user) {
-    return <Navigate to="/login" replace />;
-  }
-
-  // User is not admin
-  if (String(user.role || "").toLowerCase() !== "admin") {
-    return <Navigate to="/dashboard" replace />;
+  // Only authenticated admins can access admin routes; everyone else sees 404
+  if (!token || !user || String(user.role || "").toLowerCase() !== "admin") {
+    return <NotFound />;
   }
 
   // Admin can access

@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import axios from "axios";
 import { AlertTriangle } from "lucide-react";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { DashboardHeader } from "@/components/userDashboard/DashboardHeader";
 import { ProfileCard } from "@/components/userDashboard/ProfileCard";
 import { BusinessInformationCard } from "@/components/userDashboard/BusinessInformationCard";
@@ -231,10 +232,23 @@ const Dashboard = () => {
               {/* Row 1: Store Card + Profile Completion */}
               <div className="lg:col-span-2 [&>*]:h-full">
                 {storeLoading ? (
-                  <div className="flex h-full items-center justify-center rounded-2xl border border-ink/10 p-8 text-center dark:border-paper/10">
-                    <p className="text-sm text-ink-light dark:text-paper/60">
-                      Loading your store...
-                    </p>
+                  <div className="h-full space-y-4 rounded-2xl border border-ink/10 p-6 dark:border-paper/10">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="h-12 w-12 rounded-xl" />
+                      <div className="space-y-2">
+                        <Skeleton className="h-5 w-44" />
+                        <Skeleton className="h-3.5 w-28" />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 gap-3 pt-2">
+                      <Skeleton className="h-14 rounded-xl" />
+                      <Skeleton className="h-14 rounded-xl" />
+                      <Skeleton className="h-14 rounded-xl" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 pt-2">
+                      <Skeleton className="h-10 rounded-xl" />
+                      <Skeleton className="h-10 rounded-xl" />
+                    </div>
                   </div>
                 ) : (
                   <StoreCard store={store} />
@@ -243,10 +257,14 @@ const Dashboard = () => {
 
               <div className="[&>*]:h-full">
                 {profileLoading ? (
-                  <div className="flex h-full items-center justify-center rounded-2xl border border-ink/10 p-6 dark:border-paper/10">
-                    <p className="text-sm text-ink-light dark:text-paper/60">
-                      Loading profile...
-                    </p>
+                  <div className="h-full space-y-4 rounded-2xl border border-ink/10 p-6 dark:border-paper/10">
+                    <Skeleton className="h-5 w-36" />
+                    <Skeleton className="h-2.5 w-full rounded-full" />
+                    <div className="space-y-2.5 pt-2">
+                      <Skeleton className="h-4 w-3/4" />
+                      <Skeleton className="h-4 w-2/3" />
+                      <Skeleton className="h-4 w-1/2" />
+                    </div>
                   </div>
                 ) : (
                   <ProfileCard

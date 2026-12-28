@@ -19,6 +19,8 @@ import { AdminTable } from "@/components/admin/AdminTable";
 import { SummaryCard } from "@/components/SummaryCard";
 import { StatusBadge } from "@/components/StatusBadge";
 import { AuthContext } from "@/context/AuthContext";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { PaginationFooter } from "@/components/ui/PaginationFooter";
 
 const STATUS_TABS = [
   { key: "pending_verification", label: "Pending Verification" },
@@ -95,6 +97,12 @@ export function AdminSubscriptions() {
   const [activeTab, setActiveTab] = useState("verification");
   const [statusFilter, setStatusFilter] = useState("pending_verification");
   const [planTypeFilter, setPlanTypeFilter] = useState("all");
+  const [reqPage, setReqPage] = useState(1);
+  const [subPage, setSubPage] = useState(1);
+  const [expPage, setExpPage] = useState(1);
+  const [requestsPagination, setRequestsPagination] = useState({ page: 1, total: 0, totalPages: 1 });
+  const [subscriptionsPagination, setSubscriptionsPagination] = useState({ page: 1, total: 0, totalPages: 1 });
+  const [expiringPagination, setExpiringPagination] = useState({ page: 1, total: 0, totalPages: 1 });
   const [requests, setRequests] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
   const [stats, setStats] = useState({
@@ -119,7 +127,13 @@ export function AdminSubscriptions() {
       const { data } = await axios.get(
         `${backendUrl}/api/admin/subscriptions`,
         {
-          params: { status: statusFilter },
+          params: {
+            status: statusFilter,
+            planType: planTypeFilter,
+            reqPage,
+            subPage,
+            limit: 10,
+          },
           headers: { Authorization: `Bearer ${token}` },
         }
       );
@@ -127,6 +141,12 @@ export function AdminSubscriptions() {
       if (data.success && data.data) {
         setRequests(data.data.requests || []);
         setSubscriptions(data.data.subscriptions || []);
+        if (data.data.requestsPagination) {
+          setRequestsPagination(data.data.requestsPagination);
+        }
+        if (data.data.subscriptionsPagination) {
+          setSubscriptionsPagination(data.data.subscriptionsPagination);
+        }
         if (data.data.stats) setStats(data.data.stats);
       }
     } catch (error) {
@@ -136,7 +156,7 @@ export function AdminSubscriptions() {
     } finally {
       setLoading(false);
     }
-  }, [backendUrl, statusFilter, token]);
+  }, [backendUrl, planTypeFilter, reqPage, statusFilter, subPage, token]);
 
   const fetchExpiringUsers = useCallback(async () => {
     if (!token) return;
@@ -145,11 +165,15 @@ export function AdminSubscriptions() {
       const { data } = await axios.get(
         `${backendUrl}/api/admin/subscriptions/expiring`,
         {
+          params: { page: expPage, limit: 10 },
           headers: { Authorization: `Bearer ${token}` },
         }
       );
       if (data.success && Array.isArray(data.data)) {
         setExpiringUsers(data.data);
+        if (data.pagination) {
+          setExpiringPagination(data.pagination);
+        }
       }
     } catch (error) {
       toast.error(
@@ -158,7 +182,7 @@ export function AdminSubscriptions() {
     } finally {
       setExpiringLoading(false);
     }
-  }, [backendUrl, token]);
+  }, [backendUrl, expPage, token]);
 
   useEffect(() => {
     fetchSubscriptions();
@@ -314,24 +338,24 @@ export function AdminSubscriptions() {
         <SummaryCard
           icon={CheckCircle2}
           title="Paid Subscriptions"
-          value={loading ? "—" : stats.active_paid}
+          value={loading ? <Skeleton className="h-7 w-14" /> : stats.active_paid}
         />
         <SummaryCard
           icon={Clock}
           title="Free Trial Users"
-          value={loading ? "—" : stats.trial_users}
+          value={loading ? <Skeleton className="h-7 w-14" /> : stats.trial_users}
           tone="gold"
         />
         <SummaryCard
           icon={XCircle}
           title="Pending Verifications"
-          value={loading ? "—" : stats.pending_verifications}
+          value={loading ? <Skeleton className="h-7 w-14" /> : stats.pending_verifications}
           tone="gold"
         />
         <SummaryCard
           icon={IndianRupee}
           title="Verified Revenue"
-          value={loading ? "—" : `₹${stats.total_revenue}`}
+          value={loading ? <Skeleton className="h-7 w-20" /> : `₹${stats.total_revenue}`}
         />
       </div>
 
@@ -412,7 +436,10 @@ export function AdminSubscriptions() {
                 <button
                   key={tab.key}
                   type="button"
-                  onClick={() => setStatusFilter(tab.key)}
+                  onClick={() => {
+                    setStatusFilter(tab.key);
+                    setReqPage(1);
+                  }}
                   className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
                     statusFilter === tab.key
                       ? "bg-teal-500 text-white shadow-sm shadow-teal-700/20"
@@ -508,6 +535,13 @@ export function AdminSubscriptions() {
               </tr>
             ))}
           </AdminTable>
+          <PaginationFooter
+            page={requestsPagination.page || reqPage}
+            totalPages={requestsPagination.totalPages || 1}
+            total={requestsPagination.total || 0}
+            loading={loading}
+            onPageChange={setReqPage}
+          />
         </>
       ) : activeTab === "current_plans" ? (
         <>
@@ -522,7 +556,10 @@ export function AdminSubscriptions() {
                 <button
                   key={tab.key}
                   type="button"
-                  onClick={() => setPlanTypeFilter(tab.key)}
+                  onClick={() => {
+                    setPlanTypeFilter(tab.key);
+                    setSubPage(1);
+                  }}
                   className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
                     planTypeFilter === tab.key
                       ? "bg-teal-500 text-white shadow-sm shadow-teal-700/20"
@@ -585,6 +622,13 @@ export function AdminSubscriptions() {
               );
             })}
           </AdminTable>
+          <PaginationFooter
+            page={subscriptionsPagination.page || subPage}
+            totalPages={subscriptionsPagination.totalPages || 1}
+            total={subscriptionsPagination.total || 0}
+            loading={loading}
+            onPageChange={setSubPage}
+          />
         </>
       ) : (
         <div className="space-y-4">
@@ -744,6 +788,13 @@ export function AdminSubscriptions() {
               );
             })}
           </AdminTable>
+          <PaginationFooter
+            page={expiringPagination.page || expPage}
+            totalPages={expiringPagination.totalPages || 1}
+            total={expiringPagination.total || 0}
+            loading={expiringLoading}
+            onPageChange={setExpPage}
+          />
         </div>
       )}
     </AdminLayout>

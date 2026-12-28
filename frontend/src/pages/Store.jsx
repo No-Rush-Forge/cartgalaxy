@@ -1,9 +1,12 @@
 
-import { Suspense, lazy, useState, useEffect, useContext } from "react";
+import { useContext, useEffect, useState, lazy, Suspense } from "react";
+import { Tags } from "lucide-react";
+import { showConfirmToast } from "@/utils/confirmLogoutToast";
 import axios from "axios";
 import toast from "react-hot-toast";
 
 import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { StoreTabs } from "@/components/store/StoreTabs";
 import StoreInformation from "@/components/store/StoreInformation";
 import Sidebar from "../components/SideBar";
@@ -28,6 +31,10 @@ const StoreManagementPage = () => {
   const [searchParams] = useSearchParams();
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [savingStore, setSavingStore] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [openCategoriesTrigger, setOpenCategoriesTrigger] = useState(0);
+  const [hasUnsavedCreateDraft, setHasUnsavedCreateDraft] = useState(false);
 
   const [activeTab, setActiveTab] = useState(() => {
     const requestedTab = searchParams.get("tab");
@@ -59,6 +66,67 @@ const StoreManagementPage = () => {
   const [store, setStore] = useState(null);
   const [storeId, setStoreId] = useState(null);
   const [storeStatus, setStoreStatus] = useState("Draft");
+
+  useEffect(() => {
+    if (storeId || !hasUnsavedCreateDraft) return;
+    let allowReload = false;
+
+    const handleBeforeUnload = (e) => {
+      if (allowReload) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+
+    const handleKeyDown = (e) => {
+      const isReloadKey =
+        e.key === "F5" ||
+        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r");
+      if (!isReloadKey) return;
+
+      e.preventDefault();
+      showConfirmToast({
+        id: "confirm-reload-store-create",
+        title: "Reload page?",
+        warning:
+          "You have unsaved entries or uploaded images. Reloading will discard them.",
+        confirmLabel: "Reload Page",
+        confirmVariant: "danger",
+        onConfirm: () => {
+          allowReload = true;
+          if (typeof window !== "undefined") window.__cgUnsavedStoreCreate = false;
+          window.location.reload();
+        },
+      });
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [storeId, hasUnsavedCreateDraft]);
+
+  const handleTabChange = (nextTab) => {
+    if (nextTab === activeTab) return;
+    if (!storeId && hasUnsavedCreateDraft) {
+      showConfirmToast({
+        id: "confirm-discard-store-create-tab",
+        title: "Discard unsaved store details?",
+        warning:
+          "You have unsaved entries or uploaded images. Switching tabs will discard them.",
+        confirmLabel: "Discard & Switch",
+        confirmVariant: "danger",
+        onConfirm: () => {
+          setHasUnsavedCreateDraft(false);
+          if (typeof window !== "undefined") window.__cgUnsavedStoreCreate = false;
+          setActiveTab(nextTab);
+        },
+      });
+      return;
+    }
+    setActiveTab(nextTab);
+  };
 
   const [storeSettings, setStoreSettings] = useState(null);
   const [settingsLoading, setSettingsLoading] = useState(false);
@@ -168,6 +236,7 @@ const StoreManagementPage = () => {
     }
 
     try {
+      setSavingSettings(true);
       const paymentMethods = Object.entries(
         settings.paymentMethods || {}
       )
@@ -231,6 +300,8 @@ const StoreManagementPage = () => {
         "Unable to save store settings."
       );
       return false;
+    } finally {
+      setSavingSettings(false);
     }
   };
 
@@ -240,20 +311,25 @@ const StoreManagementPage = () => {
     }
   }, [backendUrl, token]);
 
-  // Fetch store settings only when the Settings tab is opened (and not yet loaded).
+  // Fetch store settings when storeId is available and not yet loaded.
   useEffect(() => {
     if (!storeId || !backendUrl || !token) {
       setStoreSettings(null);
       return;
     }
-    if (activeTab === "settings" && storeSettings === null) {
+    if (storeSettings === null) {
       fetchStoreSettings(storeId);
     }
-  }, [storeId, activeTab, storeSettings, backendUrl, token]);
+  }, [storeId, storeSettings, backendUrl, token]);
 
   // Create a new store or update the existing store.
-  const handleSaveStore = async (form) => {
+  const handleSaveStore = async (
+    form,
+    initialSettingsPayload = null,
+    pendingMedia = null
+  ) => {
     try {
+      setSavingStore(true);
       const payload = {
         business_name: form.businessName.trim(),
         business_category: form.businessCategory.trim(),
@@ -306,6 +382,94 @@ const StoreManagementPage = () => {
       setStoreSettings((prev) =>
         prev ? { ...prev, about: savedStore.about || "" } : prev
       );
+
+      if (!storeId && savedStore?.store_id) {
+        if (pendingMedia?.logoFile) {
+          try {
+            const logoFd = new FormData();
+            logoFd.append("file", pendingMedia.logoFile);
+            const { data: logoRes } = await axios.post(
+              `${backendUrl}/api/upload/stores/${savedStore.store_id}/logo`,
+              logoFd,
+              { headers: { Authorization: `Bearer ${token}` } }
+            );
+            if (logoRes?.success && logoRes.data?.url) {
+              setStore((prev) =>
+                prev ? { ...prev, logoUrl: logoRes.data.url } : prev
+              );
+            }
+          } catch (logoErr) {
+            console.error("Initial Store Logo Upload Error:", logoErr);
+            toast.error("Store created, but logo upload failed. Please try uploading again.");
+          }
+        }
+
+        if (pendingMedia?.bannerFile) {
+          try {
+            const bannerFd = new FormData();
+            bannerFd.append("file", pendingMedia.bannerFile);
+            const { data: bannerRes } = await axios.post(
+              `${backendUrl}/api/upload/stores/${savedStore.store_id}/banner`,
+              bannerFd,
+              { headers: { Authorization: `Bearer ${token}` } }
+            );
+            if (bannerRes?.success && bannerRes.data?.url) {
+              setStoreSettings((prev) =>
+                prev ? { ...prev, banner_image_url: bannerRes.data.url } : prev
+              );
+            }
+          } catch (bannerErr) {
+            console.error("Initial Store Banner Upload Error:", bannerErr);
+            toast.error("Store created, but banner upload failed. Please try uploading again.");
+          }
+        }
+      }
+
+      if (!storeId && savedStore?.store_id && initialSettingsPayload) {
+        try {
+          const paymentMethods = Object.entries(
+            initialSettingsPayload.paymentMethods || {}
+          )
+            .filter(([, enabled]) => enabled)
+            .map(([key]) => key);
+
+          await axios.put(
+            `${backendUrl}/api/store/${savedStore.store_id}/settings`,
+            {
+              status: initialSettingsPayload.status || "Draft",
+              isOpen: initialSettingsPayload.isOpen ?? true,
+              bannerTitle: initialSettingsPayload.bannerTitle ?? "",
+              bannerSubtitle: initialSettingsPayload.bannerSubtitle ?? "",
+              announcementEnabled: Boolean(initialSettingsPayload.announcementEnabled),
+              announcementText: initialSettingsPayload.announcementText ?? "",
+              about: savedStore.about || "",
+              openingHours: initialSettingsPayload.hours || {},
+              deliveryAvailable: initialSettingsPayload.deliveryAvailable ?? true,
+              pickupAvailable: initialSettingsPayload.pickupAvailable ?? true,
+              deliveryCharge: Number(initialSettingsPayload.deliveryCharge || 0),
+              freeDeliveryThreshold:
+                initialSettingsPayload.freeDeliveryThreshold === ""
+                  ? null
+                  : Number(initialSettingsPayload.freeDeliveryThreshold),
+              deliveryNotes: initialSettingsPayload.deliveryNotes || "",
+              currency: initialSettingsPayload.currency || "INR",
+              paymentMethods,
+              contact: initialSettingsPayload.contact || {},
+              seoTitle: initialSettingsPayload.seoTitle || "",
+              seoDescription: initialSettingsPayload.seoDescription || "",
+            },
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+            }
+          );
+          await fetchStoreSettings(savedStore.store_id, { silent: true });
+        } catch (settingsErr) {
+          console.error("Initial Store Settings Save Error:", settingsErr);
+        }
+      }
+
       refreshMyStores({ force: true });
 
       toast.success(response.data.message);
@@ -316,6 +480,8 @@ const StoreManagementPage = () => {
         error.response?.data?.message ||
         "Unable to save your store."
       );
+    } finally {
+      setSavingStore(false);
     }
   };
 
@@ -350,32 +516,52 @@ const StoreManagementPage = () => {
                   </p>
                 </div>
 
-                <span
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-wider sm:px-4 sm:py-1.5 sm:text-xs ${storeStatus === "Published"
-                    ? "border-teal-500/20 bg-teal-50 text-teal-600 dark:border-teal-500/20 dark:bg-teal-500/10 dark:text-teal-100"
-                    : "border-gold-500/20 bg-gold-100 text-gold-600 dark:border-gold-500/20 dark:bg-gold-500/10 dark:text-gold-400"
-                    }`}
-                >
+                <div className="flex shrink-0 items-center gap-2.5">
+                  {activeTab === "products" && storeId && (
+                    <button
+                      type="button"
+                      onClick={() => setOpenCategoriesTrigger((c) => c + 1)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-teal-500 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-teal-700/20 transition hover:bg-teal-600"
+                    >
+                      <Tags className="h-3.5 w-3.5" />
+                      Manage Categories
+                    </button>
+                  )}
+
                   <span
-                    className={`h-1.5 w-1.5 rounded-full ${storeStatus === "Published"
-                      ? "bg-teal-500"
-                      : "bg-gold-500"
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-wider sm:px-4 sm:py-1.5 sm:text-xs ${storeStatus === "Published"
+                      ? "border-teal-500/20 bg-teal-50 text-teal-600 dark:border-teal-500/20 dark:bg-teal-500/10 dark:text-teal-100"
+                      : "border-gold-500/20 bg-gold-100 text-gold-600 dark:border-gold-500/20 dark:bg-gold-500/10 dark:text-gold-400"
                       }`}
-                  />
-                  {storeStatus}
-                </span>
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${storeStatus === "Published"
+                        ? "bg-teal-500"
+                        : "bg-gold-500"
+                        }`}
+                    />
+                    {storeStatus}
+                  </span>
+                </div>
               </div>
 
               <StoreTabs
                 activeTab={activeTab}
-                onTabChange={setActiveTab}
+                onTabChange={handleTabChange}
               />
             </div>
 
             {activeTab === "information" && (
               loading ? (
-                <div className="py-10 text-center text-sm text-ink-light dark:text-paper/60">
-                  Loading store information...
+                <div className="space-y-5 rounded-2xl border border-ink/10 p-6 dark:border-paper/10">
+                  <Skeleton className="h-6 w-44" />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Skeleton className="h-11 rounded-xl" />
+                    <Skeleton className="h-11 rounded-xl" />
+                    <Skeleton className="h-11 rounded-xl" />
+                    <Skeleton className="h-11 rounded-xl" />
+                  </div>
+                  <Skeleton className="h-24 rounded-xl" />
                 </div>
               ) : (
                 <StoreInformation
@@ -384,6 +570,16 @@ const StoreManagementPage = () => {
                   storeStatus={storeStatus}
                   backendUrl={backendUrl}
                   token={token}
+                  saving={savingStore}
+                  onUnsavedChange={setHasUnsavedCreateDraft}
+                  initialSettings={storeSettings}
+                  savingSettings={savingSettings}
+                  onSaveSettings={handleSaveStoreSettings}
+                  onBannerUploaded={(url) =>
+                    setStoreSettings((prev) =>
+                      prev ? { ...prev, banner_image_url: url } : prev
+                    )
+                  }
                   onSave={handleSaveStore}
                   onCancel={() => fetchMyStore(true)}
                   onLogoUploaded={(url) => {
@@ -396,8 +592,14 @@ const StoreManagementPage = () => {
 
             {activeTab === "products" && (
               loading ? (
-                <div className="py-10 text-center text-sm text-ink-light dark:text-paper/60">
-                  Loading store information...
+                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {[1, 2, 3, 4, 5, 6].map((n) => (
+                    <div key={n} className="rounded-2xl border border-ink/10 p-4 dark:border-paper/10">
+                      <Skeleton className="h-36 w-full rounded-xl" />
+                      <Skeleton className="mt-3 h-4 w-2/3" />
+                      <Skeleton className="mt-2 h-4 w-1/3" />
+                    </div>
+                  ))}
                 </div>
               ) : !storeId ? (
                 <div className="py-10 text-center text-sm text-ink-light dark:text-paper/60">
@@ -419,6 +621,7 @@ const StoreManagementPage = () => {
                     storeId={storeId}
                     backendUrl={backendUrl}
                     token={token}
+                    openCategoriesTrigger={openCategoriesTrigger}
                   />
                 </Suspense>
               </div>
@@ -446,7 +649,16 @@ const StoreManagementPage = () => {
                     backendUrl={backendUrl}
                     token={token}
                     initialSettings={storeSettings}
+                    saving={savingSettings}
                     onSave={handleSaveStoreSettings}
+                    onStoreDeleted={() => {
+                      setStore(null);
+                      setStoreId(null);
+                      setStoreSettings(null);
+                      setStoreStatus("Draft");
+                      setActiveTab("information");
+                      refreshMyStores({ force: true });
+                    }}
                     onBannerUploaded={(url) =>
                       setStoreSettings((prev) =>
                         prev ? { ...prev, banner_image_url: url } : prev

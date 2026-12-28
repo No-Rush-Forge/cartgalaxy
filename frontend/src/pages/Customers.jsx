@@ -28,7 +28,10 @@ import { Sheet, SheetContent } from "@/components/ui/sheet";
 import Sidebar from "@/components/SideBar";
 import { MobileNavbar } from "@/components/MobileNavbar";
 import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { AuthContext } from "@/context/AuthContext";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
+import { PaginationFooter } from "@/components/ui/PaginationFooter";
 
 const formatAmount = (amount) =>
   new Intl.NumberFormat("en-IN", {
@@ -54,6 +57,10 @@ export default function Customers() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [customers, setCustomers] = useState([]);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 1 });
+  const [summary, setSummary] = useState({ total: 0, orders: 0, spending: 0 });
   const [loading, setLoading] = useState(true);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [customerDetails, setCustomerDetails] = useState(null);
@@ -65,42 +72,70 @@ export default function Customers() {
     fetchSubscriptionData?.();
   }, [backendUrl, token, subscription, fetchSubscriptionData]);
 
-  const handleExportCustomersCsv = () => {
+  const handleExportCustomersCsv = async () => {
     if (!hasCsvExport) {
       toast.error(
         "CSV Export is available on Free Trial and Paid Plans. Upgrade in Subscriptions."
       );
       return;
     }
-    if (filteredCustomers.length === 0) {
-      toast.error("No customers available to export.");
-      return;
+
+    try {
+      const response = await axios.get(`${backendUrl}/api/orders/customers`, {
+        params: {
+          export: "true",
+          search: debouncedSearch || undefined,
+        },
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const exportRows = response.data.customers || [];
+      if (exportRows.length === 0) {
+        toast.error("No customers available to export.");
+        return;
+      }
+
+      const storePart = slugifyFilenamePart(
+        exportRows[0]?.store_name || customers[0]?.store_name || "store"
+      );
+
+      downloadCsv({
+        filename: `${storePart}-customers-${new Date().toISOString().slice(0, 10)}.csv`,
+        headers: [
+          "Name",
+          "Email",
+          "Phone",
+          "Total Orders",
+          "Total Spent",
+          "Last Order Date",
+        ],
+        rows: exportRows.map((c) => [
+          c.full_name || c.customer_name || "",
+          c.email || c.customer_email || "",
+          c.phone || c.customer_phone || "",
+          Number(c.total_orders || 0),
+          Number(c.total_spent || 0),
+          formatCsvFullDate(c.last_order_at || c.last_order_date),
+        ]),
+      });
+      toast.success(`Exported ${exportRows.length} customer(s) to CSV.`);
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Unable to export customers.");
     }
+  };
 
-    const storePart = slugifyFilenamePart(
-      customers[0]?.store_name || "store"
-    );
+  const handleSearchChange = (val) => {
+    setSearch(val);
+    if (val === "" && debouncedSearch !== "") {
+      setDebouncedSearch("");
+      setPage(1);
+    }
+  };
 
-    downloadCsv({
-      filename: `${storePart}-customers-${new Date().toISOString().slice(0, 10)}.csv`,
-      headers: [
-        "Name",
-        "Email",
-        "Phone",
-        "Total Orders",
-        "Total Spent",
-        "Last Order Date",
-      ],
-      rows: filteredCustomers.map((c) => [
-        c.full_name || c.customer_name || "",
-        c.email || c.customer_email || "",
-        c.phone || c.customer_phone || "",
-        Number(c.total_orders || 0),
-        Number(c.total_spent || 0),
-        formatCsvFullDate(c.last_order_at || c.last_order_date),
-      ]),
-    });
-    toast.success(`Exported ${filteredCustomers.length} customer(s) to CSV.`);
+  const handleSearchSubmit = () => {
+    setDebouncedSearch(search.trim());
+    setPage(1);
   };
 
   const fetchCustomers = async () => {
@@ -113,12 +148,23 @@ export default function Customers() {
       setLoading(true);
 
       const response = await axios.get(`${backendUrl}/api/orders/customers`, {
+        params: {
+          page,
+          limit: 10,
+          search: debouncedSearch || undefined,
+        },
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
 
       setCustomers(response.data.customers || []);
+      if (response.data.summary) {
+        setSummary(response.data.summary);
+      }
+      if (response.data.pagination) {
+        setPagination(response.data.pagination);
+      }
     } catch (error) {
       console.error("Fetch Customers Error:", error);
       toast.error(
@@ -164,45 +210,13 @@ const closeCustomerDetails = () => {
   setCustomerDetails(null);
 };
 
+  useEscapeKey(Boolean(selectedCustomer), closeCustomerDetails);
+
   useEffect(() => {
     fetchCustomers();
-  }, [backendUrl, token]);
+  }, [backendUrl, token, page, debouncedSearch]);
 
-  const filteredCustomers = useMemo(() => {
-    const term = search.trim().toLowerCase();
-
-    if (!term) return customers;
-
-    return customers.filter((customer) =>
-      [
-        customer.full_name,
-        customer.customer_name,
-        customer.email,
-        customer.customer_email,
-        customer.phone,
-        customer.customer_phone,
-      ].some((value) =>
-        String(value || "").toLowerCase().includes(term)
-      )
-    );
-  }, [customers, search]);
-
-  const summary = useMemo(
-    () => ({
-      total: customers.length,
-      orders: customers.reduce(
-        (sum, customer) =>
-          sum + Number(customer.total_orders || 0),
-        0
-      ),
-      spending: customers.reduce(
-        (sum, customer) =>
-          sum + Number(customer.total_spent || 0),
-        0
-      ),
-    }),
-    [customers]
-  );
+  const filteredCustomers = customers;
 
   return (
     <div className="min-h-screen bg-paper text-ink dark:bg-night dark:text-paper">
@@ -321,16 +335,29 @@ const closeCustomerDetails = () => {
 
             {/* Search */}
             <Card className="p-4">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/40" />
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSearchSubmit();
+                }}
+                className="relative"
+              >
                 <input
-                  type="text"
+                  type="search"
+                  maxLength={100}
                   value={search}
-                  onChange={(event) => setSearch(event.target.value)}
+                  onChange={(event) => handleSearchChange(event.target.value)}
                   placeholder="Search by customer name, email or phone..."
-                  className="w-full rounded-xl border border-ink/10 bg-transparent py-3 pl-10 pr-4 text-sm outline-none focus:border-teal-500 dark:border-paper/15"
+                  className="w-full rounded-xl border border-ink/10 bg-transparent py-3 pl-4 pr-12 text-sm outline-none focus:border-teal-500 dark:border-paper/15"
                 />
-              </div>
+                <button
+                  type="submit"
+                  aria-label="Search customers"
+                  className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg bg-teal-500 text-white shadow-sm transition hover:bg-teal-600"
+                >
+                  <Search className="h-4 w-4" />
+                </button>
+              </form>
             </Card>
 
             {/* Customers Table */}
@@ -349,11 +376,28 @@ const closeCustomerDetails = () => {
 
                   <tbody className="divide-y divide-dashed divide-ink/8 dark:divide-paper/10">
                     {loading ? (
-                      <tr>
-                        <td colSpan={5} className="px-5 py-10 text-center">
-                          Loading customers...
-                        </td>
-                      </tr>
+                      Array.from({ length: 5 }).map((_, idx) => (
+                        <tr key={idx}>
+                          <td className="px-5 py-4">
+                            <div className="flex items-center gap-3">
+                              <Skeleton className="h-10 w-10 rounded-full" />
+                              <div className="space-y-1.5">
+                                <Skeleton className="h-4 w-28" />
+                                <Skeleton className="h-3 w-16" />
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-5 py-4">
+                            <div className="space-y-1.5">
+                              <Skeleton className="h-3 w-36" />
+                              <Skeleton className="h-3 w-24" />
+                            </div>
+                          </td>
+                          <td className="px-5 py-4"><Skeleton className="h-4 w-8" /></td>
+                          <td className="px-5 py-4"><Skeleton className="h-4 w-16" /></td>
+                          <td className="px-5 py-4"><Skeleton className="h-4 w-20" /></td>
+                        </tr>
+                      ))
                     ) : filteredCustomers.length > 0 ? (
                       filteredCustomers.map((customer) => (
   <tr
@@ -416,15 +460,22 @@ const closeCustomerDetails = () => {
                           colSpan={5}
                           className="px-5 py-10 text-center text-sm text-ink-light dark:text-paper/55"
                         >
-                          {customers.length === 0
-                            ? "No customers have ordered from your stores yet."
-                            : "No customers match your search."}
+                          {debouncedSearch || summary.total > 0
+                            ? "No customers match your search."
+                            : "No customers have ordered from your stores yet."}
                         </td>
                       </tr>
                     )}
                   </tbody>
                 </table>
               </div>
+              <PaginationFooter
+                page={pagination.page || page}
+                totalPages={pagination.totalPages || 1}
+                total={pagination.total || 0}
+                loading={loading}
+                onPageChange={setPage}
+              />
             </Card>
                         {/* Customer Details Panel */}
             {selectedCustomer && (
@@ -478,16 +529,16 @@ const closeCustomerDetails = () => {
                             <div className="space-y-7">
                               {/* Customer Profile */}
                               <div className="flex flex-wrap items-center gap-4">
-                                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-teal-500/10 text-teal-600">
+                                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-teal-500/10 text-teal-600">
                                   <UserRound size={30} />
                                 </div>
 
                                 <div className="min-w-0 flex-1">
-                                  <h3 className="text-xl font-semibold">
+                                  <h3 className="break-words text-xl font-semibold">
                                     {customer.full_name || "Unknown Customer"}
                                   </h3>
 
-                                  <p className="mt-1 text-sm text-ink-light dark:text-paper/60">
+                                  <p className="mt-1 break-all text-sm text-ink-light dark:text-paper/60">
                                     {customer.email || "No email address"}
                                   </p>
 
@@ -614,8 +665,8 @@ const closeCustomerDetails = () => {
                                         className="rounded-xl border border-ink/10 p-4 dark:border-paper/10"
                                       >
                                         <div className="flex flex-wrap items-start justify-between gap-3">
-                                          <div>
-                                            <p className="font-semibold">
+                                          <div className="min-w-0">
+                                            <p className="break-all font-semibold">
                                               {order.order_number}
                                             </p>
 

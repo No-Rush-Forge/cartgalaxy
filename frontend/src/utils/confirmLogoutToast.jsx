@@ -1,6 +1,20 @@
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import toast from "react-hot-toast";
 import { AlertTriangle } from "lucide-react";
+
+function ConfirmToastEscapeListener({ toastId }) {
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        toast.remove(toastId);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [toastId]);
+  return null;
+}
 
 /**
  * Displays a confirmation toast with a warning message before logging out.
@@ -16,6 +30,7 @@ export function showLogoutConfirmToast({
   toast.custom(
     (t) => (
       <>
+        <ConfirmToastEscapeListener toastId={t.id} />
         {typeof document !== "undefined" &&
           createPortal(
             <div
