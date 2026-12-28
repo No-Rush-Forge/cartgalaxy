@@ -28,6 +28,8 @@ import { MobileNavbar } from "@/components/MobileNavbar";
 import { SummaryCard } from "@/components/SummaryCard";
 import { SearchToolbar } from "@/components/orders/SearchToolbar";
 import { StatusBadge } from "@/components/StatusBadge";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { PaginationFooter } from "@/components/ui/PaginationFooter";
 import { DetailDrawer } from "@/components/orders/DetailDrawer";
 import { Card } from "@/components/ui/card";
 import { AuthContext } from "@/context/AuthContext";
@@ -96,8 +98,17 @@ export function Orders() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [orders, setOrders] = useState([]);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All Status");
   const [dateFilter, setDateFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 1 });
+  const [summary, setSummary] = useState({
+    total: 0,
+    pending: 0,
+    delivered: 0,
+    cancelled: 0,
+  });
   const [activeOrder, setActiveOrder] = useState(null);
 
   const [loading, setLoading] = useState(true);
@@ -111,58 +122,75 @@ export function Orders() {
     fetchSubscriptionData?.();
   }, [backendUrl, token, subscription, fetchSubscriptionData]);
 
-  const handleExportOrdersCsv = () => {
+  const handleExportOrdersCsv = async () => {
     if (!hasCsvExport) {
       toast.error(
         "CSV Export is available on Free Trial and Paid Plans. Upgrade in Subscriptions."
       );
       return;
     }
-    if (filtered.length === 0) {
-      toast.error("No orders available to export.");
-      return;
+
+    try {
+      const response = await axios.get(`${backendUrl}/api/orders`, {
+        params: {
+          export: "true",
+          search: debouncedSearch || undefined,
+          status: statusFilter !== "All Status" ? statusFilter : undefined,
+          date: dateFilter || undefined,
+        },
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const exportRows = response.data.orders || [];
+      if (exportRows.length === 0) {
+        toast.error("No orders available to export.");
+        return;
+      }
+
+      const storePart = slugifyFilenamePart(
+        exportRows[0]?.store_name || orders[0]?.store_name || "store"
+      );
+
+      downloadCsv({
+        filename: `${storePart}-orders-${new Date().toISOString().slice(0, 10)}.csv`,
+        headers: [
+          "Order Number",
+          "Date",
+          "Customer Name",
+          "Customer Email",
+          "Customer Phone",
+          "Fulfillment",
+          "Payment Method",
+          "Status",
+          "Subtotal",
+          "Delivery Charge",
+          "Total Amount",
+          "Currency",
+          "City",
+          "Address",
+        ],
+        rows: exportRows.map((o) => [
+          o.order_number || "",
+          formatCsvFullDate(o.created_at),
+          o.customer_name || "",
+          o.customer_email || "",
+          o.customer_phone || "",
+          o.fulfillment_type || "",
+          o.payment_method || "",
+          o.status || o.order_status || "",
+          o.subtotal ?? 0,
+          o.delivery_charge ?? 0,
+          o.total_amount ?? 0,
+          o.currency || "INR",
+          o.delivery_city || "",
+          o.delivery_address || "",
+        ]),
+      });
+      toast.success(`Exported ${exportRows.length} order(s) to CSV.`);
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Unable to export orders.");
     }
-
-    const storePart = slugifyFilenamePart(
-      orders[0]?.store_name || "store"
-    );
-
-    downloadCsv({
-      filename: `${storePart}-orders-${new Date().toISOString().slice(0, 10)}.csv`,
-      headers: [
-        "Order Number",
-        "Date",
-        "Customer Name",
-        "Customer Email",
-        "Customer Phone",
-        "Fulfillment",
-        "Payment Method",
-        "Status",
-        "Subtotal",
-        "Delivery Charge",
-        "Total Amount",
-        "Currency",
-        "City",
-        "Address",
-      ],
-      rows: filtered.map((o) => [
-        o.order_number || "",
-        formatCsvFullDate(o.created_at),
-        o.customer_name || "",
-        o.customer_email || "",
-        o.customer_phone || "",
-        o.fulfillment_type || "",
-        o.payment_method || "",
-        o.status || o.order_status || "",
-        o.subtotal ?? 0,
-        o.delivery_charge ?? 0,
-        o.total_amount ?? 0,
-        o.currency || "INR",
-        o.delivery_city || "",
-        o.delivery_address || "",
-      ]),
-    });
-    toast.success(`Exported ${filtered.length} order(s) to CSV.`);
   };
 
   const handleDownloadInvoice = () => {
@@ -179,7 +207,24 @@ export function Orders() {
     });
   };
 
-  // Fetch actual orders belonging to the logged-in store owner.
+  const handleSearchChange = (val) => {
+    setSearch(val);
+    if (val === "" && debouncedSearch !== "") {
+      setDebouncedSearch("");
+      setPage(1);
+    }
+  };
+
+  const handleSearchSubmit = () => {
+    setDebouncedSearch(search.trim());
+    setPage(1);
+  };
+
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter, dateFilter]);
+
+  // Fetch paginated orders belonging to the logged-in store owner.
   const fetchOrders = async () => {
     if (!backendUrl || !token) {
       setLoading(false);
@@ -189,16 +234,26 @@ export function Orders() {
     try {
       setLoading(true);
 
-      const response = await axios.get(
-        `${backendUrl}/api/orders`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const response = await axios.get(`${backendUrl}/api/orders`, {
+        params: {
+          page,
+          limit: 10,
+          search: debouncedSearch || undefined,
+          status: statusFilter !== "All Status" ? statusFilter : undefined,
+          date: dateFilter || undefined,
+        },
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
       setOrders(response.data.orders || []);
+      if (response.data.summary) {
+        setSummary(response.data.summary);
+      }
+      if (response.data.pagination) {
+        setPagination(response.data.pagination);
+      }
     } catch (error) {
       console.error("Fetch Orders Error:", error);
 
@@ -213,45 +268,9 @@ export function Orders() {
 
   useEffect(() => {
     fetchOrders();
-  }, [backendUrl, token]);
+  }, [backendUrl, token, page, debouncedSearch, statusFilter, dateFilter]);
 
-  // Calculate summary cards from actual database orders.
-  const summary = useMemo(
-    () => ({
-      total: orders.length,
-      pending: orders.filter(
-        (order) => order.status === "pending"
-      ).length,
-      delivered: orders.filter(
-        (order) => order.status === "delivered"
-      ).length,
-      cancelled: orders.filter(
-        (order) => order.status === "cancelled"
-      ).length,
-    }),
-    [orders]
-  );
-
-  // Search, status and date filtering.
-  const filtered = orders.filter((order) => {
-    const term = search.toLowerCase();
-
-    const matchesSearch =
-      (order.order_number || "").toLowerCase().includes(term) ||
-      (order.customer_name || "").toLowerCase().includes(term) ||
-      (order.customer_email || "").toLowerCase().includes(term) ||
-      (order.customer_phone || "").toLowerCase().includes(term);
-
-    const matchesStatus =
-      statusFilter === "All Status" ||
-      order.status === statusFilter;
-
-    const matchesDate =
-      !dateFilter ||
-      getDateInputValue(order.created_at) === dateFilter;
-
-    return matchesSearch && matchesStatus && matchesDate;
-  });
+  const filtered = orders;
 
   // Fetch full order details when the owner clicks View.
   const handleViewOrder = async (orderId) => {
@@ -481,7 +500,8 @@ export function Orders() {
 
             <SearchToolbar
               searchValue={search}
-              onSearchChange={setSearch}
+              onSearchChange={handleSearchChange}
+              onSearchSubmit={handleSearchSubmit}
               searchPlaceholder="Search Order ID or Customer"
               filters={[
                 {
@@ -522,21 +542,29 @@ export function Orders() {
 
                   <tbody className="divide-y divide-dashed divide-ink/8 dark:divide-paper/10">
                     {loading ? (
-                      <tr>
-                        <td
-                          colSpan={9}
-                          className="px-5 py-10 text-center text-sm text-ink-light dark:text-paper/55"
-                        >
-                          Loading orders...
-                        </td>
-                      </tr>
+                      Array.from({ length: 5 }).map((_, idx) => (
+                        <tr key={idx}>
+                          <td className="px-3.5 py-3.5"><Skeleton className="h-4 w-28" /></td>
+                          <td className="px-3.5 py-3.5"><Skeleton className="h-4 w-24" /></td>
+                          <td className="px-3.5 py-3.5"><Skeleton className="h-4 w-20" /></td>
+                          <td className="px-3.5 py-3.5"><Skeleton className="h-4 w-8" /></td>
+                          <td className="px-3.5 py-3.5"><Skeleton className="h-4 w-16" /></td>
+                          <td className="px-3.5 py-3.5"><Skeleton className="h-4 w-16" /></td>
+                          <td className="px-3.5 py-3.5"><Skeleton className="h-4 w-24" /></td>
+                          <td className="px-3.5 py-3.5"><Skeleton className="h-6 w-20 rounded-full" /></td>
+                          <td className="px-3.5 py-3.5"><Skeleton className="h-8 w-16 rounded-lg" /></td>
+                        </tr>
+                      ))
                     ) : filtered.length > 0 ? (
                       filtered.map((order) => (
                         <tr
                           key={order.order_id}
                           className="transition-colors hover:bg-ink/[0.02] dark:hover:bg-paper/[0.03]"
                         >
-                          <td className="whitespace-nowrap px-3.5 py-3.5 font-mono text-xs text-ink-light dark:text-paper/60">
+                          <td
+                            className="truncate whitespace-nowrap px-3.5 py-3.5 font-mono text-xs text-ink-light dark:text-paper/60"
+                            title={order.order_number}
+                          >
                             {order.order_number}
                           </td>
 
@@ -600,15 +628,22 @@ export function Orders() {
                           colSpan={9}
                           className="px-5 py-10 text-center text-sm text-ink-light dark:text-paper/55"
                         >
-                          {orders.length === 0
-                            ? "No orders have been received yet."
-                            : "No orders match your filters."}
+                          {debouncedSearch || statusFilter !== "All Status" || dateFilter || summary.total > 0
+                            ? "No orders match your search or filters."
+                            : "No orders have been received yet."}
                         </td>
                       </tr>
                     )}
                   </tbody>
                 </table>
               </div>
+              <PaginationFooter
+                page={pagination.page || page}
+                totalPages={pagination.totalPages || 1}
+                total={pagination.total || 0}
+                loading={loading}
+                onPageChange={setPage}
+              />
             </Card>
           </div>
         </main>
@@ -638,10 +673,10 @@ export function Orders() {
                 </h3>
 
                 <div className="mt-2 space-y-1 text-sm text-ink dark:text-paper">
-                  <p className="font-medium">
+                  <p className="break-words font-medium">
                     {activeOrder.customer_name}
                   </p>
-                  <p className="text-ink-light dark:text-paper/65">
+                  <p className="break-all text-ink-light dark:text-paper/65">
                     {activeOrder.customer_email || "No email provided"}
                   </p>
                   <p className="font-mono text-ink-light dark:text-paper/65">
@@ -806,7 +841,7 @@ export function Orders() {
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-ink/50 dark:text-paper/50">
                     Customer Notes
                   </h3>
-                  <p className="mt-2 text-sm text-ink-light dark:text-paper/65">
+                  <p className="mt-2 break-words text-sm text-ink-light dark:text-paper/65">
                     {activeOrder.customer_notes}
                   </p>
                 </section>

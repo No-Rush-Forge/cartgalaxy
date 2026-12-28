@@ -8,7 +8,8 @@ import {
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { NavLink, useNavigate  } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
 
 export function StoreCard({ store }) {
   const navigate = useNavigate();
@@ -110,8 +111,16 @@ export function StoreCard({ store }) {
     </Button>
   </NavLink>
 ) : (
-  <Button className="w-full sm:flex-1" disabled>
-    Store Not Published
+  <Button
+    type="button"
+    className="w-full opacity-55 backdrop-blur-[1px] sm:flex-1"
+    onClick={() =>
+      toast.error(
+        "Your store is not published yet. Publish it in My Store → Settings to open your storefront."
+      )
+    }
+  >
+    <ExternalLink className="h-4 w-4" /> Open Store
   </Button>
 )}
 

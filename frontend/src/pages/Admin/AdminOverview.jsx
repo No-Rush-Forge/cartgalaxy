@@ -9,6 +9,7 @@ import { SummaryCard } from "@/components/SummaryCard";
 import { SectionCard } from "@/components/SectionCard";
 import { StatusBadge } from "@/components/StatusBadge";
 import { AuthContext } from "@/context/AuthContext";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 export function AdminOverview() {
   const { token, backendUrl } = useContext(AuthContext);
@@ -90,7 +91,7 @@ export function AdminOverview() {
         <SummaryCard
           icon={UserCheck}
           title="Customers"
-          value={loading ? "—" : stats.total_customers}
+          value={loading ? <Skeleton className="h-7 w-14" /> : stats.total_customers}
         />
       </div>
 
@@ -107,15 +108,23 @@ export function AdminOverview() {
           />
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <SectionCard
             title="Recent Users"
             description="Newest sign-ups across the platform."
           >
             {loading ? (
-              <p className="text-xs text-ink-light dark:text-paper/55">
-                Loading users...
-              </p>
+              <div className="space-y-3">
+                {Array.from({ length: 3 }).map((_, idx) => (
+                  <div key={idx} className="flex items-center justify-between gap-3">
+                    <div className="space-y-1.5">
+                      <Skeleton className="h-4 w-28" />
+                      <Skeleton className="h-3 w-20" />
+                    </div>
+                    <Skeleton className="h-6 w-16 rounded-full" />
+                  </div>
+                ))}
+              </div>
             ) : recentUsers.length === 0 ? (
               <p className="text-xs text-ink-light dark:text-paper/55">
                 No users registered yet.
@@ -156,7 +165,7 @@ export function AdminOverview() {
                   Published Stores
                 </span>
                 <span className="font-mono font-semibold text-ink dark:text-paper">
-                  {loading ? "—" : storeBreakdown.published_stores}
+                  {loading ? <Skeleton className="h-4 w-8" /> : storeBreakdown.published_stores}
                 </span>
               </div>
               <div className="flex items-center justify-between text-sm">
@@ -164,7 +173,7 @@ export function AdminOverview() {
                   Draft Stores
                 </span>
                 <span className="font-mono font-semibold text-ink dark:text-paper">
-                  {loading ? "—" : storeBreakdown.draft_stores}
+                  {loading ? <Skeleton className="h-4 w-8" /> : storeBreakdown.draft_stores}
                 </span>
               </div>
               <div className="flex items-center justify-between text-sm">
@@ -172,7 +181,7 @@ export function AdminOverview() {
                   Suspended Stores
                 </span>
                 <span className="font-mono font-semibold text-ink dark:text-paper">
-                  {loading ? "—" : storeBreakdown.suspended_stores}
+                  {loading ? <Skeleton className="h-4 w-8" /> : storeBreakdown.suspended_stores}
                 </span>
               </div>
               <div className="flex items-center justify-between border-t border-dashed border-ink/10 pt-2.5 text-sm dark:border-paper/10">
@@ -184,7 +193,7 @@ export function AdminOverview() {
                   Pending Image Reviews
                 </Link>
                 <span className="font-mono font-semibold text-ink dark:text-paper">
-                  {loading ? "—" : stats.pending_moderation}
+                  {loading ? <Skeleton className="h-4 w-8" /> : stats.pending_moderation}
                 </span>
               </div>
             </div>

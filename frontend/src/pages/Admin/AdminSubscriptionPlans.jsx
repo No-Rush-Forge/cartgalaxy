@@ -15,6 +15,8 @@ import { AdminLayout } from "@/components/admin/AdminLayout";
 import { AdminTable } from "@/components/admin/AdminTable";
 import { StatusBadge } from "@/components/StatusBadge";
 import { AuthContext } from "@/context/AuthContext";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
+import { sanitizeDigits } from "@/utils/inputSanitizers";
 
 const EMPTY_PLAN_FORM = {
   id: "",
@@ -40,9 +42,15 @@ export function AdminSubscriptionPlans() {
   const [planModalOpen, setPlanModalOpen] = useState(false);
   const [editingPlanId, setEditingPlanId] = useState(null);
   const [planForm, setPlanForm] = useState(EMPTY_PLAN_FORM);
+  const [initialPlanForm, setInitialPlanForm] = useState(null);
   const [savingPlan, setSavingPlan] = useState(false);
   const [deletingPlan, setDeletingPlan] = useState(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
+
+  useEscapeKey(planModalOpen && !savingPlan, () => setPlanModalOpen(false));
+  useEscapeKey(Boolean(deletingPlan) && !deletingBusy, () =>
+    setDeletingPlan(null)
+  );
 
   const fetchPlans = useCallback(async () => {
     if (!token) return;
@@ -80,8 +88,7 @@ export function AdminSubscriptionPlans() {
   };
 
   const openEditPlanModal = (plan) => {
-    setEditingPlanId(plan.id);
-    setPlanForm({
+    const nextForm = {
       id: plan.id,
       name: plan.name || "",
       amountInr: String(plan.amountInr ?? 0),
@@ -94,7 +101,10 @@ export function AdminSubscriptionPlans() {
       isFree: Boolean(plan.isFree),
       highlighted: Boolean(plan.highlighted),
       isActive: Boolean(plan.isActive),
-    });
+    };
+    setEditingPlanId(plan.id);
+    setPlanForm(nextForm);
+    setInitialPlanForm(nextForm);
     setPlanModalOpen(true);
   };
 
@@ -155,6 +165,11 @@ export function AdminSubscriptionPlans() {
       highlighted: Boolean(planForm.highlighted),
       isActive: Boolean(planForm.isActive),
     };
+
+    if (editingPlanId && initialPlanForm && JSON.stringify(planForm) === JSON.stringify(initialPlanForm)) {
+      toast("No changes to save.");
+      return;
+    }
 
     try {
       setSavingPlan(true);
@@ -275,17 +290,17 @@ export function AdminSubscriptionPlans() {
             className="transition-colors hover:bg-ink/[0.02] dark:hover:bg-paper/[0.03]"
           >
             <td className="px-3 py-3">
-              <div className="flex items-center gap-2">
-                <span className="font-medium text-ink dark:text-paper">
+              <div className="flex max-w-[240px] items-center gap-2">
+                <span className="min-w-0 truncate font-medium text-ink dark:text-paper">
                   {plan.name}
                 </span>
                 {plan.highlighted && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-teal-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-teal-600 dark:text-teal-300">
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-teal-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-teal-600 dark:text-teal-300">
                     <Star className="h-2.5 w-2.5" /> Popular
                   </span>
                 )}
               </div>
-              <p className="font-mono text-[11px] text-ink-light dark:text-paper/50">
+              <p className="max-w-[240px] truncate font-mono text-[11px] text-ink-light dark:text-paper/50">
                 {plan.id}
               </p>
             </td>
@@ -394,18 +409,16 @@ export function AdminSubscriptionPlans() {
                     Price (₹ INR) <span className="text-teal-500">*</span>
                   </label>
                   <input
-                    type="number"
+                    type="text"
                     inputMode="numeric"
-                    min="0"
-                    max="999999"
-                    step="1"
+                    maxLength={6}
                     value={planForm.amountInr}
                     onChange={(e) => {
-                      const val = e.target.value;
+                      const val = sanitizeDigits(e.target.value, 6);
                       setPlanForm((prev) => ({
                         ...prev,
                         amountInr: val,
-                        isFree: Number(val) === 0,
+                        isFree: val !== "" && Number(val) === 0,
                       }));
                     }}
                     className="w-full rounded-xl border border-ink/15 bg-white/80 px-3 py-2 text-sm text-ink outline-none focus:border-teal-500 dark:border-paper/15 dark:bg-night/60 dark:text-paper"
@@ -417,14 +430,15 @@ export function AdminSubscriptionPlans() {
                     Duration (Days) <span className="text-teal-500">*</span>
                   </label>
                   <input
-                    type="number"
+                    type="text"
                     inputMode="numeric"
-                    min="1"
-                    max="36500"
-                    step="1"
+                    maxLength={5}
                     value={planForm.durationDays}
                     onChange={(e) =>
-                      setPlanForm((prev) => ({ ...prev, durationDays: e.target.value }))
+                      setPlanForm((prev) => ({
+                        ...prev,
+                        durationDays: sanitizeDigits(e.target.value, 5),
+                      }))
                     }
                     className="w-full rounded-xl border border-ink/15 bg-white/80 px-3 py-2 text-sm text-ink outline-none focus:border-teal-500 dark:border-paper/15 dark:bg-night/60 dark:text-paper"
                   />
@@ -435,14 +449,15 @@ export function AdminSubscriptionPlans() {
                     Product Limit <span className="text-teal-500">*</span>
                   </label>
                   <input
-                    type="number"
+                    type="text"
                     inputMode="numeric"
-                    min="1"
-                    max="100000"
-                    step="1"
+                    maxLength={6}
                     value={planForm.productLimit}
                     onChange={(e) =>
-                      setPlanForm((prev) => ({ ...prev, productLimit: e.target.value }))
+                      setPlanForm((prev) => ({
+                        ...prev,
+                        productLimit: sanitizeDigits(e.target.value, 6),
+                      }))
                     }
                     className="w-full rounded-xl border border-ink/15 bg-white/80 px-3 py-2 text-sm text-ink outline-none focus:border-teal-500 dark:border-paper/15 dark:bg-night/60 dark:text-paper"
                   />
@@ -471,14 +486,15 @@ export function AdminSubscriptionPlans() {
                     Display Order
                   </label>
                   <input
-                    type="number"
+                    type="text"
                     inputMode="numeric"
-                    min="0"
-                    max="9999"
-                    step="1"
+                    maxLength={4}
                     value={planForm.sortOrder}
                     onChange={(e) =>
-                      setPlanForm((prev) => ({ ...prev, sortOrder: e.target.value }))
+                      setPlanForm((prev) => ({
+                        ...prev,
+                        sortOrder: sanitizeDigits(e.target.value, 4),
+                      }))
                     }
                     className="w-full rounded-xl border border-ink/15 bg-white/80 px-3 py-2 text-sm text-ink outline-none focus:border-teal-500 dark:border-paper/15 dark:bg-night/60 dark:text-paper"
                   />

@@ -23,6 +23,7 @@ import { MobileNavbar } from "@/components/MobileNavbar";
 import { SummaryCard } from "@/components/SummaryCard";
 import { SectionCard } from "@/components/SectionCard";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { AuthContext } from "@/context/AuthContext";
 
 const RANGE_OPTIONS = [
@@ -350,7 +351,7 @@ export function StoreAnalytics() {
                     title="Total Store Views"
                     value={
                       loading
-                        ? "—"
+                        ? <Skeleton className="h-7 w-20" />
                         : Number(traffic.total_views || 0).toLocaleString()
                     }
                   />
@@ -359,7 +360,7 @@ export function StoreAnalytics() {
                     title="Unique Visitors"
                     value={
                       loading
-                        ? "—"
+                        ? <Skeleton className="h-7 w-20" />
                         : Number(traffic.unique_visitors || 0).toLocaleString()
                     }
                   />
@@ -368,7 +369,7 @@ export function StoreAnalytics() {
                     title="Orders Placed"
                     value={
                       loading
-                        ? "—"
+                        ? <Skeleton className="h-7 w-16" />
                         : Number(sales.orders_count || 0).toLocaleString()
                     }
                     subtitle={
@@ -380,7 +381,7 @@ export function StoreAnalytics() {
                   <SummaryCard
                     icon={IndianRupee}
                     title="Total Revenue"
-                    value={loading ? "—" : formatMoney(sales.total_revenue)}
+                    value={loading ? <Skeleton className="h-7 w-24" /> : formatMoney(sales.total_revenue)}
                     subtitle={
                       loading
                         ? ""

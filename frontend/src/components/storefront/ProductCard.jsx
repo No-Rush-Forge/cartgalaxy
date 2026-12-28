@@ -32,7 +32,7 @@ const primaryImageUrl =
     : null;
 
   return (
-    <Card className="group flex flex-col overflow-hidden bg-white/95 backdrop-blur-none transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-1 hover:border-teal-500/30 hover:shadow-xl hover:shadow-teal-900/10 dark:bg-night-card/95">
+    <Card className="group flex min-w-0 flex-col overflow-hidden bg-white/95 backdrop-blur-none transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-1 hover:border-teal-500/30 hover:shadow-xl hover:shadow-teal-900/10 dark:bg-night-card/95">
       <button
         type="button"
         onClick={() => onView(product)}
@@ -64,11 +64,11 @@ const primaryImageUrl =
       </button>
 
       <div className="flex flex-1 flex-col p-5">
-        <button type="button" onClick={() => onView(product)} className="text-left">
-          <span className="inline-block rounded-full bg-gold-100 px-2.5 py-0.5 text-[11px] font-semibold text-gold-600 dark:bg-gold-500/10 dark:text-gold-400">
+        <button type="button" onClick={() => onView(product)} className="w-full min-w-0 text-left">
+          <span className="inline-block max-w-full truncate rounded-full bg-gold-100 px-2.5 py-0.5 text-[11px] font-semibold text-gold-600 dark:bg-gold-500/10 dark:text-gold-400">
             {product.category}
           </span>
-          <h3 className="mt-2 font-display text-base font-semibold leading-snug text-ink dark:text-paper">
+          <h3 className="mt-2 break-words font-display text-base font-semibold leading-snug text-ink dark:text-paper">
             {product.name}
           </h3>
         </button>

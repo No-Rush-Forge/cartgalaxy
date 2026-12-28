@@ -19,6 +19,7 @@ import { SectionCard } from "@/components/SectionCard";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { AuthContext } from "@/context/AuthContext";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const RANGE_OPTIONS = [
   { value: "today", label: "Today" },
@@ -40,12 +41,16 @@ export function AdminAnalytics() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(search.trim());
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [search]);
+  const handleSearchChange = (val) => {
+    setSearch(val);
+    if (val === "" && debouncedSearch !== "") {
+      setDebouncedSearch("");
+    }
+  };
+
+  const handleSearchSubmit = () => {
+    setDebouncedSearch(search.trim());
+  };
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -275,7 +280,7 @@ export function AdminAnalytics() {
             </select>
           </div>
 
-          <div>
+          <div className="min-w-0">
             <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-ink-light dark:text-paper/55">
               Store
             </label>
@@ -297,16 +302,29 @@ export function AdminAnalytics() {
             <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-ink-light dark:text-paper/55">
               Search Store / Path
             </label>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-ink/40 dark:text-paper/40" />
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSearchSubmit();
+              }}
+              className="relative"
+            >
               <input
-                type="text"
+                type="search"
+                maxLength={100}
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => handleSearchChange(e.target.value)}
                 placeholder="Store name, slug, path..."
-                className="w-full rounded-xl border border-ink/10 bg-paper py-2 pl-9 pr-3 text-sm text-ink placeholder:text-ink/40 dark:border-paper/15 dark:bg-night dark:text-paper dark:placeholder:text-paper/40"
+                className="w-full rounded-xl border border-ink/10 bg-paper py-2 pl-3 pr-11 text-sm text-ink placeholder:text-ink/40 dark:border-paper/15 dark:bg-night dark:text-paper dark:placeholder:text-paper/40"
               />
-            </div>
+              <button
+                type="submit"
+                aria-label="Search analytics"
+                className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg bg-teal-500 text-white shadow-sm transition hover:bg-teal-600"
+              >
+                <Search className="h-4 w-4" />
+              </button>
+            </form>
           </div>
         </div>
       </SectionCard>
@@ -316,14 +334,14 @@ export function AdminAnalytics() {
         <SummaryCard
           icon={Eye}
           title="Total Page Views"
-          value={loading ? "—" : Number(summary.total_views || 0).toLocaleString()}
+          value={loading ? <Skeleton className="h-7 w-20" /> : Number(summary.total_views || 0).toLocaleString()}
         />
         <SummaryCard
           icon={Users}
           title="Unique Visitors"
           value={
             loading
-              ? "—"
+              ? <Skeleton className="h-7 w-20" />
               : Number(summary.total_unique_visitors || 0).toLocaleString()
           }
         />
@@ -406,7 +424,7 @@ export function AdminAnalytics() {
         </SectionCard>
 
         <SectionCard
-          className="lg:col-span-2"
+          className="min-w-0 lg:col-span-2"
           title="Daily Traffic Trend"
           description="Views per day for the selected filters"
         >
@@ -472,12 +490,12 @@ export function AdminAnalytics() {
                 {storeBreakdown.map((row) => (
                   <tr key={row.store_id} className="hover:bg-ink/[0.02] dark:hover:bg-paper/[0.02]">
                     <td className="py-3 pr-4">
-                      <div className="flex items-center gap-2">
-                        <div>
-                          <p className="font-semibold text-ink dark:text-paper">
+                      <div className="flex max-w-[240px] items-center gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-semibold text-ink dark:text-paper">
                             {row.business_name}
                           </p>
-                          <p className="text-xs text-ink-light dark:text-paper/55">
+                          <p className="truncate text-xs text-ink-light dark:text-paper/55">
                             /store/{row.store_slug}
                             {row.owner_name ? ` · ${row.owner_name}` : ""}
                           </p>
@@ -486,7 +504,7 @@ export function AdminAnalytics() {
                           href={`/store/${encodeURIComponent(row.store_slug)}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-ink/40 hover:text-teal-500 dark:text-paper/40"
+                          className="shrink-0 text-ink/40 hover:text-teal-500 dark:text-paper/40"
                           title="Open storefront"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />

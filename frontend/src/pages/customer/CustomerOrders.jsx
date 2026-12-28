@@ -17,6 +17,7 @@ import {
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { createWhatsAppLink } from "@/utils/whatsapp";
 import { formatPaymentMethod } from "@/utils/formatPaymentMethod";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
@@ -333,12 +334,12 @@ Please acknowledge my order. Thank you!
   </button>
 
   <div className="flex items-center justify-between gap-4">
-    <div>
+    <div className="min-w-0">
       <h1 className="text-2xl font-bold text-ink dark:text-paper sm:text-3xl">
         {selectedOrder ? "Order Details" : "My Orders"}
       </h1>
 
-      <p className="mt-2 text-sm text-ink-light dark:text-paper/60">
+      <p className="mt-2 break-all text-sm text-ink-light dark:text-paper/60">
         {selectedOrder
           ? `Order ${selectedOrder.order_number}`
           : "View and track all your purchases."}
@@ -375,11 +376,21 @@ Please acknowledge my order. Thank you!
 
         {/* Loading order details */}
         {detailsLoading && (
-          <div className="mt-10 flex flex-col items-center py-16">
-            <RefreshCw className="h-8 w-8 animate-spin text-teal-500" />
-            <p className="mt-4 text-sm text-ink-light dark:text-paper/60">
-              Loading order details...
-            </p>
+          <div className="mt-8 space-y-6">
+            <div className="rounded-2xl border border-ink/10 bg-white p-5 dark:border-paper/10 dark:bg-night sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-2">
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="h-6 w-40" />
+                </div>
+                <Skeleton className="h-7 w-24 rounded-full" />
+              </div>
+            </div>
+            <div className="rounded-2xl border border-ink/10 bg-white p-5 dark:border-paper/10 dark:bg-night sm:p-6 space-y-4">
+              <Skeleton className="h-5 w-32" />
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+            </div>
           </div>
         )}
 
@@ -504,8 +515,8 @@ Please acknowledge my order. Thank you!
                       key={item.order_item_id}
                       className="flex items-center justify-between gap-4 py-4"
                     >
-                      <div>
-                        <p className="font-medium text-ink dark:text-paper">
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words font-medium text-ink dark:text-paper">
                           {item.product_name}
                         </p>
 
@@ -521,7 +532,7 @@ Please acknowledge my order. Thank you!
                         </p>
                       </div>
 
-                      <p className="whitespace-nowrap font-semibold text-ink dark:text-paper">
+                      <p className="shrink-0 whitespace-nowrap font-semibold text-ink dark:text-paper">
                         {formatPrice(item.line_total, currency)}
                       </p>
                     </div>
@@ -647,11 +658,25 @@ Please acknowledge my order. Thank you!
           <div className="mt-8">
 
             {loading ? (
-              <div className="flex flex-col items-center py-20">
-                <RefreshCw className="h-8 w-8 animate-spin text-teal-500" />
-                <p className="mt-4 text-sm text-ink-light dark:text-paper/60">
-                  Loading your orders...
-                </p>
+              <div className="space-y-4">
+                {Array.from({ length: 3 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="w-full rounded-2xl border border-ink/10 bg-white p-5 dark:border-paper/10 dark:bg-night sm:p-6"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div className="space-y-2">
+                        <Skeleton className="h-3 w-20" />
+                        <Skeleton className="h-5 w-36" />
+                      </div>
+                      <Skeleton className="h-6 w-20 rounded-full" />
+                    </div>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-ink/8 pt-4 dark:border-paper/10">
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="h-5 w-20" />
+                    </div>
+                  </div>
+                ))}
               </div>
             ) : orders.length === 0 ? (
               <div className="rounded-2xl border border-ink/10 bg-white px-6 py-16 text-center dark:border-paper/10 dark:bg-night">
@@ -681,16 +706,16 @@ Please acknowledge my order. Thank you!
                     className="w-full rounded-2xl border border-ink/10 bg-white p-5 text-left transition hover:border-teal-500/50 hover:shadow-sm dark:border-paper/10 dark:bg-night sm:p-6"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-xs text-ink-light dark:text-paper/50">
                           Order number
                         </p>
 
-                        <h3 className="mt-1 font-bold text-ink dark:text-paper">
+                        <h3 className="mt-1 break-all font-bold text-ink dark:text-paper">
                           {order.order_number}
                         </h3>
 
-                        <p className="mt-2 text-sm text-ink-light dark:text-paper/60">
+                        <p className="mt-2 break-words text-sm text-ink-light dark:text-paper/60">
                           {order.store_name}
                         </p>
                       </div>

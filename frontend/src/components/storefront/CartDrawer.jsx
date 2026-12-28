@@ -16,6 +16,7 @@ export function CartDrawer({
   pricing,
   currency = "INR",
   isOpen = true,
+  updatingItemId = null,
 }) {
   const hasUnavailableItems = items.some((item) => item.is_available === false);
     const subtotal = Number(pricing?.subtotal || 0);
@@ -41,7 +42,7 @@ const formatPrice = (amount) =>
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
             <div className="min-w-0 flex-1">
               <p className="font-semibold">Removed from your cart</p>
-              <p className="mt-0.5 leading-relaxed">
+              <p className="mt-0.5 break-words leading-relaxed">
                 No longer sold by this store:{" "}
                 <strong>{removedItems.map((i) => i.name).join(", ")}</strong>
               </p>
@@ -101,7 +102,7 @@ const formatPrice = (amount) =>
                       <div className="flex items-center gap-1 rounded-lg border border-ink/10 dark:border-paper/15">
                         <button
                           type="button"
-                          disabled={isUnavailable}
+                          disabled={isUnavailable || updatingItemId === item.id}
                           aria-label={`Decrease ${item.name} quantity`}
                           onClick={() => onDecrease(item.id)}
                           className="flex h-7 w-7 items-center justify-center text-ink/70 transition hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-40 dark:text-paper/70 dark:hover:bg-paper/10"
@@ -113,7 +114,7 @@ const formatPrice = (amount) =>
                         </span>
                         <button
                           type="button"
-                          disabled={isUnavailable}
+                          disabled={isUnavailable || updatingItemId === item.id}
                           aria-label={`Increase ${item.name} quantity`}
                           onClick={() => onIncrease(item.id)}
                           className="flex h-7 w-7 items-center justify-center text-ink/70 transition hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-40 dark:text-paper/70 dark:hover:bg-paper/10"
@@ -123,9 +124,10 @@ const formatPrice = (amount) =>
                       </div>
                       <button
                         type="button"
+                        disabled={updatingItemId === item.id}
                         aria-label={`Remove ${item.name}`}
                         onClick={() => onRemove(item.id)}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-ink/40 transition hover:bg-red-50 hover:text-red-500 dark:text-paper/40 dark:hover:bg-red-500/10"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-ink/40 transition hover:bg-red-50 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-40 dark:text-paper/40 dark:hover:bg-red-500/10"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

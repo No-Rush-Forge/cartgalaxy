@@ -1,6 +1,7 @@
 import { Fragment, useContext, useEffect, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
+import { showConfirmToast } from "@/utils/confirmLogoutToast";
 import {
   LayoutDashboard,
   Store,
@@ -56,6 +57,7 @@ const NAV_ITEMS = [
 ];
 
 const Sidebar = ({ onNavigate }) => {
+  const navigate = useNavigate();
   const { domainName, logout, user, token, backendUrl, subscription, fetchSubscriptionData } =
     useContext(AuthContext);
   const { canInstall, promptInstall } = usePwaInstall();
@@ -99,7 +101,30 @@ const Sidebar = ({ onNavigate }) => {
           <Fragment key={i}>
             <NavLink
               to={item.path}
-              onClick={onNavigate}
+              onClick={(e) => {
+                if (
+                  typeof window !== "undefined" &&
+                  window.__cgUnsavedStoreCreate &&
+                  item.path !== "/store"
+                ) {
+                  e.preventDefault();
+                  showConfirmToast({
+                    id: "confirm-leave-store-create",
+                    title: "Leave store creation?",
+                    warning:
+                      "You have unsaved entries or uploaded images. Leaving this screen will discard them.",
+                    confirmLabel: "Leave Screen",
+                    confirmVariant: "danger",
+                    onConfirm: () => {
+                      window.__cgUnsavedStoreCreate = false;
+                      onNavigate?.();
+                      navigate(item.path);
+                    },
+                  });
+                  return;
+                }
+                onNavigate?.();
+              }}
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
                   isActive
@@ -113,24 +138,6 @@ const Sidebar = ({ onNavigate }) => {
             </NavLink>
           </Fragment>
         ))}
-
-        {/* Admin Navigation - Only visible to admins */}
-        {String(user?.role || "").toLowerCase() === "admin" && (
-          <NavLink
-            to="/admin"
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-                isActive
-                  ? "bg-teal-500 text-white shadow-sm shadow-teal-700/20"
-                  : "text-ink/70 hover:bg-ink/5 dark:text-paper/70 dark:hover:bg-paper/10"
-              }`
-            }
-          >
-            <UserStar className="h-4.5 w-4.5 shrink-0" strokeWidth={2.1} />
-            Admin Panel
-          </NavLink>
-        )}
 
       </nav>
 
@@ -150,13 +157,53 @@ const Sidebar = ({ onNavigate }) => {
               <img
                 src={cartGalaxyLogo}
                 alt="CartGalaxy"
-                className="h-4.5 w-4.5 shrink-0 rounded-full bg-white object-contain p-0.5"
+                className="h-5 w-5 shrink-0 rounded-full bg-white object-contain p-0.5"
               />
             ) : (
               <Lock className="h-4.5 w-4.5 shrink-0" strokeWidth={2.1} />
             )}
             Install App
           </button>
+        )}
+
+        {/* Admin Navigation - Only visible to admins */}
+        {String(user?.role || "").toLowerCase() === "admin" && (
+          <NavLink
+            to="/admin"
+            onClick={(e) => {
+              if (
+                typeof window !== "undefined" &&
+                window.__cgUnsavedStoreCreate
+              ) {
+                e.preventDefault();
+                showConfirmToast({
+                  id: "confirm-leave-store-create",
+                  title: "Leave store creation?",
+                  warning:
+                    "You have unsaved entries or uploaded images. Leaving this screen will discard them.",
+                  confirmLabel: "Leave Screen",
+                  confirmVariant: "danger",
+                  onConfirm: () => {
+                    window.__cgUnsavedStoreCreate = false;
+                    onNavigate?.();
+                    navigate("/admin");
+                  },
+                });
+                return;
+              }
+              onNavigate?.();
+            }}
+            className={({ isActive }) =>
+              `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                isActive
+                  ? "bg-teal-500 text-white shadow-sm shadow-teal-700/20"
+                  : "text-ink/70 hover:bg-ink/5 dark:text-paper/70 dark:hover:bg-paper/10"
+              }`
+            }
+          >
+            <UserStar className="h-4.5 w-4.5 shrink-0" strokeWidth={2.1} />
+            Admin Panel
+          </NavLink>
         )}
 
         <button

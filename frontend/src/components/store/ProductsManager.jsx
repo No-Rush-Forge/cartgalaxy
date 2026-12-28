@@ -13,9 +13,11 @@ import {
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/Skeleton";
 import Toggle from "@/components/ui/Toggle";
 import { ImageUploadHelp } from "@/components/ImageUploadHelp";
 import { showConfirmToast } from "@/utils/confirmLogoutToast";
+import { sanitizeDecimal } from "@/utils/inputSanitizers";
 import axios from "axios";
 import toast from "react-hot-toast";
 
@@ -334,6 +336,34 @@ function ProductModal({
       return;
     }
 
+    if (isEditing && editProduct) {
+      const origImages = Array.isArray(editProduct.images) ? editProduct.images : [];
+      const sameImageCount = imageItems.length === origImages.length;
+      const sameImages =
+        sameImageCount &&
+        imageItems.every(
+          (item, idx) =>
+            item.type === "existing" &&
+            item.image?.image_id === origImages[idx]?.image_id
+        );
+      const origOriginalPrice =
+        editProduct.original_price != null ? String(editProduct.original_price) : "";
+
+      const hasProductChanges =
+        (draft.name || "").trim() !== (editProduct.name || "").trim() ||
+        String(draft.price ?? "") !== String(editProduct.price ?? "") ||
+        String(draft.original_price ?? "") !== origOriginalPrice ||
+        String(draft.category_id ?? "") !== String(editProduct.category_id ?? "") ||
+        (draft.description || "").trim() !== (editProduct.description || "").trim() ||
+        Boolean(draft.available) !== Boolean(editProduct.available) ||
+        !sameImages;
+
+      if (!hasProductChanges) {
+        toast("No changes to update.");
+        return;
+      }
+    }
+
     const orderedNewFiles = imageItems
       .filter((item) => item.type === "new")
       .map((item) => item.file);
@@ -546,7 +576,7 @@ function ProductModal({
               </label>
               <input
                 className={inputClass}
-                maxLength={150}
+                maxLength={100}
                 value={draft.name}
                 onChange={update("name")}
                 placeholder="Product name"
@@ -560,13 +590,16 @@ function ProductModal({
                 </label>
                 <input
                   className={inputClass}
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  min="0"
-                  max="99999999.99"
-                  step="0.01"
+                  maxLength={11}
                   value={draft.price}
-                  onChange={update("price")}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      price: sanitizeDecimal(e.target.value, 8, 2),
+                    }))
+                  }
                   placeholder="0"
                 />
               </div>
@@ -576,13 +609,16 @@ function ProductModal({
                 </label>
                 <input
                   className={inputClass}
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  min="0"
-                  max="99999999.99"
-                  step="0.01"
+                  maxLength={11}
                   value={draft.original_price}
-                  onChange={update("original_price")}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      original_price: sanitizeDecimal(e.target.value, 8, 2),
+                    }))
+                  }
                   placeholder="Shows % OFF badge"
                 />
               </div>
@@ -691,6 +727,7 @@ function CategoryManagementModal({
   onDelete,
   onSave,
   saving,
+  deletingCategoryId,
 }) {
   const [showForm, setShowForm] = useState(false);
   const [editingCategory, setEditingCategory] = useState(null);
@@ -729,6 +766,18 @@ function CategoryManagementModal({
     if (!categoryName.trim()) {
       toast.error("Category name is required.");
       return;
+    }
+
+    if (editingCategory) {
+      const hasCategoryChanges =
+        categoryName.trim() !== (editingCategory.name || "").trim() ||
+        categoryDescription.trim() !== (editingCategory.description || "").trim() ||
+        Boolean(categoryIsActive) !== Boolean(editingCategory.is_active ?? true);
+
+      if (!hasCategoryChanges) {
+        toast("No changes to update.");
+        return;
+      }
     }
 
     const success = await onSave?.({
@@ -842,7 +891,7 @@ function CategoryManagementModal({
                           {category.name}
                         </p>
 
-                        <p className="mt-1 text-xs text-ink/50 dark:text-paper/50">
+                        <p className="mt-1 break-words text-xs text-ink/50 dark:text-paper/50">
                           {category.description || "No description"}
                         </p>
 
@@ -861,10 +910,11 @@ function CategoryManagementModal({
                           variant="outline"
                           size="sm"
                           className="hover:border-red-400/40 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
+                          disabled={deletingCategoryId === category.category_id}
                           onClick={() => onDelete?.(category)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
-                          Delete
+                          {deletingCategoryId === category.category_id ? "Deleting..." : "Delete"}
                         </Button>
 
                         <Button
@@ -896,7 +946,7 @@ function CategoryManagementModal({
 
                     <input
                       className={inputClass}
-                      maxLength={80}
+                      maxLength={50}
                       value={categoryName}
                       onChange={(e) => setCategoryName(e.target.value)}
                       placeholder="Enter category name"
@@ -971,7 +1021,7 @@ function CategoryManagementModal({
   );
 }
 
-export function ProductsManager({ storeId, backendUrl, token }) {
+export function ProductsManager({ storeId, backendUrl, token, openCategoriesTrigger = 0 }) {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [categoriesLoading, setCategoriesLoading] = useState(false);
@@ -987,7 +1037,16 @@ export function ProductsManager({ storeId, backendUrl, token }) {
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const { subscription, fetchSubscriptionData } = useContext(AuthContext);
   const [deletingProductId, setDeletingProductId] = useState(null);
+  const [deletingCategoryId, setDeletingCategoryId] = useState(null);
+  const [togglingProductId, setTogglingProductId] = useState(null);
   const maxImagesPerProduct = Number(subscription?.maxImagesPerProduct || 3);
+
+  useEffect(() => {
+    if (openCategoriesTrigger > 0) {
+      setCategoryModalOpen(true);
+      fetchManagedCategories();
+    }
+  }, [openCategoriesTrigger]);
 
   useEffect(() => {
     if (!backendUrl || !token || subscription) return;
@@ -1119,6 +1178,7 @@ export function ProductsManager({ storeId, backendUrl, token }) {
       confirmLabel: "Delete",
       onConfirm: async () => {
         try {
+          setDeletingCategoryId(categoryToDelete.category_id);
           const { data } = await axios.delete(
             `${backendUrl}/api/products/${storeId}/categories/${categoryToDelete.category_id}`,
             {
@@ -1152,6 +1212,8 @@ export function ProductsManager({ storeId, backendUrl, token }) {
               error.message ||
               "Failed to delete category.",
           );
+        } finally {
+          setDeletingCategoryId(null);
         }
       },
     });
@@ -1515,6 +1577,7 @@ export function ProductsManager({ storeId, backendUrl, token }) {
     }
 
     try {
+      setTogglingProductId(product.id);
       const response = await axios.put(
         `${backendUrl}/api/products/${storeId}/${product.id}`,
         {
@@ -1548,6 +1611,8 @@ export function ProductsManager({ storeId, backendUrl, token }) {
         error.message ||
         "Failed to update product status."
       );
+    } finally {
+      setTogglingProductId(null);
     }
   };
 
@@ -1558,7 +1623,7 @@ export function ProductsManager({ storeId, backendUrl, token }) {
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[200px] flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/35 dark:text-paper/35" />
-            <input className={`${inputClass} pl-10`} placeholder="Search products…" value={search} onChange={(e) => setSearch(e.target.value)}
+            <input type="search" maxLength={100} className={`${inputClass} pl-10`} placeholder="Search products…" value={search} onChange={(e) => setSearch(e.target.value)}
             />
           </div>
           <select
@@ -1586,15 +1651,6 @@ export function ProductsManager({ storeId, backendUrl, token }) {
             ))}
           </select>
           <Button
-            variant="outline"
-            className="w-full sm:w-auto"
-            onClick={() => { setCategoryModalOpen(true); fetchManagedCategories(); }}
-          >
-            <Tags className="h-4 w-4" />
-            Manage Categories
-          </Button>
-
-          <Button
             className="w-full sm:w-auto"
             onClick={() => {
               setEditingProduct(null); setModalOpen(true);
@@ -1604,13 +1660,37 @@ export function ProductsManager({ storeId, backendUrl, token }) {
             Add Product
           </Button>
         </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-ink/8 pt-2.5 text-xs dark:border-paper/10">
+          <span className="text-ink-light dark:text-paper/55">
+            {loading
+              ? "Loading products..."
+              : filtered.length === products.length
+                ? `${products.length} product${products.length === 1 ? "" : "s"}`
+                : `Showing ${filtered.length} of ${products.length} product${products.length === 1 ? "" : "s"}`}
+          </span>
+          {subscription && (
+            <span className="font-mono text-ink-light dark:text-paper/55">
+              {products.length} / {Number(subscription.effectiveProductLimit ?? subscription.product_limit ?? 10)} used
+            </span>
+          )}
+        </div>
       </Card>
       {loading ? (
-        <Card className="px-6 py-16 text-center">
-          <p className="text-sm text-ink-light dark:text-paper/60">
-            Loading products...
-          </p>
-        </Card>
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <Card key={n} className="overflow-hidden p-4">
+              <Skeleton className="h-36 w-full rounded-xl" />
+              <Skeleton className="mt-4 h-4 w-2/3" />
+              <Skeleton className="mt-2 h-4 w-1/4" />
+              <div className="mt-4 flex gap-2">
+                <Skeleton className="h-8 flex-1 rounded-xl" />
+                <Skeleton className="h-8 flex-1 rounded-xl" />
+                <Skeleton className="h-8 flex-1 rounded-xl" />
+              </div>
+            </Card>
+          ))}
+        </div>
       ) : error ? (
         <Card className="flex flex-col items-center gap-3 px-6 py-16 text-center">
           <p className="text-sm text-red-500">{error}</p>
@@ -1656,7 +1736,7 @@ export function ProductsManager({ storeId, backendUrl, token }) {
               </div>
               <div className="p-5">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-display text-base font-semibold leading-snug text-ink dark:text-paper">
+                  <h3 className="min-w-0 break-words font-display text-base font-semibold leading-snug text-ink dark:text-paper">
                     {product.name}
                   </h3>
                   <span
@@ -1671,7 +1751,7 @@ export function ProductsManager({ storeId, backendUrl, token }) {
                 <p className="mt-1.5 font-mono text-lg font-semibold text-ink dark:text-paper">
                   ₹{product.price.toLocaleString("en-IN")}
                 </p>
-                <span className="mt-2 inline-block rounded-full bg-gold-100 px-2.5 py-0.5 text-[11px] font-semibold text-gold-600 dark:bg-gold-500/10 dark:text-gold-400">
+                <span className="mt-2 inline-block max-w-full truncate rounded-full bg-gold-100 px-2.5 py-0.5 text-[11px] font-semibold text-gold-600 dark:bg-gold-500/10 dark:text-gold-400">
                   {product.category}
                 </span>
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -1684,9 +1764,14 @@ export function ProductsManager({ storeId, backendUrl, token }) {
         ? "border-amber-400/40 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-500/10"
         : "border-teal-400/40 text-teal-600 hover:bg-teal-50 dark:hover:bg-teal-500/10"
     }`}
+    disabled={togglingProductId === product.id}
     onClick={() => handleTogglePublish(product)}
   >
-    {product.status === "Published" ? "Unpublish" : "Publish"}
+    {togglingProductId === product.id
+      ? "Updating..."
+      : product.status === "Published"
+        ? "Unpublish"
+        : "Publish"}
   </Button>
 
   {/* Edit */}
@@ -1731,7 +1816,7 @@ export function ProductsManager({ storeId, backendUrl, token }) {
           }
         }} onSave={editingProduct ? handleUpdate : handleAdd} categories={categories} editProduct={editingProduct} backendUrl={backendUrl} storeId={storeId} token={token} onImagesChanged={() => fetchProducts({ silent: true })} maxImages={maxImagesPerProduct}
       />
-      <CategoryManagementModal open={categoryModalOpen} onOpenChange={setCategoryModalOpen} categories={managedCategories} onDelete={handleSoftDeleteCategory} onSave={handleSaveCategory} saving={categorySaving}
+      <CategoryManagementModal open={categoryModalOpen} onOpenChange={setCategoryModalOpen} categories={managedCategories} onDelete={handleSoftDeleteCategory} onSave={handleSaveCategory} saving={categorySaving} deletingCategoryId={deletingCategoryId}
       />
     </div>
   );

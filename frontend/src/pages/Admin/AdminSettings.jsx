@@ -57,8 +57,6 @@ const STATUS_DESCRIPTIONS = {
   Operational: "All services are running normally.",
   Degraded:
     "Core site is online, but some features (e.g., emails or uploads) may be slower.",
-  "Under Maintenance":
-    "Platform or storefronts are temporarily offline for maintenance.",
 };
 
 export function AdminSettings() {
@@ -69,12 +67,14 @@ export function AdminSettings() {
     supportEmail: "",
     platformStatus: "",
   });
+  const [savedGeneral, setSavedGeneral] = useState(null);
 
   const [platform, setPlatform] = useState({
     allowRegistrations: true,
     allowNewStores: true,
     maintenanceMode: false,
   });
+  const [savedPlatform, setSavedPlatform] = useState(null);
 
   const [account, setAccount] = useState({
     userId: "",
@@ -95,8 +95,14 @@ export function AdminSettings() {
       });
 
       if (data.success && data.data) {
-        if (data.data.general) setGeneral(data.data.general);
-        if (data.data.platform) setPlatform(data.data.platform);
+        if (data.data.general) {
+          setGeneral(data.data.general);
+          setSavedGeneral(data.data.general);
+        }
+        if (data.data.platform) {
+          setPlatform(data.data.platform);
+          setSavedPlatform(data.data.platform);
+        }
         if (data.data.account) setAccount(data.data.account);
       }
     } catch (error) {
@@ -113,6 +119,15 @@ export function AdminSettings() {
   }, [fetchSettings]);
 
   const handleSaveGeneral = async () => {
+    if (
+      savedGeneral &&
+      (general.platformStatus || "Operational") ===
+        (savedGeneral.platformStatus || "Operational")
+    ) {
+      toast("No changes to save in General settings.");
+      return;
+    }
+
     try {
       setSavingSection("general");
       const { data } = await axios.put(
@@ -121,6 +136,7 @@ export function AdminSettings() {
         { headers: { Authorization: `Bearer ${token}` } }
       );
       if (data.success) {
+        setSavedGeneral({ ...general });
         toast.success(data.message || "General settings saved.");
       }
     } catch (error) {
@@ -133,6 +149,16 @@ export function AdminSettings() {
   };
 
   const handleSavePlatform = async () => {
+    if (
+      savedPlatform &&
+      Boolean(platform.allowRegistrations) === Boolean(savedPlatform.allowRegistrations) &&
+      Boolean(platform.allowNewStores) === Boolean(savedPlatform.allowNewStores) &&
+      Boolean(platform.maintenanceMode) === Boolean(savedPlatform.maintenanceMode)
+    ) {
+      toast("No changes to save in Platform controls.");
+      return;
+    }
+
     try {
       setSavingSection("platform");
       const { data } = await axios.put(
@@ -141,6 +167,7 @@ export function AdminSettings() {
         { headers: { Authorization: `Bearer ${token}` } }
       );
       if (data.success) {
+        setSavedPlatform({ ...platform });
         toast.success(data.message || "Platform controls saved.");
       }
     } catch (error) {
@@ -187,7 +214,9 @@ export function AdminSettings() {
           <Field label="Platform Status" className="max-w-sm sm:col-span-2">
             <select
               className={selectClass}
-              value={general.platformStatus}
+              value={
+                general.platformStatus === "Degraded" ? "Degraded" : "Operational"
+              }
               onChange={(e) =>
                 setGeneral((prev) => ({
                   ...prev,
@@ -195,7 +224,7 @@ export function AdminSettings() {
                 }))
               }
             >
-              {["Operational", "Degraded", "Under Maintenance"].map(
+              {["Operational", "Degraded"].map(
                 (status) => (
                   <option key={status} value={status}>
                     {status}

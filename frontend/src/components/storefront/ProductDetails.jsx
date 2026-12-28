@@ -253,7 +253,7 @@ export function ProductDetails({
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className="
-                  inline-block rounded-full bg-gold-100
+                  inline-block max-w-full truncate rounded-full bg-gold-100
                   px-2.5 py-0.5 text-[11px]
                   font-semibold text-gold-600
                   dark:bg-gold-500/10 dark:text-gold-400
@@ -271,7 +271,7 @@ export function ProductDetails({
             <div className="mt-2 flex items-start justify-between gap-3">
               <Dialog.Title
                 className="
-                  font-display text-xl
+                  min-w-0 break-words font-display text-xl
                   font-semibold text-ink
                   dark:text-paper
                 "
@@ -343,7 +343,7 @@ export function ProductDetails({
 
             <p
               className="
-                mt-3 text-sm leading-relaxed
+                mt-3 break-words text-sm leading-relaxed
                 text-ink-light dark:text-paper/65
               "
             >

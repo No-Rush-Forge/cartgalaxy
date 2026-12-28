@@ -4,6 +4,7 @@ import axios from "axios";
 import toast from "react-hot-toast";
 import { ArrowLeft, MapPin, RefreshCw, ShoppingBag } from "lucide-react";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
+import { sanitizeDigits } from "@/utils/inputSanitizers";
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
@@ -199,9 +200,11 @@ const CustomerAddress = () => {
                 <input
                   type="text"
                   inputMode="numeric"
-                  maxLength={12}
+                  maxLength={10}
                   value={deliveryPostalCode}
-                  onChange={(e) => setDeliveryPostalCode(e.target.value)}
+                  onChange={(e) =>
+                    setDeliveryPostalCode(sanitizeDigits(e.target.value, 10))
+                  }
                   placeholder="Enter postal code"
                   className="w-full rounded-xl border border-ink/10 bg-paper px-4 py-3 text-sm text-ink outline-none transition focus:border-teal-500 dark:border-paper/10 dark:bg-night dark:text-paper"
                 />

@@ -49,9 +49,9 @@ export function AdminActivityList({
               <span className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-600 dark:bg-teal-500/10 dark:text-teal-100">
                 <Icon className="h-4 w-4" strokeWidth={2.1} />
               </span>
-              <div className="pt-0.5">
-                <p className="text-sm font-medium text-ink dark:text-paper">{item.title}</p>
-                <p className="text-xs text-ink-light dark:text-paper/55">{item.description}</p>
+              <div className="min-w-0 flex-1 pt-0.5">
+                <p className="break-words text-sm font-medium text-ink dark:text-paper">{item.title}</p>
+                <p className="break-words text-xs text-ink-light dark:text-paper/55">{item.description}</p>
                 <p className="mt-0.5 text-[11px] text-ink-light/80 dark:text-paper/40">{item.time}</p>
               </div>
             </li>

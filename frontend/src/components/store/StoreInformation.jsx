@@ -12,6 +12,7 @@ import {
   Store as StoreIcon,
   Share2,
   Lock,
+  Image as ImageIcon,
 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,7 @@ import {
   getCountryPhoneConfig,
   parsePhoneWithCountryCode,
 } from "@/utils/phoneFormat";
+import { sanitizeDigits, sanitizePhoneInput } from "@/utils/inputSanitizers";
 
 const EMPTY_STORE = {
   logoInitials: "",
@@ -60,9 +62,30 @@ function Field({ label, required, className = "", children }) {
   );
 }
 
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+const INITIAL_SETTINGS = {
+  bannerTitle: "",
+  bannerSubtitle: "",
+  announcementEnabled: false,
+  announcementText: "",
+  about: "",
+  hours: DAYS.reduce((acc, day) => {
+    acc[day] = { open: "09:00", close: "19:00", closed: day === "Sunday" };
+    return acc;
+  }, {}),
+  contact: { whatsapp: "", instagram: "", facebook: "", website: "", youtube: "" },
+};
+
 const StoreInformation = ({
   store,
   storeId,
+  saving = false,
+  initialSettings,
+  savingSettings = false,
+  onSaveSettings,
+  onBannerUploaded,
+  onUnsavedChange,
   storeStatus,
   backendUrl,
   token,
@@ -80,6 +103,189 @@ const StoreInformation = ({
     status: "idle",
     message: "",
   });
+
+  const [settings, setSettings] = useState(INITIAL_SETTINGS);
+  const [pendingLogoFile, setPendingLogoFile] = useState(null);
+  const [pendingBannerFile, setPendingBannerFile] = useState(null);
+  const [bannerImage, setBannerImage] = useState("");
+
+  useEffect(() => {
+    if (storeId) {
+      onUnsavedChange?.(false);
+      if (typeof window !== "undefined") window.__cgUnsavedStoreCreate = false;
+      return;
+    }
+
+    const hasFormText = [
+      form.businessName,
+      form.businessCategory,
+      form.businessPhone,
+      form.businessEmail,
+      form.shortDescription,
+      form.aboutBusiness,
+      form.state,
+      form.city,
+      form.postalCode,
+      form.address,
+      form.customUrl,
+    ].some((v) => String(v || "").trim().length > 0);
+
+    const hasSettingsText =
+      Boolean(settings.announcementEnabled) ||
+      [
+        settings.bannerTitle,
+        settings.bannerSubtitle,
+        settings.announcementText,
+        settings.contact?.whatsapp,
+        settings.contact?.instagram,
+        settings.contact?.facebook,
+        settings.contact?.website,
+        settings.contact?.youtube,
+      ].some((v) => String(v || "").trim().length > 0);
+
+    const hasUnsaved = Boolean(
+      hasFormText || hasSettingsText || pendingLogoFile || pendingBannerFile
+    );
+
+    onUnsavedChange?.(hasUnsaved);
+    if (typeof window !== "undefined") window.__cgUnsavedStoreCreate = hasUnsaved;
+  }, [
+    storeId,
+    form,
+    settings,
+    pendingLogoFile,
+    pendingBannerFile,
+    onUnsavedChange,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== "undefined") window.__cgUnsavedStoreCreate = false;
+    };
+  }, []);
+  const [bannerUploading, setBannerUploading] = useState(false);
+  const [bannerHelpOpen, setBannerHelpOpen] = useState(false);
+  const [bannerValidationError, setBannerValidationError] = useState("");
+  const [announcementUpdating, setAnnouncementUpdating] = useState(false);
+  const bannerInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!initialSettings) return;
+    setSettings((prev) => ({
+      ...prev,
+      bannerTitle: initialSettings.banner_title ?? "",
+      bannerSubtitle: initialSettings.banner_subtitle ?? "",
+      announcementEnabled: Boolean(initialSettings.announcement_enabled),
+      announcementText: initialSettings.announcement_text ?? "",
+      about: initialSettings.about ?? "",
+      hours: initialSettings.opening_hours && typeof initialSettings.opening_hours === "object"
+        ? { ...INITIAL_SETTINGS.hours, ...initialSettings.opening_hours }
+        : prev.hours,
+      contact: initialSettings.contact_links && typeof initialSettings.contact_links === "object"
+        ? { ...INITIAL_SETTINGS.contact, ...initialSettings.contact_links }
+        : prev.contact,
+    }));
+    setBannerImage(initialSettings.banner_image_url || "");
+  }, [initialSettings]);
+
+  const setSetting = (key, value) =>
+    setSettings((prev) => ({ ...prev, [key]: value }));
+
+  const setNestedSetting = (section, key, value) =>
+    setSettings((prev) => ({
+      ...prev,
+      [section]: { ...prev[section], [key]: value },
+    }));
+
+  const updateHour = (day, field, value) =>
+    setSettings((prev) => ({
+      ...prev,
+      hours: {
+        ...prev.hours,
+        [day]: { ...prev.hours[day], [field]: value },
+      },
+    }));
+
+  const handleBannerUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBannerValidationError("");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setBannerValidationError("Only JPG, PNG, or WEBP images are allowed.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setBannerValidationError("Banner image must be 2 MB or smaller.");
+      return;
+    }
+    if (!storeId) {
+      setPendingBannerFile(file);
+      setBannerImage(URL.createObjectURL(file));
+      toast.success("Banner selected. It will be uploaded when you create your store.");
+      if (bannerInputRef.current) bannerInputRef.current.value = "";
+      return;
+    }
+    try {
+      setBannerUploading(true);
+      const fd = new FormData();
+      fd.append("file", file);
+      const { data } = await axios.post(
+        `${backendUrl}/api/upload/stores/${storeId}/banner`,
+        fd,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (data.success) {
+        const uploadedUrl = data.data?.url || "";
+        setBannerImage(uploadedUrl);
+        onBannerUploaded?.(uploadedUrl);
+        toast.success("Banner uploaded successfully.");
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to upload banner.");
+    } finally {
+      setBannerUploading(false);
+      if (bannerInputRef.current) bannerInputRef.current.value = "";
+    }
+  };
+
+  const buildSettingsPayload = (overrides = {}) => ({
+    status: initialSettings?.status || "Draft",
+    isOpen: initialSettings?.is_open ?? true,
+    deliveryAvailable: initialSettings?.delivery_enabled ?? true,
+    pickupAvailable: initialSettings?.pickup_enabled ?? true,
+    deliveryCharge: String(initialSettings?.delivery_charge ?? "0"),
+    freeDeliveryThreshold:
+      initialSettings?.free_delivery_threshold !== null &&
+      initialSettings?.free_delivery_threshold !== undefined
+        ? String(initialSettings.free_delivery_threshold)
+        : "",
+    deliveryNotes: initialSettings?.delivery_notes ?? "",
+    currency: initialSettings?.currency || "INR",
+    paymentMethods: {
+      cash: Boolean(initialSettings?.payment_methods?.cash ?? true),
+      upi: Boolean(initialSettings?.payment_methods?.upi ?? true),
+      bankTransfer: Boolean(initialSettings?.payment_methods?.bankTransfer ?? false),
+      cod: Boolean(initialSettings?.payment_methods?.cod ?? false),
+    },
+    seoTitle: initialSettings?.seo_title ?? "",
+    seoDescription: initialSettings?.seo_description ?? "",
+    ...settings,
+    ...overrides,
+  });
+
+  const handleAnnouncementToggle = async (nextVal) => {
+    setSetting("announcementEnabled", nextVal);
+    if (!storeId) return;
+    setAnnouncementUpdating(true);
+    try {
+      await onSaveSettings?.(
+        buildSettingsPayload({ announcementEnabled: nextVal }),
+        nextVal ? "Announcement strip enabled." : "Announcement strip disabled."
+      );
+    } finally {
+      setAnnouncementUpdating(false);
+    }
+  };
 
   const {
     setStoreLogoUrl,
@@ -175,12 +381,6 @@ const StoreInformation = ({
 
     if (!file) return;
 
-    if (!storeId) {
-      toast.error("Please save your store information first.");
-      event.target.value = "";
-      return;
-    }
-
     const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
     if (!allowedTypes.includes(file.type)) {
@@ -202,6 +402,14 @@ const StoreInformation = ({
     }
 
     setLogoValidationError("");
+
+    if (!storeId) {
+      setPendingLogoFile(file);
+      setLogoPreview(URL.createObjectURL(file));
+      toast.success("Logo selected. It will be uploaded when you create your store.");
+      event.target.value = "";
+      return;
+    }
 
     try {
       setLogoUploading(true);
@@ -269,6 +477,30 @@ const StoreInformation = ({
       setSlugAvailability({
         status: "idle",
         message: "",
+      });
+      return;
+    }
+
+    if (slug.length < 3) {
+      setSlugAvailability({
+        status: "error",
+        message: "Store URL must be at least 3 characters.",
+      });
+      return;
+    }
+
+    if (slug.length > 30) {
+      setSlugAvailability({
+        status: "error",
+        message: "Store URL must be 30 characters or fewer.",
+      });
+      return;
+    }
+
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+      setSlugAvailability({
+        status: "error",
+        message: "Use only lowercase letters, numbers, and hyphens (no spaces).",
       });
       return;
     }
@@ -554,7 +786,7 @@ const StoreInformation = ({
             <Field label="Business Name" required>
               <input
                 className={inputClass}
-                maxLength={120}
+                maxLength={80}
                 value={form.businessName}
                 onChange={update("businessName")}
                 placeholder="e.g. Meera's Home Store"
@@ -563,7 +795,7 @@ const StoreInformation = ({
             <Field label="Business Category">
               <input
                 className={inputClass}
-                maxLength={80}
+                maxLength={50}
                 value={form.businessCategory}
                 onChange={update("businessCategory")}
                 placeholder="e.g. Home Decor"
@@ -608,7 +840,8 @@ const StoreInformation = ({
                     <input
                       type="tel"
                       inputMode="numeric"
-                      className={inputClass}
+                      maxLength={20}
+                      className={`${inputClass} min-w-0 flex-1`}
                       value={localValue}
                       onChange={(e) => {
                         const combined = combinePhoneWithCountryCode(
@@ -667,51 +900,6 @@ const StoreInformation = ({
               placeholder="Tell customers about your business…"
             />
           </Field>
-
-          <div className="flex flex-wrap gap-3 pt-1">
-            <Button
-              type="button"
-              onClick={() => {
-                if (!form.businessName?.trim()) {
-                  toast.error("Business name is required.");
-                  return;
-                }
-
-                const currentSlug = String(form.customUrl || "").trim().toLowerCase();
-                if (!currentSlug) {
-                  toast.error("Custom Store URL is required.");
-                  return;
-                }
-                const savedSlug = String(store?.customUrl || "").trim().toLowerCase();
-                const isSavedUnchanged = Boolean(storeId && currentSlug && currentSlug === savedSlug);
-
-                if (!isSavedUnchanged && slugAvailability.status !== "available") {
-                  toast.error(
-                    slugAvailability.status === "taken"
-                      ? "This Store URL is already taken. Please choose another."
-                      : "Please wait until your Store URL availability is confirmed."
-                  );
-                  return;
-                }
-
-                onSave?.(form);
-              }}
-              disabled={
-                !(
-                  slugAvailability.status === "available" ||
-                  (Boolean(storeId) &&
-                    Boolean(String(form.customUrl || "").trim()) &&
-                    String(form.customUrl || "").trim().toLowerCase() ===
-                      String(store?.customUrl || "").trim().toLowerCase())
-                )
-              }
-            >
-              Save Basic Info
-            </Button>
-            <Button type="button" variant="outline" onClick={onCancel}>
-              Cancel
-            </Button>
-          </div>
         </CardContent>
       </Card>
 
@@ -722,18 +910,6 @@ const StoreInformation = ({
           <CardDescription>Address is optional — add it if customers may visit or need it for delivery.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-5 sm:grid-cols-2">
-          <Field label="Country">
-            <input className={inputClass} maxLength={100} value={form.country} onChange={update("country")} placeholder="Country" />
-          </Field>
-          <Field label="State">
-            <input className={inputClass} maxLength={100} value={form.state} onChange={update("state")} placeholder="State" />
-          </Field>
-          <Field label="City">
-            <input className={inputClass} maxLength={100} value={form.city} onChange={update("city")} placeholder="City" />
-          </Field>
-          <Field label="Postal Code">
-            <input className={inputClass} inputMode="numeric" maxLength={12} value={form.postalCode} onChange={update("postalCode")} placeholder="Postal code" />
-          </Field>
           <Field label="Address" className="sm:col-span-2">
             <input
               className={inputClass}
@@ -743,6 +919,337 @@ const StoreInformation = ({
               placeholder="Street, area, landmark (optional)"
             />
           </Field>
+          <Field label="City">
+            <input className={inputClass} maxLength={60} value={form.city} onChange={update("city")} placeholder="City" />
+          </Field>
+          <Field label="State">
+            <input className={inputClass} maxLength={60} value={form.state} onChange={update("state")} placeholder="State" />
+          </Field>
+          <Field label="Postal Code">
+            <input
+              type="text"
+              className={inputClass}
+              inputMode="numeric"
+              maxLength={10}
+              value={form.postalCode}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  postalCode: sanitizeDigits(e.target.value, 10),
+                }))
+              }
+              placeholder="Postal code"
+            />
+          </Field>
+          <Field label="Country">
+            <input className={inputClass} maxLength={60} value={form.country} onChange={update("country")} placeholder="Country" />
+          </Field>
+
+          {Boolean(storeId) && (
+          <div className="flex justify-end pt-2 sm:col-span-2">
+            <Button
+              type="button"
+              onClick={() => {
+                const hasBasicOrAddressChanges =
+                  (form.businessName || "").trim() !== (store?.businessName || "").trim() ||
+                  (form.businessCategory || "").trim() !== (store?.businessCategory || "").trim() ||
+                  (form.businessPhone || "").trim() !== (store?.businessPhone || "").trim() ||
+                  (form.businessEmail || "").trim() !== (store?.businessEmail || "").trim() ||
+                  (form.shortDescription || "").trim() !== (store?.shortDescription || "").trim() ||
+                  (form.aboutBusiness || "").trim() !== (store?.aboutBusiness || "").trim() ||
+                  (form.country || "").trim() !== (store?.country || "").trim() ||
+                  (form.state || "").trim() !== (store?.state || "").trim() ||
+                  (form.city || "").trim() !== (store?.city || "").trim() ||
+                  (form.postalCode || "").trim() !== (store?.postalCode || "").trim() ||
+                  (form.address || "").trim() !== (store?.address || "").trim();
+
+                if (!hasBasicOrAddressChanges) {
+                  toast("No changes to save in Basic Information or Address.");
+                  return;
+                }
+
+                if (!form.businessName?.trim()) {
+                  toast.error("Business name is required.");
+                  return;
+                }
+                const currentSlug = String(form.customUrl || "").trim().toLowerCase();
+                if (!currentSlug) {
+                  toast.error("Custom Store URL is required.");
+                  return;
+                }
+                const savedSlug = String(store?.customUrl || "").trim().toLowerCase();
+                const isSavedUnchanged = Boolean(storeId && currentSlug && currentSlug === savedSlug);
+                if (!isSavedUnchanged && slugAvailability.status !== "available") {
+                  toast.error(
+                    slugAvailability.status === "taken"
+                      ? "This Store URL is already taken. Please choose another."
+                      : "Please wait until your Store URL availability is confirmed."
+                  );
+                  return;
+                }
+                onSave?.(form);
+              }}
+              disabled={saving}
+            >
+              {saving ? "Saving..." : "Save Basic Info & Address"}
+            </Button>
+          </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Hero Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Hero Section</CardTitle>
+          <CardDescription>The banner shown at the top of your public store.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="Banner Title">
+              <input
+                className={inputClass}
+                maxLength={80}
+                value={settings.bannerTitle}
+                onChange={(e) => setSetting("bannerTitle", e.target.value)}
+              />
+            </Field>
+            <Field label="Banner Subtitle">
+              <input
+                className={inputClass}
+                maxLength={150}
+                value={settings.bannerSubtitle}
+                onChange={(e) => setSetting("bannerSubtitle", e.target.value)}
+              />
+            </Field>
+          </div>
+          <Field label="Banner Image">
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex h-16 w-28 items-center justify-center overflow-hidden rounded-xl border border-ink/10 bg-ink/[0.03] text-ink/30 dark:border-paper/15 dark:bg-paper/[0.03] dark:text-paper/30">
+                {bannerImage ? (
+                  <img
+                    src={bannerImage}
+                    alt="Store banner preview"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <ImageIcon className="h-6 w-6" strokeWidth={1.5} />
+                )}
+              </div>
+              <input
+                ref={bannerInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={handleBannerUpload}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={bannerUploading}
+                onClick={() => bannerInputRef.current?.click()}
+              >
+                {bannerUploading ? "Uploading..." : "Upload Banner"}
+              </Button>
+            </div>
+            <ImageUploadHelp
+              preset="banner"
+              open={bannerHelpOpen}
+              onOpenChange={setBannerHelpOpen}
+              validationError={bannerValidationError}
+              onClearError={() => setBannerValidationError("")}
+              className="mt-2.5"
+            />
+          </Field>
+          <div className="space-y-3 border-t border-ink/8 pt-4 dark:border-paper/10">
+            <Toggle
+              checked={settings.announcementEnabled}
+              onChange={handleAnnouncementToggle}
+              loading={announcementUpdating}
+              disabled={announcementUpdating}
+              label="Show Announcement Strip on Storefront"
+              description={
+                announcementUpdating
+                  ? "Updating announcement settings..."
+                  : undefined
+              }
+            />
+            {settings.announcementEnabled && (
+              <Field label="Announcement Text (Max 160 characters)">
+                <input
+                  className={inputClass}
+                  maxLength={160}
+                  value={settings.announcementText}
+                  onChange={(e) => setSetting("announcementText", e.target.value)}
+                  placeholder="e.g. Free delivery on orders above ₹499 | Same-day dispatch"
+                />
+              </Field>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Contact Links */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Contact Links</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="WhatsApp Number">
+              <input
+                type="tel"
+                inputMode="tel"
+                maxLength={20}
+                className={inputClass}
+                value={settings.contact.whatsapp}
+                onChange={(e) =>
+                  setNestedSetting(
+                    "contact",
+                    "whatsapp",
+                    sanitizePhoneInput(e.target.value, 20)
+                  )
+                }
+                placeholder="+91 00000 00000"
+              />
+            </Field>
+            <Field label="Instagram">
+              <input
+                className={inputClass}
+                maxLength={200}
+                value={settings.contact.instagram}
+                onChange={(e) => setNestedSetting("contact", "instagram", e.target.value)}
+                placeholder="instagram.com/yourstore"
+              />
+            </Field>
+            <Field label="Facebook">
+              <input
+                className={inputClass}
+                maxLength={200}
+                value={settings.contact.facebook}
+                onChange={(e) => setNestedSetting("contact", "facebook", e.target.value)}
+                placeholder="facebook.com/yourstore"
+              />
+            </Field>
+            <Field label="Website">
+              <input
+                type="url"
+                inputMode="url"
+                maxLength={255}
+                className={inputClass}
+                value={settings.contact.website}
+                onChange={(e) => setNestedSetting("contact", "website", e.target.value)}
+                placeholder="www.yourstore.com"
+              />
+            </Field>
+            <Field label="YouTube">
+              <input
+                className={inputClass}
+                maxLength={200}
+                value={settings.contact.youtube}
+                onChange={(e) => setNestedSetting("contact", "youtube", e.target.value)}
+                placeholder="youtube.com/@yourstore"
+              />
+            </Field>
+          </div>
+          {Boolean(storeId) && (
+          <div className="mt-5 flex justify-end">
+            <Button
+              type="button"
+              disabled={savingSettings || !storeId}
+              onClick={() => {
+                const savedContact = initialSettings?.contact_links || {};
+                const hasHeroOrContactChanges =
+                  (settings.bannerTitle || "") !== (initialSettings?.banner_title ?? "") ||
+                  (settings.bannerSubtitle || "") !== (initialSettings?.banner_subtitle ?? "") ||
+                  Boolean(settings.announcementEnabled) !== Boolean(initialSettings?.announcement_enabled) ||
+                  (settings.announcementText || "") !== (initialSettings?.announcement_text ?? "") ||
+                  (settings.contact?.whatsapp || "") !== (savedContact.whatsapp ?? "") ||
+                  (settings.contact?.instagram || "") !== (savedContact.instagram ?? "") ||
+                  (settings.contact?.facebook || "") !== (savedContact.facebook ?? "") ||
+                  (settings.contact?.website || "") !== (savedContact.website ?? "") ||
+                  (settings.contact?.youtube || "") !== (savedContact.youtube ?? "");
+
+                if (!hasHeroOrContactChanges) {
+                  toast("No changes to save in Hero or Contact Links.");
+                  return;
+                }
+
+                onSaveSettings?.(buildSettingsPayload());
+              }}
+            >
+              {savingSettings ? "Saving..." : "Save Hero & Contact"}
+            </Button>
+          </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Business Hours */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Business Hours</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {DAYS.map((day) => {
+            const h = settings.hours[day];
+            return (
+              <div
+                key={day}
+                className="flex flex-wrap items-center gap-3 rounded-xl border border-ink/8 px-4 py-3 dark:border-paper/10"
+              >
+                <span className="w-24 shrink-0 text-sm font-medium text-ink dark:text-paper">{day}</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="time"
+                    disabled={h.closed}
+                    value={h.open}
+                    onChange={(e) => updateHour(day, "open", e.target.value)}
+                    className={`${inputClass} w-auto disabled:opacity-40`}
+                  />
+                  <span className="text-xs text-ink/40 dark:text-paper/40">to</span>
+                  <input
+                    type="time"
+                    disabled={h.closed}
+                    value={h.close}
+                    onChange={(e) => updateHour(day, "close", e.target.value)}
+                    className={`${inputClass} w-auto disabled:opacity-40`}
+                  />
+                </div>
+                <label className="ml-auto flex items-center gap-2 text-xs text-ink/60 dark:text-paper/60">
+                  <input
+                    type="checkbox"
+                    checked={h.closed}
+                    onChange={(e) => updateHour(day, "closed", e.target.checked)}
+                    className="h-4 w-4 rounded border-ink/20 text-teal-500 focus:ring-teal-500 dark:border-paper/25"
+                  />
+                  Closed
+                </label>
+              </div>
+            );
+          })}
+          {Boolean(storeId) && (
+          <div className="mt-5 flex justify-end">
+            <Button
+              type="button"
+              disabled={savingSettings || !storeId}
+              onClick={() => {
+                const savedHours = {
+                  ...INITIAL_SETTINGS.hours,
+                  ...(initialSettings?.opening_hours || {}),
+                };
+                if (JSON.stringify(settings.hours) === JSON.stringify(savedHours)) {
+                  toast("No changes to save in Business Hours.");
+                  return;
+                }
+                onSaveSettings?.(buildSettingsPayload());
+              }}
+            >
+              {savingSettings ? "Saving..." : "Save Business Hours"}
+            </Button>
+          </div>
+          )}
         </CardContent>
       </Card>
 
@@ -756,7 +1263,8 @@ const StoreInformation = ({
           <Field label="Custom Store URL" required>
             <input
               className={inputClass}
-              maxLength={80}
+              minLength={3}
+              maxLength={30}
               value={form.customUrl}
               onChange={update("customUrl")}
               placeholder="abc-fashion"
@@ -784,7 +1292,8 @@ const StoreInformation = ({
             {previewStoreUrl || "Enter a custom store URL to preview your link."}
           </p>
 
-          <div className="flex flex-wrap gap-3 pt-2">
+          {Boolean(storeId) ? (
+          <div className="flex justify-end pt-2">
             <Button
               type="button"
               onClick={() => {
@@ -801,7 +1310,12 @@ const StoreInformation = ({
                 const savedSlug = String(store?.customUrl || "").trim().toLowerCase();
                 const isSavedUnchanged = Boolean(storeId && currentSlug && currentSlug === savedSlug);
 
-                if (!isSavedUnchanged && slugAvailability.status !== "available") {
+                if (isSavedUnchanged) {
+                  toast("No changes to save in Store URL.");
+                  return;
+                }
+
+                if (slugAvailability.status !== "available") {
                   toast.error(
                     slugAvailability.status === "taken"
                       ? "This Store URL is already taken. Please choose another."
@@ -812,70 +1326,46 @@ const StoreInformation = ({
 
                 onSave?.(form);
               }}
-              disabled={
-                !(
-                  slugAvailability.status === "available" ||
-                  (Boolean(storeId) &&
-                    Boolean(String(form.customUrl || "").trim()) &&
-                    String(form.customUrl || "").trim().toLowerCase() ===
-                      String(store?.customUrl || "").trim().toLowerCase())
-                )
-              }
+              disabled={saving}
             >
-              Save Store URL
-            </Button>
-            <Button type="button" variant="outline" onClick={onCancel}>
-              Cancel
+              {saving ? "Saving..." : "Save Store URL"}
             </Button>
           </div>
-        </CardContent>
-      </Card>
-
-      {/* Notifications */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Notifications</CardTitle>
-          <CardDescription>
-            Receive instant real-time alerts on your device when new orders arrive.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {hasPushAccess ? (
-            <Toggle
-              checked={pushNotifications}
-              onChange={handleTogglePush}
-              loading={pushBusy}
-              disabled={pushBusy}
-              label="Push Notifications"
-              description={
-                pushBusy
-                  ? "Updating notification settings..."
-                  : "Real-time alerts on your device for new orders and subscription updates."
-              }
-            />
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ink/10 bg-ink/[0.02] p-4 dark:border-paper/10 dark:bg-paper/[0.02]">
-              <div className="flex items-start gap-3">
-                <Lock className="mt-0.5 h-4.5 w-4.5 shrink-0 text-teal-500" />
-                <div>
-                  <p className="text-sm font-semibold text-ink dark:text-paper">
-                    Push Notifications (Paid Plan Feature)
-                  </p>
-                  <p className="mt-0.5 text-xs text-ink-light dark:text-paper/60">
-                    Upgrade to any Paid Plan to receive instant real-time push
-                    alerts on your device for new orders.
-                  </p>
-                </div>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => navigate("/subscription")}
-              >
-                View Plans
-              </Button>
-            </div>
+          <div className="flex justify-end pt-2">
+            <Button
+              type="button"
+              onClick={() => {
+                if (!form.businessName?.trim()) {
+                  toast.error("Business name is required.");
+                  return;
+                }
+
+                const currentSlug = String(form.customUrl || "").trim().toLowerCase();
+                if (!currentSlug) {
+                  toast.error("Custom Store URL is required.");
+                  return;
+                }
+
+                if (slugAvailability.status !== "available") {
+                  toast.error(
+                    slugAvailability.status === "taken"
+                      ? "This Store URL is already taken. Please choose another."
+                      : "Please wait until your Store URL availability is confirmed."
+                  );
+                  return;
+                }
+
+                onSave?.(form, buildSettingsPayload(), {
+                  logoFile: pendingLogoFile,
+                  bannerFile: pendingBannerFile,
+                });
+              }}
+              disabled={saving || slugAvailability.status !== "available"}
+            >
+              {saving ? "Creating Store..." : "Create Store"}
+            </Button>
+          </div>
           )}
         </CardContent>
       </Card>

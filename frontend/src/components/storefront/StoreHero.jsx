@@ -33,7 +33,7 @@ export function StoreHero({
           )}
 
           <h1
-            className={`mt-5 text-balance font-display text-3xl font-semibold tracking-tight sm:text-4xl ${
+            className={`mt-5 w-full break-words text-balance font-display text-3xl font-semibold tracking-tight sm:text-4xl ${
               bannerImage
                 ? "text-white"
                 : "text-ink dark:text-paper"
@@ -43,7 +43,7 @@ export function StoreHero({
           </h1>
 
           <p
-            className={`mt-3 max-w-md text-balance ${
+            className={`mt-3 w-full max-w-md break-words text-balance ${
               bannerImage
                 ? "text-white/90"
                 : "text-ink-light dark:text-paper/70"

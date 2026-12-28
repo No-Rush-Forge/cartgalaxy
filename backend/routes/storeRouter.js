@@ -40,6 +40,8 @@ router.post("/", authMiddleware, storeController.createStore);
 
 router.put("/:storeId", authMiddleware, storeController.updateStore);
 
+router.delete("/:storeId", authMiddleware, storeController.deleteStore);
+
 // Combined public storefront (store + products + categories)
 router.get("/:businessName/storefront", storeController.getPublicStorefront);
 

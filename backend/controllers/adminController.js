@@ -56,7 +56,11 @@ const getAdminUsers = async (req, res) => {
     const whereClause =
       conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-    const [result, metaResult] = await Promise.all([
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 10));
+    const offset = (page - 1) * limit;
+
+    const [result, countResult, metaResult] = await Promise.all([
       pool.query(
         `
         SELECT
@@ -77,7 +81,12 @@ const getAdminUsers = async (req, res) => {
         FROM users u
         ${whereClause}
         ORDER BY u.created_at DESC
+        LIMIT $${values.length + 1} OFFSET $${values.length + 2}
         `,
+        [...values, limit, offset]
+      ),
+      pool.query(
+        `SELECT COUNT(*)::INTEGER AS total FROM users u ${whereClause}`,
         values
       ),
       pool.query(`
@@ -97,10 +106,19 @@ const getAdminUsers = async (req, res) => {
       `),
     ]);
 
+    const total = countResult.rows[0]?.total || 0;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+
     return res.status(200).json({
       success: true,
       message: "Users retrieved successfully.",
       data: result.rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+      },
       filters: {
         categories: metaResult.rows[0]?.categories || [],
         roles: metaResult.rows[0]?.roles || ["user", "admin"],
@@ -600,7 +618,11 @@ const getAdminStores = async (req, res) => {
     const whereClause =
       conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-    const [result, metaResult] = await Promise.all([
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 10));
+    const offset = (page - 1) * limit;
+
+    const [result, countResult, metaResult] = await Promise.all([
       pool.query(
         `
         SELECT
@@ -625,7 +647,12 @@ const getAdminStores = async (req, res) => {
         LEFT JOIN users u ON u.user_id = s.owner_user_id
         ${whereClause}
         ORDER BY s.created_at DESC
+        LIMIT $${values.length + 1} OFFSET $${values.length + 2}
         `,
+        [...values, limit, offset]
+      ),
+      pool.query(
+        `SELECT COUNT(*)::INTEGER AS total FROM stores s LEFT JOIN users u ON u.user_id = s.owner_user_id ${whereClause}`,
         values
       ),
       pool.query(`
@@ -645,10 +672,19 @@ const getAdminStores = async (req, res) => {
       `),
     ]);
 
+    const total = countResult.rows[0]?.total || 0;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+
     return res.status(200).json({
       success: true,
       message: "Stores retrieved successfully.",
       data: result.rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+      },
       filters: {
         statuses: metaResult.rows[0]?.statuses || ["Published", "Draft", "Suspended"],
         categories: metaResult.rows[0]?.categories || [],
@@ -1136,8 +1172,26 @@ const getAdminSubscriptions = async (req, res) => {
   try {
     await ensureSubscriptionTables();
     const statusFilter = String(req.query.status || "all").trim();
+    const planTypeFilter = String(req.query.planType || "all").trim();
+    const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 10));
+    const reqPage = Math.max(1, Number.parseInt(req.query.reqPage, 10) || 1);
+    const subPage = Math.max(1, Number.parseInt(req.query.subPage, 10) || 1);
+    const reqOffset = (reqPage - 1) * limit;
+    const subOffset = (subPage - 1) * limit;
 
-    const [requestsRes, subsRes, statsRes] = await Promise.all([
+    const subConditions = [
+      `(s.plan_id = 'free-forever' OR s.expires_at IS NULL OR s.expires_at > NOW())`,
+    ];
+    if (planTypeFilter === "paid") {
+      subConditions.push(`s.amount_inr > 0`);
+    } else if (planTypeFilter === "trial") {
+      subConditions.push(`s.plan_id = 'free-trial'`);
+    } else if (planTypeFilter === "free_forever") {
+      subConditions.push(`s.plan_id = 'free-forever'`);
+    }
+    const subWhereClause = `WHERE ${subConditions.join(" AND ")}`;
+
+    const [requestsRes, reqCountRes, subsRes, subCountRes, statsRes] = await Promise.all([
       pool.query(
         `SELECT
            r.*,
@@ -1150,7 +1204,14 @@ const getAdminSubscriptions = async (req, res) => {
          ORDER BY
            CASE WHEN r.status = 'pending_verification' THEN 0 ELSE 1 END,
            r.created_at DESC
-         LIMIT 100`,
+         LIMIT $2 OFFSET $3`,
+        [statusFilter, limit, reqOffset]
+      ),
+      pool.query(
+        `SELECT COUNT(*)::INTEGER AS total
+         FROM subscription_payment_requests r
+         WHERE ($1 = 'all' OR r.status = $1)
+           AND r.status <> 'expired'`,
         [statusFilter]
       ),
       pool.query(
@@ -1160,8 +1221,15 @@ const getAdminSubscriptions = async (req, res) => {
            u.email AS owner_email
          FROM user_subscriptions s
          LEFT JOIN users u ON u.user_id::text = s.user_id
+         ${subWhereClause}
          ORDER BY s.updated_at DESC
-         LIMIT 100`
+         LIMIT $1 OFFSET $2`,
+        [limit, subOffset]
+      ),
+      pool.query(
+        `SELECT COUNT(*)::INTEGER AS total
+         FROM user_subscriptions s
+         ${subWhereClause}`
       ),
       pool.query(`
         SELECT
@@ -1173,11 +1241,26 @@ const getAdminSubscriptions = async (req, res) => {
       `),
     ]);
 
+    const reqTotal = reqCountRes.rows[0]?.total || 0;
+    const subTotal = subCountRes.rows[0]?.total || 0;
+
     return res.status(200).json({
       success: true,
       data: {
         requests: requestsRes.rows,
         subscriptions: subsRes.rows,
+        requestsPagination: {
+          page: reqPage,
+          limit,
+          total: reqTotal,
+          totalPages: Math.max(1, Math.ceil(reqTotal / limit)),
+        },
+        subscriptionsPagination: {
+          page: subPage,
+          limit,
+          total: subTotal,
+          totalPages: Math.max(1, Math.ceil(subTotal / limit)),
+        },
         stats: statsRes.rows[0] || {
           active_paid: 0,
           trial_users: 0,
@@ -1436,57 +1519,80 @@ const deleteAdminSubscriptionPlan = async (req, res) => {
 const getExpiringSubscriptions = async (req, res) => {
   try {
     await ensureSubscriptionTables();
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 10));
+    const offset = (page - 1) * limit;
 
-    const result = await pool.query(
-      `SELECT
-         s.subscription_id,
-         s.user_id,
-         s.plan_id,
-         s.plan_name,
-         s.amount_inr,
-         s.product_limit,
-         s.status,
-         s.expires_at,
-         CEIL(EXTRACT(EPOCH FROM (s.expires_at - NOW())) / 86400.0)::INTEGER AS days_remaining,
-         u.full_name AS owner_name,
-         u.email AS owner_email,
-         u.phone AS owner_phone,
-         st.business_name AS store_name,
-         st.phone AS store_phone,
-         COALESCE(
-           (
-             SELECT json_agg(
-               json_build_object(
-                 'milestone_days', r.milestone_days,
-                 'sent_at', r.sent_at
+    const [result, countResult] = await Promise.all([
+      pool.query(
+        `SELECT
+           s.subscription_id,
+           s.user_id,
+           s.plan_id,
+           s.plan_name,
+           s.amount_inr,
+           s.product_limit,
+           s.status,
+           s.expires_at,
+           CEIL(EXTRACT(EPOCH FROM (s.expires_at - NOW())) / 86400.0)::INTEGER AS days_remaining,
+           u.full_name AS owner_name,
+           u.email AS owner_email,
+           u.phone AS owner_phone,
+           st.business_name AS store_name,
+           st.phone AS store_phone,
+           COALESCE(
+             (
+               SELECT json_agg(
+                 json_build_object(
+                   'milestone_days', r.milestone_days,
+                   'sent_at', r.sent_at
+                 )
+                 ORDER BY r.milestone_days DESC
                )
-               ORDER BY r.milestone_days DESC
-             )
-             FROM subscription_expiry_reminders r
-             WHERE r.user_id = s.user_id
-               AND date_trunc('second', r.subscription_expires_at) = date_trunc('second', s.expires_at)
-           ),
-           '[]'::json
-         ) AS sent_reminders
-       FROM user_subscriptions s
-       LEFT JOIN users u ON u.user_id::text = s.user_id
-       LEFT JOIN LATERAL (
-         SELECT business_name, phone
-         FROM stores
-         WHERE owner_user_id::text = s.user_id
-         ORDER BY created_at ASC
-         LIMIT 1
-       ) st ON TRUE
-       WHERE s.plan_id <> 'free-forever'
-         AND s.expires_at IS NOT NULL
-         AND s.expires_at <= NOW() + INTERVAL '15 days'
-         AND s.expires_at >= NOW() - INTERVAL '7 days'
-       ORDER BY s.expires_at ASC`
-    );
+               FROM subscription_expiry_reminders r
+               WHERE r.user_id = s.user_id
+                 AND date_trunc('second', r.subscription_expires_at) = date_trunc('second', s.expires_at)
+             ),
+             '[]'::json
+           ) AS sent_reminders
+         FROM user_subscriptions s
+         LEFT JOIN users u ON u.user_id::text = s.user_id
+         LEFT JOIN LATERAL (
+           SELECT business_name, phone
+           FROM stores
+           WHERE owner_user_id::text = s.user_id
+           ORDER BY created_at ASC
+           LIMIT 1
+         ) st ON TRUE
+         WHERE s.plan_id <> 'free-forever'
+           AND s.expires_at IS NOT NULL
+           AND s.expires_at <= NOW() + INTERVAL '15 days'
+           AND s.expires_at >= NOW() - INTERVAL '7 days'
+         ORDER BY s.expires_at ASC
+         LIMIT $1 OFFSET $2`,
+        [limit, offset]
+      ),
+      pool.query(
+        `SELECT COUNT(*)::INTEGER AS total
+         FROM user_subscriptions s
+         WHERE s.plan_id <> 'free-forever'
+           AND s.expires_at IS NOT NULL
+           AND s.expires_at <= NOW() + INTERVAL '15 days'
+           AND s.expires_at >= NOW() - INTERVAL '7 days'`
+      ),
+    ]);
+
+    const total = countResult.rows[0]?.total || 0;
 
     return res.status(200).json({
       success: true,
       data: result.rows,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
     });
   } catch (error) {
     console.error("Get Expiring Subscriptions Error:", error);

@@ -20,6 +20,9 @@ import { AdminTable } from "@/components/admin/AdminTable";
 import { StatusBadge } from "@/components/StatusBadge";
 import { showConfirmToast } from "@/utils/confirmLogoutToast";
 import { AuthContext } from "@/context/AuthContext";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
+import { PaginationFooter } from "@/components/ui/PaginationFooter";
 
 const inputClass =
   "w-full rounded-xl border border-ink/10 bg-transparent px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/35 transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-paper/15 dark:text-paper dark:placeholder:text-paper/30";
@@ -53,15 +56,32 @@ export function AdminStores() {
   const [categoryFilter, setCategoryFilter] = useState("all");
 
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 1 });
   const [busyStoreId, setBusyStoreId] = useState(null);
   const [selectedStore, setSelectedStore] = useState(null);
 
+  useEscapeKey(
+    Boolean(selectedStore) && busyStoreId !== selectedStore?.store_id,
+    () => setSelectedStore(null)
+  );
+
+  const handleSearchChange = (val) => {
+    setSearch(val);
+    if (val === "" && debouncedSearch !== "") {
+      setDebouncedSearch("");
+      setPage(1);
+    }
+  };
+
+  const handleSearchSubmit = () => {
+    setDebouncedSearch(search.trim());
+    setPage(1);
+  };
+
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(search.trim());
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [search]);
+    setPage(1);
+  }, [statusFilter, categoryFilter]);
 
   const fetchStores = useCallback(async () => {
     if (!token) return;
@@ -69,6 +89,8 @@ export function AdminStores() {
       setLoading(true);
       const { data } = await axios.get(`${backendUrl}/api/admin/stores`, {
         params: {
+          page,
+          limit: 10,
           search: debouncedSearch || undefined,
           status: statusFilter !== "all" ? statusFilter : undefined,
           category: categoryFilter !== "all" ? categoryFilter : undefined,
@@ -78,6 +100,9 @@ export function AdminStores() {
 
       if (data.success) {
         setStores(data.data || []);
+        if (data.pagination) {
+          setPagination(data.pagination);
+        }
         if (data.filters) {
           const mergedStatuses = Array.from(
             new Set([...(data.filters.statuses || []), ...STORE_STATUS_OPTIONS])
@@ -95,7 +120,7 @@ export function AdminStores() {
     } finally {
       setLoading(false);
     }
-  }, [backendUrl, categoryFilter, debouncedSearch, statusFilter, token]);
+  }, [backendUrl, categoryFilter, debouncedSearch, page, statusFilter, token]);
 
   useEffect(() => {
     fetchStores();
@@ -175,15 +200,29 @@ export function AdminStores() {
     <AdminLayout title="Stores" subtitle="Every store registered on CartGalaxy.">
       <div className="rounded-2xl border border-ink/8 bg-white/60 p-4 backdrop-blur-sm dark:border-paper/10 dark:bg-night-card/60">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[220px] flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/35 dark:text-paper/35" />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSearchSubmit();
+            }}
+            className="relative min-w-[220px] flex-1"
+          >
             <input
-              className={`${inputClass} pl-10`}
+              type="search"
+              maxLength={100}
+              className={`${inputClass} pr-12`}
               placeholder="Search by store, slug, owner, or city"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
             />
-          </div>
+            <button
+              type="submit"
+              aria-label="Search stores"
+              className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg bg-teal-500 text-white shadow-sm transition hover:bg-teal-600"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+          </form>
 
           <select
             className={selectClass}
@@ -261,16 +300,28 @@ export function AdminStores() {
         emptyMessage={
           loading ? "Loading stores..." : "No stores match your filters."
         }
+        footer={
+          <PaginationFooter
+            page={pagination.page || page}
+            totalPages={pagination.totalPages || 1}
+            total={pagination.total || 0}
+            loading={loading}
+            onPageChange={setPage}
+          />
+        }
       >
         {loading ? (
-          <tr>
-            <td
-              colSpan={7}
-              className="px-5 py-10 text-center text-sm text-ink-light dark:text-paper/55"
-            >
-              Loading stores...
-            </td>
-          </tr>
+          Array.from({ length: 5 }).map((_, idx) => (
+            <tr key={idx}>
+              <td className="px-3 py-3"><Skeleton className="h-4 w-32" /></td>
+              <td className="px-3 py-3"><Skeleton className="h-4 w-28" /></td>
+              <td className="px-3 py-3"><Skeleton className="h-4 w-10" /></td>
+              <td className="px-3 py-3"><Skeleton className="h-4 w-10" /></td>
+              <td className="px-3 py-3"><Skeleton className="h-6 w-18 rounded-full" /></td>
+              <td className="px-3 py-3"><Skeleton className="h-4 w-20" /></td>
+              <td className="px-3 py-3"><Skeleton className="h-8 w-20 rounded-lg" /></td>
+            </tr>
+          ))
         ) : (
           stores.map((store) => {
             const isBusy = busyStoreId === store.store_id;
@@ -281,25 +332,29 @@ export function AdminStores() {
                 key={store.store_id}
                 className="transition-colors hover:bg-ink/[0.02] dark:hover:bg-paper/[0.03]"
               >
-                <td className="max-w-[155px] px-3 py-3">
-                  <p className="truncate font-medium text-ink dark:text-paper">
-                    {store.business_name}
-                  </p>
-                  {store.store_slug && (
-                    <p className="truncate text-xs text-ink-light dark:text-paper/50">
-                      /{store.store_slug}
+                <td className="px-3 py-3">
+                  <div className="max-w-[155px]">
+                    <p className="truncate font-medium text-ink dark:text-paper">
+                      {store.business_name}
                     </p>
-                  )}
+                    {store.store_slug && (
+                      <p className="truncate text-xs text-ink-light dark:text-paper/50">
+                        /{store.store_slug}
+                      </p>
+                    )}
+                  </div>
                 </td>
-                <td className="max-w-[165px] px-3 py-3">
-                  <p className="truncate text-ink dark:text-paper">
-                    {store.owner_name || "—"}
-                  </p>
-                  {store.owner_email && (
-                    <p className="truncate text-xs text-ink-light dark:text-paper/50">
-                      {store.owner_email}
+                <td className="px-3 py-3">
+                  <div className="max-w-[165px]">
+                    <p className="truncate text-ink dark:text-paper">
+                      {store.owner_name || "—"}
                     </p>
-                  )}
+                    {store.owner_email && (
+                      <p className="truncate text-xs text-ink-light dark:text-paper/50">
+                        {store.owner_email}
+                      </p>
+                    )}
+                  </div>
                 </td>
                 <td className="whitespace-nowrap px-3 py-3 text-ink-light dark:text-paper/60">
                   {store.product_count ?? 0}
@@ -395,13 +450,13 @@ export function AdminStores() {
 
       {selectedStore && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-ink/10 bg-paper p-6 shadow-xl dark:border-paper/15 dark:bg-night-card">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-ink/10 bg-paper p-6 shadow-xl dark:border-paper/15 dark:bg-night-card">
             <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="font-display text-xl font-semibold text-ink dark:text-paper">
+              <div className="min-w-0 flex-1">
+                <h2 className="break-words font-display text-xl font-semibold text-ink dark:text-paper">
                   {selectedStore.business_name}
                 </h2>
-                <p className="mt-0.5 text-xs text-ink-light dark:text-paper/60">
+                <p className="mt-0.5 break-words text-xs text-ink-light dark:text-paper/60">
                   {selectedStore.business_category || "Uncategorized"} ·{" "}
                   {selectedStore.status}
                 </p>
@@ -409,7 +464,7 @@ export function AdminStores() {
               <button
                 type="button"
                 onClick={() => setSelectedStore(null)}
-                className="rounded-lg p-1.5 text-ink/50 hover:bg-ink/5 hover:text-ink dark:text-paper/50 dark:hover:bg-paper/10 dark:hover:text-paper"
+                className="shrink-0 rounded-lg p-1.5 text-ink/50 hover:bg-ink/5 hover:text-ink dark:text-paper/50 dark:hover:bg-paper/10 dark:hover:text-paper"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -418,13 +473,13 @@ export function AdminStores() {
             <div className="mt-5 space-y-3 text-sm text-ink-light dark:text-paper/75">
               <div className="flex items-center gap-2.5">
                 <Mail className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
-                <span className="truncate">
+                <span className="min-w-0 flex-1 break-all">
                   {selectedStore.email || selectedStore.owner_email || "No email"}
                 </span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Phone className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
-                <span>{selectedStore.phone || "No phone number"}</span>
+                <span className="min-w-0 flex-1 break-words">{selectedStore.phone || "No phone number"}</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <MapPin className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
