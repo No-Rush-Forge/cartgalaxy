@@ -1,3 +1,4 @@
+import bcrypt from "bcrypt";
 import pool from "../config/db.js";
 import supabase from "../config/supabase.js";
 import { getPlatformSettings } from "../services/platformSettingsService.js";
@@ -207,6 +208,7 @@ export const getPublicStorefront = async (req, res) => {
 
     return res.status(200).json({
       success: true,
+      platform_status: platformSettings.platformStatus || "Operational",
       store: {
         ...store,
         banner_image_url: bannerImageUrl,
@@ -502,11 +504,15 @@ export const createStore = async (req, res) => {
     }
 
     const cleanSlug = store_slug.trim().toLowerCase();
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSlug) || cleanSlug.length > 80) {
+    if (
+      cleanSlug.length < 3 ||
+      cleanSlug.length > 30 ||
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSlug)
+    ) {
       return res.status(400).json({
         success: false,
         message:
-          "Store URL can only contain lowercase letters, numbers, and hyphens (max 80 characters).",
+          "Store URL must be 3–30 characters and contain only lowercase letters, numbers, and hyphens.",
       });
     }
 
@@ -622,11 +628,15 @@ export const updateStore = async (req, res) => {
     }
 
     const cleanSlug = store_slug.trim().toLowerCase();
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSlug) || cleanSlug.length > 80) {
+    if (
+      cleanSlug.length < 3 ||
+      cleanSlug.length > 30 ||
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSlug)
+    ) {
       return res.status(400).json({
         success: false,
         message:
-          "Store URL can only contain lowercase letters, numbers, and hyphens (max 80 characters).",
+          "Store URL must be 3–30 characters and contain only lowercase letters, numbers, and hyphens.",
       });
     }
 
@@ -1086,6 +1096,19 @@ export const checkStoreSlugAvailability = async (req, res) => {
       });
     }
 
+    if (
+      normalizedSlug.length < 3 ||
+      normalizedSlug.length > 30 ||
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedSlug)
+    ) {
+      return res.status(400).json({
+        success: false,
+        available: false,
+        message:
+          "Store URL must be 3–30 characters (lowercase letters, numbers, and hyphens only).",
+      });
+    }
+
     // Verify ownership when editing an existing store.
     if (storeId) {
       if (!isValidUUID(storeId)) {
@@ -1136,5 +1159,151 @@ export const checkStoreSlugAvailability = async (req, res) => {
       success: false,
       message: "Unable to check Store URL availability.",
     });
+  }
+};
+
+function extractSupabaseStorageObject(url) {
+  if (!url || typeof url !== "string") return null;
+  const marker = "/storage/v1/object/public/";
+  const idx = url.indexOf(marker);
+  if (idx === -1) return null;
+  const rest = url.slice(idx + marker.length);
+  const slashIdx = rest.indexOf("/");
+  if (slashIdx === -1) return null;
+  return {
+    bucket: rest.slice(0, slashIdx),
+    path: decodeURIComponent(rest.slice(slashIdx + 1)),
+  };
+}
+
+export const deleteStore = async (req, res) => {
+  const userId = req.user?.user_id;
+  const { storeId } = req.params;
+  const password = String(req.body?.password || "");
+
+  if (!userId) {
+    return res.status(401).json({ success: false, message: "Unauthorized." });
+  }
+  if (!isValidUUID(storeId)) {
+    return res.status(400).json({ success: false, message: "Invalid store ID." });
+  }
+  if (!password.trim()) {
+    return res.status(400).json({
+      success: false,
+      message: "Please enter your current password.",
+    });
+  }
+
+  const runOptionalDelete = async (client, sql, params) => {
+    await client.query("SAVEPOINT optional_del");
+    try {
+      await client.query(sql, params);
+      await client.query("RELEASE SAVEPOINT optional_del");
+    } catch {
+      await client.query("ROLLBACK TO SAVEPOINT optional_del");
+    }
+  };
+
+  const client = await pool.connect();
+  try {
+    const userRes = await client.query(
+      `SELECT password_hash FROM public.users WHERE user_id = $1 LIMIT 1`,
+      [userId]
+    );
+    if (userRes.rows.length === 0) {
+      return res.status(404).json({ success: false, message: "User not found." });
+    }
+    const isPasswordValid = await bcrypt.compare(
+      password,
+      userRes.rows[0].password_hash || ""
+    );
+    if (!isPasswordValid) {
+      return res.status(401).json({
+        success: false,
+        message: "Incorrect password. Please try again.",
+      });
+    }
+
+    await client.query("BEGIN");
+
+    const storeRes = await client.query(
+      `SELECT store_id, logo_path FROM public.stores WHERE store_id = $1 AND owner_user_id = $2`,
+      [storeId, userId]
+    );
+    if (storeRes.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ success: false, message: "Store not found." });
+    }
+
+    const settingsRes = await client.query(
+      `SELECT banner_image_path FROM public.store_settings WHERE store_id = $1`,
+      [storeId]
+    );
+    const productImgRes = await client.query(
+      `SELECT bucket_name, storage_path FROM public.product_images WHERE store_id = $1`,
+      [storeId]
+    );
+
+    const storageByBucket = new Map();
+    const addStoragePath = (bucket, storagePath) => {
+      if (!bucket || !storagePath) return;
+      if (!storageByBucket.has(bucket)) storageByBucket.set(bucket, []);
+      storageByBucket.get(bucket).push(storagePath);
+    };
+
+    addStoragePath("profile-pictures", storeRes.rows[0]?.logo_path);
+    addStoragePath("profile-pictures", settingsRes.rows[0]?.banner_image_path);
+    for (const img of productImgRes.rows) {
+      addStoragePath(img.bucket_name || "product-images", img.storage_path);
+    }
+
+    // Delete optional / analytics / moderation records safely using SAVEPOINT
+    await runOptionalDelete(client, `DELETE FROM public.image_moderation_logs WHERE store_id = $1`, [storeId]);
+    await runOptionalDelete(client, `DELETE FROM public.page_views WHERE store_id = $1`, [storeId]);
+    await runOptionalDelete(client, `DELETE FROM public.store_analytics WHERE store_id = $1`, [storeId]);
+
+    // Delete customer carts & orders for this store
+    await runOptionalDelete(
+      client,
+      `DELETE FROM public.customer_cart_items WHERE cart_id IN (SELECT cart_id FROM public.customer_carts WHERE store_id = $1)`,
+      [storeId]
+    );
+    await runOptionalDelete(client, `DELETE FROM public.customer_carts WHERE store_id = $1`, [storeId]);
+    await runOptionalDelete(
+      client,
+      `DELETE FROM public.customer_order_items WHERE order_id IN (SELECT order_id FROM public.customer_orders WHERE store_id = $1)`,
+      [storeId]
+    );
+    await runOptionalDelete(client, `DELETE FROM public.customer_orders WHERE store_id = $1`, [storeId]);
+
+    // Delete catalog, settings, and store
+    await client.query(`DELETE FROM public.product_images WHERE store_id = $1`, [storeId]);
+    await client.query(`DELETE FROM public.products WHERE store_id = $1`, [storeId]);
+    await client.query(`DELETE FROM public.categories WHERE store_id = $1`, [storeId]);
+    await client.query(`DELETE FROM public.store_settings WHERE store_id = $1`, [storeId]);
+    await client.query(`DELETE FROM public.stores WHERE store_id = $1 AND owner_user_id = $2`, [storeId, userId]);
+
+    await client.query("COMMIT");
+
+    // Best-effort cleanup of Supabase Storage files
+    for (const [bucket, paths] of storageByBucket.entries()) {
+      if (paths.length > 0) {
+        await supabase.storage.from(bucket).remove(paths).catch(() => {});
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Store and all associated data deleted permanently.",
+    });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Delete Store Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to delete store. Please try again.",
+    });
+  } finally {
+    client.release();
   }
 };

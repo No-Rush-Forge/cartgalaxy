@@ -403,7 +403,7 @@ Please acknowledge my order. Thank you!
   <p className="text-xs text-ink-light dark:text-paper/50">
     Order number
   </p>
-  <p className="mt-1 font-semibold text-ink dark:text-paper">
+  <p className="mt-1 break-all font-semibold text-ink dark:text-paper">
     {placedOrder.order_number}
   </p>
 
@@ -419,10 +419,10 @@ Please acknowledge my order. Thank you!
         key={item.id || item.product_id}
         className="flex justify-between gap-3 text-sm"
       >
-        <span className="text-ink-light dark:text-paper/60">
+        <span className="min-w-0 break-words text-ink-light dark:text-paper/60">
           {item.name} × {item.quantity}
         </span>
-        <span className="font-medium text-ink dark:text-paper">
+        <span className="shrink-0 whitespace-nowrap font-medium text-ink dark:text-paper">
           {formatPrice(Number(item.line_total || 0))}
         </span>
       </div>
@@ -866,15 +866,15 @@ return (
                   key={item.id || item.product_id}
                   className="flex justify-between gap-3 text-sm"
                 >
-                  <div>
-                    <p className="font-medium text-ink dark:text-paper">
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words font-medium text-ink dark:text-paper">
                       {item.name}
                     </p>
                     <p className="mt-1 text-xs text-ink-light dark:text-paper/55">
                       Qty: {item.quantity}
                     </p>
                   </div>
-                  <p className="whitespace-nowrap text-ink dark:text-paper">
+                  <p className="shrink-0 whitespace-nowrap text-ink dark:text-paper">
                     {formatPrice(Number(item.line_total || 0))}
                   </p>
                 </div>

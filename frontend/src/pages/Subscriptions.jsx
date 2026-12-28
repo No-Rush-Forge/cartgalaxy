@@ -28,8 +28,10 @@ import { PricingCard } from "../components/subscription/PricingCard";
 import { StatusBadge } from "../components/StatusBadge";
 import { PlanStatusPill } from "../components/userDashboard/DashboardHeader";
 import { Card } from "../components/ui/card";
+import { Skeleton } from "../components/ui/Skeleton";
 import { Button } from "../components/ui/button";
 import { AuthContext } from "../context/AuthContext";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 
 export function Subscriptions() {
   const {
@@ -60,6 +62,14 @@ export function Subscriptions() {
   const [utrNumber, setUtrNumber] = useState("");
   const [showUtrHelp, setShowUtrHelp] = useState(false);
   const [submittingUtr, setSubmittingUtr] = useState(false);
+
+  useEscapeKey(Boolean(claimModalPlan) && !claimingTrial, () =>
+    setClaimModalPlan(null)
+  );
+  useEscapeKey(Boolean(stackConfirmPlan), () => setStackConfirmPlan(null));
+  useEscapeKey(Boolean(paymentSession) && !submittingUtr, () =>
+    setPaymentSession(null)
+  );
 
   const fetchSubscriptionData = useCallback(
     async ({ force = true } = {}) => {
@@ -318,7 +328,7 @@ export function Subscriptions() {
                   </span>
                   <p className="mt-3 font-display text-2xl font-semibold">
                     {loading
-                      ? "Loading..."
+                      ? <Skeleton className="h-7 w-44 bg-white/25 dark:bg-white/20" />
                       : subscription?.isExpired
                         ? "Free Forever (Expired Plan Fallback)"
                         : subscription?.plan_name || "Free Forever"}

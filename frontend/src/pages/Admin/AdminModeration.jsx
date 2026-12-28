@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { AuthContext } from "@/context/AuthContext";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const STATUS_TABS = [
   { key: "pending_review", label: "Pending Review", icon: Clock },
@@ -193,8 +194,20 @@ export function AdminModeration() {
       </div>
 
       {loading ? (
-        <div className="rounded-2xl border border-ink/8 bg-white/60 p-8 text-center text-sm text-ink-light dark:border-paper/10 dark:bg-night-card/60 dark:text-paper/60">
-          Loading moderation queue...
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="rounded-2xl border border-ink/8 bg-white/70 p-4 dark:border-paper/10 dark:bg-night-card/70 space-y-3"
+            >
+              <Skeleton className="h-44 w-full rounded-xl" />
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-5 w-24 rounded-lg" />
+                <Skeleton className="h-5 w-16 rounded-full" />
+              </div>
+              <Skeleton className="h-4 w-3/4" />
+            </div>
+          ))}
         </div>
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-ink/8 bg-white/60 p-10 text-center dark:border-paper/10 dark:bg-night-card/60">
@@ -215,7 +228,7 @@ export function AdminModeration() {
             return (
               <div
                 key={item.log_id}
-                className="flex flex-col justify-between overflow-hidden rounded-2xl border border-ink/8 bg-white/70 p-4 dark:border-paper/10 dark:bg-night-card/70"
+                className="flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-ink/8 bg-white/70 p-4 dark:border-paper/10 dark:bg-night-card/70"
               >
                 <div>
                   <div className="relative mb-3 flex h-44 items-center justify-center overflow-hidden rounded-xl bg-ink/5 dark:bg-paper/5">
@@ -281,7 +294,7 @@ export function AdminModeration() {
                       {item.provider || "unknown"} ({item.category || "n/a"})
                     </p>
                     {item.reason && (
-                      <p className="line-clamp-2 text-[11px] opacity-85">
+                      <p className="line-clamp-2 break-words text-[11px] opacity-85">
                         {item.reason}
                       </p>
                     )}

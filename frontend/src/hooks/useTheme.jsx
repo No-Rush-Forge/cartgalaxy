@@ -171,6 +171,14 @@ export function ThemeProvider({ children }) {
     root.style.setProperty("--accent-hover", palette.hover);
     root.style.setProperty("--accent-soft", palette.soft);
 
+    let themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (!themeMeta) {
+      themeMeta = document.createElement("meta");
+      themeMeta.name = "theme-color";
+      document.head.appendChild(themeMeta);
+    }
+    themeMeta.setAttribute("content", palette.main);
+
     localStorage.setItem(ACCENT_STORAGE_KEY, accentColor);
   }, [accentColor]);
 

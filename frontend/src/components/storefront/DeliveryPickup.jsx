@@ -102,7 +102,7 @@ export function DeliveryPickup({
               Delivery Information
             </p>
 
-            <p className="mt-2 text-sm leading-relaxed text-ink dark:text-paper">
+            <p className="mt-2 break-words text-sm leading-relaxed text-ink dark:text-paper">
               {deliveryNotes}
             </p>
           </div>

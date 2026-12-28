@@ -1,6 +1,7 @@
 import { PackageSearch } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { ProductCard } from "@/components/storefront/ProductCard";
+import { ScrollReveal } from "@/components/ui/ScrollReveal";
 
 export function ProductGrid({ products, onView, onAddToCart }) {
   if (products.length === 0) {
@@ -14,8 +15,10 @@ export function ProductGrid({ products, onView, onAddToCart }) {
 
   return (
     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-      {products.map((product) => (
-        <ProductCard key={product.id} product={product} onView={onView} onAddToCart={onAddToCart} />
+      {products.map((product, index) => (
+        <ScrollReveal key={product.id} delay={Math.min((index % 4) * 70, 210)}>
+          <ProductCard product={product} onView={onView} onAddToCart={onAddToCart} />
+        </ScrollReveal>
       ))}
     </div>
   );

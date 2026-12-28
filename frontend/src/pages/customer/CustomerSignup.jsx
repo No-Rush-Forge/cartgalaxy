@@ -11,6 +11,7 @@ import PasswordField from "@/components/auth/PasswordField";
 import SubmitButton from "@/components/auth/SubmitButton";
 
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
+import { sanitizePhoneInput } from "@/utils/inputSanitizers";
 
 const CustomerSignup = () => {
   const navigate = useNavigate();
@@ -271,7 +272,7 @@ const CustomerSignup = () => {
                   setAccountExists(false);
                   setFormData((previous) => ({
                     ...previous,
-                    phone: e.target.value,
+                    phone: sanitizePhoneInput(e.target.value, 16),
                   }));
                 }}
               />

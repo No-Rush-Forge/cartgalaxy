@@ -18,6 +18,9 @@ import { AdminTable } from "@/components/admin/AdminTable";
 import { StatusBadge } from "@/components/StatusBadge";
 import { AuthContext } from "@/context/AuthContext";
 import { showConfirmToast } from "@/utils/confirmLogoutToast";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
+import { PaginationFooter } from "@/components/ui/PaginationFooter";
 
 const inputClass =
   "w-full rounded-xl border border-ink/10 bg-transparent px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/35 transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-paper/15 dark:text-paper dark:placeholder:text-paper/30";
@@ -46,15 +49,32 @@ export function AdminUsers() {
   const [categoryFilter, setCategoryFilter] = useState("all");
 
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 1 });
   const [busyUserId, setBusyUserId] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
 
+  useEscapeKey(
+    Boolean(selectedUser) && busyUserId !== selectedUser?.user_id,
+    () => setSelectedUser(null)
+  );
+
+  const handleSearchChange = (val) => {
+    setSearch(val);
+    if (val === "" && debouncedSearch !== "") {
+      setDebouncedSearch("");
+      setPage(1);
+    }
+  };
+
+  const handleSearchSubmit = () => {
+    setDebouncedSearch(search.trim());
+    setPage(1);
+  };
+
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(search.trim());
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [search]);
+    setPage(1);
+  }, [roleFilter, statusFilter, categoryFilter]);
 
   const fetchUsers = useCallback(async () => {
     if (!token) return;
@@ -62,6 +82,8 @@ export function AdminUsers() {
       setLoading(true);
       const { data } = await axios.get(`${backendUrl}/api/admin/users`, {
         params: {
+          page,
+          limit: 10,
           search: debouncedSearch || undefined,
           role: roleFilter !== "all" ? roleFilter : undefined,
           status: statusFilter !== "all" ? statusFilter : undefined,
@@ -72,6 +94,9 @@ export function AdminUsers() {
 
       if (data.success) {
         setUsers(data.data || []);
+        if (data.pagination) {
+          setPagination(data.pagination);
+        }
         if (data.filters) {
           setFilterOptions({
             roles:
@@ -93,6 +118,7 @@ export function AdminUsers() {
     backendUrl,
     categoryFilter,
     debouncedSearch,
+    page,
     roleFilter,
     statusFilter,
     token,
@@ -200,15 +226,29 @@ export function AdminUsers() {
     <AdminLayout title="Users" subtitle="Manage and monitor CartGalaxy users.">
       <div className="rounded-2xl border border-ink/8 bg-white/60 p-4 backdrop-blur-sm dark:border-paper/10 dark:bg-night-card/60">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[220px] flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/35 dark:text-paper/35" />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSearchSubmit();
+            }}
+            className="relative min-w-[220px] flex-1"
+          >
             <input
-              className={`${inputClass} pl-10`}
+              type="search"
+              maxLength={100}
+              className={`${inputClass} pr-12`}
               placeholder="Search by name, email, phone, or city"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
             />
-          </div>
+            <button
+              type="submit"
+              aria-label="Search users"
+              className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg bg-teal-500 text-white shadow-sm transition hover:bg-teal-600"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+          </form>
 
           <select
             className={selectClass}
@@ -288,16 +328,28 @@ export function AdminUsers() {
         emptyMessage={
           loading ? "Loading users..." : "No users match your filters."
         }
+        footer={
+          <PaginationFooter
+            page={pagination.page || page}
+            totalPages={pagination.totalPages || 1}
+            total={pagination.total || 0}
+            loading={loading}
+            onPageChange={setPage}
+          />
+        }
       >
         {loading ? (
-          <tr>
-            <td
-              colSpan={7}
-              className="px-5 py-10 text-center text-sm text-ink-light dark:text-paper/55"
-            >
-              Loading users...
-            </td>
-          </tr>
+          Array.from({ length: 5 }).map((_, idx) => (
+            <tr key={idx}>
+              <td className="px-3 py-3"><Skeleton className="h-4 w-28" /></td>
+              <td className="px-3 py-3"><Skeleton className="h-4 w-36" /></td>
+              <td className="px-3 py-3"><Skeleton className="h-6 w-16 rounded-full" /></td>
+              <td className="px-3 py-3"><Skeleton className="h-4 w-8" /></td>
+              <td className="px-3 py-3"><Skeleton className="h-6 w-16 rounded-full" /></td>
+              <td className="px-3 py-3"><Skeleton className="h-4 w-20" /></td>
+              <td className="px-3 py-3"><Skeleton className="h-8 w-20 rounded-lg" /></td>
+            </tr>
+          ))
         ) : (
           users.map((user) => {
             const isSelf =
@@ -385,10 +437,10 @@ export function AdminUsers() {
 
       {selectedUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-ink/10 bg-paper p-6 shadow-xl dark:border-paper/15 dark:bg-night-card">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-ink/10 bg-paper p-6 shadow-xl dark:border-paper/15 dark:bg-night-card">
             <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="font-display text-xl font-semibold text-ink dark:text-paper">
+              <div className="min-w-0 flex-1">
+                <h2 className="break-words font-display text-xl font-semibold text-ink dark:text-paper">
                   {selectedUser.full_name}
                 </h2>
                 <p className="mt-0.5 text-xs text-ink-light dark:text-paper/60">
@@ -399,7 +451,7 @@ export function AdminUsers() {
               <button
                 type="button"
                 onClick={() => setSelectedUser(null)}
-                className="rounded-lg p-1.5 text-ink/50 hover:bg-ink/5 hover:text-ink dark:text-paper/50 dark:hover:bg-paper/10 dark:hover:text-paper"
+                className="shrink-0 rounded-lg p-1.5 text-ink/50 hover:bg-ink/5 hover:text-ink dark:text-paper/50 dark:hover:bg-paper/10 dark:hover:text-paper"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -408,15 +460,15 @@ export function AdminUsers() {
             <div className="mt-5 space-y-3 text-sm text-ink-light dark:text-paper/75">
               <div className="flex items-center gap-2.5">
                 <Mail className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
-                <span className="truncate">{selectedUser.email}</span>
+                <span className="min-w-0 flex-1 break-all">{selectedUser.email}</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Phone className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
-                <span>{selectedUser.phone || "No phone number"}</span>
+                <span className="min-w-0 flex-1 break-words">{selectedUser.phone || "No phone number"}</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <MapPin className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
-                <span>
+                <span className="min-w-0 flex-1 break-words">
                   {[selectedUser.city, selectedUser.state, selectedUser.country]
                     .filter(Boolean)
                     .join(", ") || "Location not set"}
@@ -424,7 +476,7 @@ export function AdminUsers() {
               </div>
               <div className="flex items-center gap-2.5">
                 <Store className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-300" />
-                <span>
+                <span className="min-w-0 flex-1 break-words">
                   {selectedUser.store_count ?? 0} store(s) · Category:{" "}
                   {selectedUser.business_category || "Not specified"}
                 </span>

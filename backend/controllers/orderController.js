@@ -739,6 +739,14 @@ export const listOrders = async (req, res) => {
     }
 
     const { status } = req.query;
+    const search = String(req.query.search || "").trim();
+    const date = String(req.query.date || "").trim();
+    const isExport = req.query.export === "true";
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = isExport
+      ? 5000
+      : Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 10));
+    const offset = isExport ? 0 : (page - 1) * limit;
 
     const allowedStatuses = ["pending", "confirmed", "delivered", "cancelled"];
 
@@ -750,38 +758,84 @@ export const listOrders = async (req, res) => {
     }
 
     const values = [ownerUserId];
-
-    let statusCondition = "";
+    const conditions = ["s.owner_user_id = $1"];
 
     if (status) {
       values.push(status);
-      statusCondition = "AND o.status = $2";
+      conditions.push(`o.status = $${values.length}`);
     }
 
-    const result = await pool.query(
-      `SELECT
-          o.*,
-          s.business_name AS store_name,
-          (
-            SELECT COUNT(*)
-            FROM customer_order_items oi
-            WHERE oi.order_id = o.order_id
-          ) AS item_count
+    if (search) {
+      values.push(`%${search}%`);
+      const idx = values.length;
+      conditions.push(
+        `(COALESCE(o.order_number, '') ILIKE $${idx} OR COALESCE(o.customer_name, '') ILIKE $${idx} OR COALESCE(o.customer_email, '') ILIKE $${idx} OR COALESCE(o.customer_phone, '') ILIKE $${idx})`
+      );
+    }
 
-       FROM customer_orders o
-       INNER JOIN stores s
-          ON s.store_id = o.store_id
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      values.push(date);
+      conditions.push(`DATE(o.created_at) = $${values.length}::date`);
+    }
 
-       WHERE s.owner_user_id = $1
-       ${statusCondition}
+    const whereClause = `WHERE ${conditions.join(" AND ")}`;
 
-       ORDER BY o.created_at DESC`,
-      values,
-    );
+    const [result, countResult, summaryResult] = await Promise.all([
+      pool.query(
+        `SELECT
+            o.*,
+            s.business_name AS store_name,
+            (
+              SELECT COUNT(*)
+              FROM customer_order_items oi
+              WHERE oi.order_id = o.order_id
+            ) AS item_count
+         FROM customer_orders o
+         INNER JOIN stores s
+            ON s.store_id = o.store_id
+         ${whereClause}
+         ORDER BY o.created_at DESC
+         LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+        [...values, limit, offset],
+      ),
+      pool.query(
+        `SELECT COUNT(*)::INTEGER AS total
+         FROM customer_orders o
+         INNER JOIN stores s ON s.store_id = o.store_id
+         ${whereClause}`,
+        values,
+      ),
+      pool.query(
+        `SELECT
+           COUNT(*)::INTEGER AS total,
+           COUNT(*) FILTER (WHERE o.status = 'pending')::INTEGER AS pending,
+           COUNT(*) FILTER (WHERE o.status = 'delivered')::INTEGER AS delivered,
+           COUNT(*) FILTER (WHERE o.status = 'cancelled')::INTEGER AS cancelled
+         FROM customer_orders o
+         INNER JOIN stores s ON s.store_id = o.store_id
+         WHERE s.owner_user_id = $1`,
+        [ownerUserId],
+      ),
+    ]);
+
+    const total = countResult.rows[0]?.total || 0;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
 
     return res.status(200).json({
       success: true,
       orders: result.rows,
+      summary: summaryResult.rows[0] || {
+        total: 0,
+        pending: 0,
+        delivered: 0,
+        cancelled: 0,
+      },
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+      },
     });
   } catch (error) {
     console.error("List Orders Error:", error);
@@ -810,59 +864,95 @@ export const listCustomers = async (req, res) => {
     }
 
     const search = String(req.query.search || "").trim();
+    const isExport = req.query.export === "true";
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = isExport
+      ? 5000
+      : Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 10));
+    const offset = isExport ? 0 : (page - 1) * limit;
 
-    const result = await pool.query(
-      `
-      SELECT
-        c.customer_id,
-        c.full_name,
-        c.email,
-        c.phone,
-        c.is_active,
-        c.created_at,
+    const [result, countResult, summaryResult] = await Promise.all([
+      pool.query(
+        `
+        SELECT
+          c.customer_id,
+          c.full_name,
+          c.email,
+          c.phone,
+          c.is_active,
+          c.created_at,
+          COUNT(DISTINCT o.order_id)::INTEGER AS total_orders,
+          COALESCE(SUM(o.total_amount), 0) AS total_spent,
+          MAX(o.created_at) AS last_order_at,
+          MAX(s.business_name) AS store_name,
+          COUNT(DISTINCT o.store_id)::INTEGER AS total_stores
+        FROM customers c
+        INNER JOIN customer_orders o
+          ON o.customer_id = c.customer_id
+        INNER JOIN stores s
+          ON s.store_id = o.store_id
+        WHERE s.owner_user_id = $1
+          AND (
+            $2 = ''
+            OR c.full_name ILIKE '%' || $2 || '%'
+            OR COALESCE(c.email, '') ILIKE '%' || $2 || '%'
+            OR COALESCE(c.phone, '') ILIKE '%' || $2 || '%'
+          )
+        GROUP BY
+          c.customer_id,
+          c.full_name,
+          c.email,
+          c.phone,
+          c.is_active,
+          c.created_at
+        ORDER BY MAX(o.created_at) DESC
+        LIMIT $3 OFFSET $4
+        `,
+        [ownerUserId, search, limit, offset],
+      ),
+      pool.query(
+        `
+        SELECT COUNT(DISTINCT c.customer_id)::INTEGER AS total
+        FROM customers c
+        INNER JOIN customer_orders o ON o.customer_id = c.customer_id
+        INNER JOIN stores s ON s.store_id = o.store_id
+        WHERE s.owner_user_id = $1
+          AND (
+            $2 = ''
+            OR c.full_name ILIKE '%' || $2 || '%'
+            OR COALESCE(c.email, '') ILIKE '%' || $2 || '%'
+            OR COALESCE(c.phone, '') ILIKE '%' || $2 || '%'
+          )
+        `,
+        [ownerUserId, search],
+      ),
+      pool.query(
+        `
+        SELECT
+          COUNT(DISTINCT o.customer_id)::INTEGER AS total,
+          COUNT(DISTINCT o.order_id)::INTEGER AS orders,
+          COALESCE(SUM(o.total_amount), 0) AS spending
+        FROM customer_orders o
+        INNER JOIN stores s ON s.store_id = o.store_id
+        WHERE s.owner_user_id = $1
+        `,
+        [ownerUserId],
+      ),
+    ]);
 
-        COUNT(DISTINCT o.order_id)::INTEGER AS total_orders,
-
-        COALESCE(SUM(o.total_amount), 0) AS total_spent,
-
-        MAX(o.created_at) AS last_order_at,
-
-        MAX(s.business_name) AS store_name,
-
-        COUNT(DISTINCT o.store_id)::INTEGER AS total_stores
-
-      FROM customers c
-
-      INNER JOIN customer_orders o
-        ON o.customer_id = c.customer_id
-
-      INNER JOIN stores s
-        ON s.store_id = o.store_id
-
-      WHERE s.owner_user_id = $1
-        AND (
-          $2 = ''
-          OR c.full_name ILIKE '%' || $2 || '%'
-          OR COALESCE(c.email, '') ILIKE '%' || $2 || '%'
-          OR COALESCE(c.phone, '') ILIKE '%' || $2 || '%'
-        )
-
-      GROUP BY
-        c.customer_id,
-        c.full_name,
-        c.email,
-        c.phone,
-        c.is_active,
-        c.created_at
-
-      ORDER BY MAX(o.created_at) DESC
-      `,
-      [ownerUserId, search],
-    );
+    const total = countResult.rows[0]?.total || 0;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
 
     return res.status(200).json({
       success: true,
       customers: result.rows,
+      summary: summaryResult.rows[0] || { total: 0, orders: 0, spending: 0 },
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+      },
     });
   } catch (error) {
     console.error("List Customers Error:", error);
